@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { EXAMPLE_DEFAULTS, HOME_DEFAULTS, type Home, type Inputs } from '../src/engine';
-import { FIELDS, FIELD_BY_KEY, HOME_FIELDS, HOME_FIELD_BY_KEY, crossChecks, fieldError, sanitizeInputs, type Field, type NumField } from '../src/ui/schema';
+import { CAREER_DEFAULTS, EXAMPLE_DEFAULTS, HOME_DEFAULTS, type Home, type Inputs } from '../src/engine';
+import { FIELDS, FIELD_BY_KEY, HOME_FIELDS, HOME_FIELD_BY_KEY, crossChecks, fieldError, newCareerStep, sanitizeInputs, type Field, type NumField } from '../src/ui/schema';
 import { fmtDate, fmtMoney, fmtMoneyExact, formatInput, inputToEngine, parseDate, parseNumber } from '../src/ui/format';
 
 const D = EXAMPLE_DEFAULTS;
@@ -12,7 +12,7 @@ const keysOf = (I: Inputs) => crossChecks(I).map(i => i.keys);
 describe('field schema', () => {
   it('covers every input exactly once (tax system in the header, homes in their cards, the start date is today)', () => {
     const keys = FIELDS.map(f => f.key).sort();
-    const expected = (Object.keys(D) as (keyof Inputs)[]).filter(k => k !== 'taxSystem' && k !== 'homes' && k !== 'startDate').sort();
+    const expected = (Object.keys(D) as (keyof Inputs)[]).filter(k => k !== 'taxSystem' && k !== 'homes' && k !== 'career' && k !== 'startDate').sort();
     expect(keys).toEqual(expected);
     expect(HOME_FIELDS.map(f => f.key).sort()).toEqual(Object.keys(HOME_DEFAULTS).sort());
   });
@@ -170,3 +170,27 @@ describe('European number parsing and display', () => {
     expect(fmtMoney(500 * 7.46, 'EUR', 7.46)).toBe('500 €');
   });
 });
+
+describe('breaks and job changes in the form', () => {
+  const C0 = { ...D, startDate: '2027-01-01', birthDate: '1997-01-01', career: [] };
+  it('a new break comes three years out, a job change right after it starts when the break ends', () => {
+    const b = newCareerStep(C0, 'break');
+    expect([b.kind, b.from, b.to, b.after]).toEqual(['break', '2030-01-01', '2031-01-01', 'continue']);
+    const j = newCareerStep({ ...C0, career: [b] }, 'job');
+    expect([j.kind, j.from, j.salaryFrom, j.growth]).toEqual(['job', '2031-01-01', 'continue', C0.salaryGrowth]);
+    expect(crossChecks({ ...C0, career: [b, j] })).toEqual([]);
+  });
+  it('warns about steps the model ignores', () => {
+    const b = { ...newCareerStep(C0, 'break'), to: '2029-01-01' };
+    expect(crossChecks({ ...C0, career: [b] }).map(i => i.keys)).toEqual([['career.0.to']]);
+    const late = { ...newCareerStep(C0, 'job'), from: '2070-01-01' };
+    expect(crossChecks({ ...C0, career: [late] }).map(i => i.keys)).toEqual([['career.0.from']]);
+  });
+  it('sanitizes saved steps and keeps old saves without any', () => {
+    const s = sanitizeInputs({ career: [{ kind: 'job', from: '2031-01-01', growth: 9 }, 'junk'] }, D);
+    expect(s.career.length).toBe(2);
+    expect(s.career[0]).toMatchObject({ kind: 'job', name: 'New job', from: '2031-01-01', growth: CAREER_DEFAULTS.growth });
+    expect(sanitizeInputs({ salary: 1 }, D).career).toEqual([]);
+  });
+});
+

@@ -12,9 +12,11 @@ export interface Inputs {
   /** Date of birth, ISO. Ages are birthdays: you retire, draw pensions and end the plan by them. */
   birthDate: string;
   retireAge: number; endAge: number;
-  // income & pension
+  // income & pension: the job you have today
   salary: number; salaryGrowth: number;
   pensionOwn: number; pensionEmployer: number;
+  /** Later changes to work: breaks (no salary) and job changes, in any order. See career.ts. */
+  career: CareerStep[];
   payoutAge: number; payoutYears: number;
   statePension: number; statePensionAge: number; // monthly, today's money
   // spending (monthly unless stated)
@@ -37,6 +39,25 @@ export interface Inputs {
   rent: number;
   /** Homes owned today or bought later, in any number, overlapping allowed. */
   homes: Home[];
+}
+
+/**
+ * A change to work on a date, before retirement.
+ * - break: no salary from `from` until `to` (sabbatical, leave, studies). Living costs go on; monthly
+ *   investing pauses. Afterwards work resumes on the same terms; `after` says what happens to the
+ *   salary: 'continue' = as if you had kept working (raises carry on through the break),
+ *   'last' = the salary you had when the break started (no raises during it).
+ * - job: from `from`, a new salary path. `salaryFrom` 'continue' = the salary you would have had that
+ *   day on the previous path (also after a break); 'set' = `salary`, a yearly amount in today's money.
+ *   Then `growth` per year, and the job's own pension rates.
+ */
+export interface CareerStep {
+  kind: 'break' | 'job';
+  name: string;
+  from: string; to: string;
+  after: 'continue' | 'last';
+  salaryFrom: 'continue' | 'set';
+  salary: number; growth: number; pensionOwn: number; pensionEmployer: number;
 }
 
 /** home: you live there (stops rent). holiday: summer house for your own use. rental: let out all year. */
@@ -165,7 +186,7 @@ export interface Point {
   cash: number; ask: number; depot: number; pension: number; home: number; debt: number; netWorth: number;
 }
 
-export interface PlanEvent { date: string; age: number; kind: 'buy' | 'sell' | 'retire'; name: string }
+export interface PlanEvent { date: string; age: number; kind: 'buy' | 'sell' | 'retire' | 'break' | 'job'; name: string }
 
 export interface RunResult {
   years: YearRow[];

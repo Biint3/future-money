@@ -1,9 +1,10 @@
 // The input form, rendered from the schema. Values out of bounds are refused with an inline message.
-import type { Home, Inputs } from '../engine';
+import type { CareerStep, Home, Inputs } from '../engine';
 import { esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate, parseNumber, unitSymbol } from './format';
 import { FIELD_BY_KEY, GROUPS, crossChecks, fieldError, labelOf, type Field, type NumField } from './schema';
 import { S, pushHistory, save } from './state';
 import { renderHomes, homeChanged } from './homes';
+import { careerChanged, renderCareer } from './career';
 
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const unitOf = <T>(f: NumField<T>) => (f.kind === 'money' ? unitSymbol(S.cur) : f.kind === 'pct' ? '%' : '');
@@ -76,7 +77,7 @@ export function commit<T>(next: Inputs, issueKey: string, f: Field<T>, el: HTMLI
 }
 
 export function renderFields(): void {
-  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.fields.map(f => fieldHtml(f, S.inp, 'f_' + f.key)).join('')}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
+  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.fields.map(f => fieldHtml(f, S.inp, 'f_' + f.key)).join('')}${g.career ? '<h3 class="sub3">Breaks and job changes</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button></div>' : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
   fillFields();
 }
 
@@ -86,6 +87,7 @@ export function fillFields(): void {
   for (const g of GROUPS) for (const f of g.fields) fillControl(f, S.inp[f.key], 'f_' + f.key);
   document.querySelectorAll<HTMLElement>('.u[data-k=money]').forEach(u => { u.textContent = unitSymbol(S.cur); });
   renderHomes();
+  renderCareer();
 }
 
 /**
@@ -95,6 +97,8 @@ export function fillFields(): void {
 export function readField(el: HTMLInputElement | HTMLSelectElement): boolean {
   const m = /^h(\d+)_(\w+)$/.exec(el.id);
   if (m) return homeChanged(+m[1], m[2] as keyof Home, el);
+  const c = /^c(\d+)_(\w+)$/.exec(el.id);
+  if (c) return careerChanged(+c[1], c[2] as keyof CareerStep, el);
   const key = el.id.slice(2), f = FIELD_BY_KEY.get(key);
   if (!f) return false;
   const r = readControl(f, el);

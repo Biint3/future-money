@@ -11,6 +11,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 ## Layout
 - `src/engine/`: pure TypeScript, no DOM. Everything numeric lives here and is unit-tested.
   - `simulate.ts`: from the start date (today in the app) by calendar month, split on the day of any event (purchase, sale, birthdays); flows prorated by days. Taxes withheld on an estimate, trued up each 31 December.
+  - `career.ts`: work segments from today's job, breaks and job changes (`careerSegments`, `pathSalary`); the simulation reads the salary and pension rates from them.
   - `dates.ts`: integer day numbers and calendar maths (no `Date` objects in the loop). Dates are ISO strings in inputs.
   - `tax/`: one folder or file per tax system, behind the `TaxSystem` interface in `types.ts`. Register new systems in `tax/index.ts`.
   - `tax/dk/rates-YYYY.ts`: dated constants. A new income year gets a new file; don't edit old years.
@@ -21,7 +22,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 - `src/ui/`: the page (ECharts), fully typed.
   - `schema.ts`: every input field (label, unit kind, group, min/max) plus cross-field checks and sanitizing of saved inputs. Pure and unit-tested; add new inputs here.
   - `format.ts`: money/percent formatting, European number parsing, the `View` (currency, real vs. nominal). Pure.
-  - `state.ts`: app state, localStorage, undo. `cloud.ts`: private copy in the signed-in Claude account (artifact `db` + `user`; docs `data/users/<id>/state` and `/track`), newer copy wins. `tracking.ts`: check-ins and saved plans (pure, tested). `trackPanel.ts`: the Plan vs. reality card. `today.ts`: the "Where you stand today" card. `inputs.ts`: the form. `homes.ts`: the home cards (any number of homes). `summary.ts`: headline, KPIs, alerts. `panels.ts`: table and static tabs.
+  - `state.ts`: app state, localStorage, undo. `cloud.ts`: private copy in the signed-in Claude account (artifact `db` + `user`; docs `data/users/<id>/state` and `/track`), newer copy wins. `tracking.ts`: check-ins and saved plans (pure, tested). `trackPanel.ts`: the Plan vs. reality card. `today.ts`: the "Where you stand today" card. `inputs.ts`: the form. `homes.ts`: the home cards (any number of homes). `career.ts`: break and job change cards. `summary.ts`: headline, KPIs, alerts. `panels.ts`: table and static tabs.
   - `charts/*.ts`: one file per chart; `charts/theme.ts` resolves CSS colours so both themes work.
   - `mc.ts` + `mc.worker.ts`: Monte Carlo in an inline Web Worker (`?worker&inline`, so `build:single` stays one file), falling back to main-thread chunks if workers are blocked.
   - `main.ts`: wiring only.

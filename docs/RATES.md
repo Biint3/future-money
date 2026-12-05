@@ -45,3 +45,7 @@ Timing assumptions (model conventions, not law): the plan starts on today's date
 | Realkredit lending limit | 80% of value for homes, 60% for summer houses (form warning only; verify) | realkreditlovgivningen (verify) |
 
 Not modelled: the 10,000 kr per year allowance and improvements in the taxable gain, the bundfradragsmetode for short-term letting, ejendomsværdiskat for part-year letting.
+
+### Work periods (assumptions, not tax constants)
+- Raises land on 1 January, as for today's job. A job change on "projected salary" takes the salary in force that year on the previous path (as if you had kept working), then applies its own raise from the next 1 January.
+- During a break nothing is paid into pension and monthly investing pauses; tax is withheld on the lower income and trued up at year end like any other year. No unemployment benefit (dagpenge), parental benefit (barselsdagpenge) or SU is modelled: enter a job change with a lower salary if you expect one.

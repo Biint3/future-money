@@ -1,7 +1,7 @@
 // Field schema for the input form: labels, units, groups and validation bounds.
 // Pure (no DOM) so the bounds and cross-field checks are unit-tested.
 // Bounds are in engine units: DKK for money, decimals for percentages.
-import { DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, dayOf, isIsoDate, isoOf, migrateInputs, planEnd, ymd, type Home, type Inputs } from '../engine';
+import { CAREER_DEFAULTS, DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, birthday, dayOf, isIsoDate, isoOf, migrateInputs, planEnd, stepIgnored, ymd, type CareerStep, type Home, type Inputs } from '../engine';
 import { fmtDate } from './format';
 
 type KeysOfType<T, V> = { [K in keyof T]-?: T[K] extends V ? K : never }[keyof T];
@@ -21,6 +21,7 @@ export type Field<T = Inputs> = NumField<T> | BoolField<T> | SelField<T> | TextF
 export interface FieldGroup {
   title: string; open: boolean; fields: Field[];
   /** render the homes list after the fields */ homes?: boolean;
+  /** render the breaks and job changes after the fields */ career?: boolean;
   /** a line of text under the title */ note?: (I: Inputs) => string;
 }
 
@@ -38,9 +39,9 @@ export const GROUPS: FieldGroup[] = [
     num('retireAge', 'Retirement age', 'int', 16, 110),
     num('endAge', 'Plan until age', 'int', 17, 110),
   ] },
-  { title: 'Income & pension', open: true, fields: [
-    num('salary', 'Gross salary per year', 'money', 0, 100 * M),
-    num('salaryGrowth', 'Salary growth per year', 'pct', -0.1, 0.2),
+  { title: 'Income & pension', open: true, career: true, fields: [
+    num('salary', 'Gross salary per year today', 'money', 0, 100 * M),
+    num('salaryGrowth', 'Raise per year (salary growth)', 'pct', -0.1, 0.2),
     num('pensionOwn', 'Own pension contribution', 'pct', 0, 0.5),
     num('pensionEmployer', 'Employer pension contribution', 'pct', 0, 0.5),
     num('payoutAge', 'Pension payout starts at age', 'int', 40, 100),
@@ -148,6 +149,25 @@ export const HOME_SECTIONS: HomeSection[] = [
   ] },
 ];
 
+const cNum = (key: KeysOfType<CareerStep, number>, label: string, kind: NumKind, min: number, max: number, show?: (c: CareerStep) => boolean): NumField<CareerStep> => ({ key, label, kind, min, max, show });
+const isBreak = (c: CareerStep) => c.kind === 'break', isJob = (c: CareerStep) => c.kind === 'job';
+
+/** Fields of a break or job change card. Pension and raise fields apply to job changes. */
+export const CAREER_FIELDS: Field<CareerStep>[] = [
+  { key: 'name', label: 'Name', kind: 'text', maxLength: 40 },
+  { key: 'kind', label: 'What happens', kind: 'sel', options: [['break', 'A break: no salary (sabbatical, leave, studies)'], ['job', 'A job change: new salary path']] },
+  { key: 'from', label: c => (isBreak(c) ? 'Break starts on' : 'New job starts on'), kind: 'date', min: DATE_MIN, max: DATE_MAX },
+  { key: 'to', label: 'Back at work on', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: isBreak },
+  { key: 'after', label: 'Salary when you are back', kind: 'sel', show: isBreak, options: [['continue', 'As if you had kept working (raises carry on)'], ['last', 'As before the break (no raises during it)']] },
+  { key: 'salaryFrom', label: 'Starting salary', kind: 'sel', show: isJob, options: [['continue', 'What you would earn by then (projected)'], ['set', 'A new amount']] },
+  cNum('salary', "New salary per year (today's money)", 'money', 0, 100 * M, c => isJob(c) && c.salaryFrom === 'set'),
+  cNum('growth', 'Raise per year', 'pct', -0.1, 0.2, isJob),
+  cNum('pensionOwn', 'Own pension contribution', 'pct', 0, 0.5, isJob),
+  cNum('pensionEmployer', 'Employer pension contribution', 'pct', 0, 0.5, isJob),
+];
+export const CAREER_FIELD_BY_KEY = new Map<string, Field<CareerStep>>(CAREER_FIELDS.map(f => [f.key, f]));
+export const careerKey = (i: number, k: keyof CareerStep) => `career.${i}.${k}`;
+
 export const HOME_FIELDS: Field<Home>[] = HOME_SECTIONS.flatMap(s => s.fields);
 export const HOME_FIELD_BY_KEY = new Map<string, Field<Home>>(HOME_FIELDS.map(f => [f.key, f]));
 
@@ -205,6 +225,12 @@ export function crossChecks(I: Inputs): Issue[] {
   if (I.retireAge > I.endAge) out.push({ level: 'warn', keys: ['retireAge'], msg: 'Retirement age is after the end of the plan, so retirement is never modelled.' });
   if (I.payoutAge > I.endAge) out.push({ level: 'warn', keys: ['payoutAge'], msg: 'Pension payouts start after the end of the plan, so the pension is never paid out.' });
   I.homes.forEach((h, i) => out.push(...homeChecks(I, h, i)));
+  const end = planEnd(I), retire = birthday(dayOf(I.birthDate), I.retireAge);
+  I.career.forEach((c, i) => {
+    const why = stepIgnored(I, c, end);
+    if (why) out.push({ level: 'warn', keys: [careerKey(i, c.kind === 'break' && why.includes('ends') ? 'to' : 'from')], msg: `${c.name}: not used, ${why}.` });
+    else if (dayOf(c.from) >= retire) out.push({ level: 'warn', keys: [careerKey(i, 'from')], msg: `${c.name}: starts after you retire (${fmtDate(isoOf(retire))}), so it changes nothing.` });
+  });
   return out;
 }
 
@@ -224,6 +250,11 @@ export function sanitizeHome(raw: unknown, name = HOME_DEFAULTS.name): Home {
   return sanitizeObject(src, HOME_FIELDS, { ...HOME_DEFAULTS, name });
 }
 
+export function sanitizeCareerStep(raw: unknown): CareerStep {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return sanitizeObject(src, CAREER_FIELDS, { ...CAREER_DEFAULTS, name: src.kind === 'job' ? 'New job' : CAREER_DEFAULTS.name });
+}
+
 /**
  * Builds valid inputs from anything (e.g. localStorage): older formats are migrated, unknown keys
  * are dropped and values of the wrong type or out of bounds fall back to the default.
@@ -232,6 +263,7 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
   const src = migrateInputs((raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>);
   const out = sanitizeObject(src, FIELDS, defaults);
   out.homes = Array.isArray(src.homes) ? src.homes.map((h, i) => sanitizeHome(h, `Home ${i + 1}`)) : defaults.homes.map(h => ({ ...h }));
+  out.career = Array.isArray(src.career) ? src.career.slice(0, 20).map(sanitizeCareerStep) : defaults.career.map(c => ({ ...c }));
   if (typeof src.taxSystem === 'string' && src.taxSystem in TAX_SYSTEM_NAMES) out.taxSystem = src.taxSystem as Inputs['taxSystem'];
   if (isIsoDate(src.startDate)) out.startDate = src.startDate;
   if (crossChecks(out).some(i => i.level === 'error')) { out.birthDate = defaults.birthDate; out.endAge = defaults.endAge; }
@@ -242,6 +274,27 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
 export function newHome(I: Inputs): Home {
   const y = ymd(dayOf(I.startDate)).y;
   return { ...HOME_DEFAULTS, name: `Home ${I.homes.length + 1}`, buyDate: `${y + 1}-01-01`, sellDate: `${y + 30}-01-01` };
+}
+
+const jan1 = (y: number) => `${y}-01-01`;
+const plusYears = (iso: string, n: number): string => { const d: string = `${+iso.slice(0, 4) + n}${iso.slice(4)}`; return isIsoDate(d as unknown) ? d : d.replace('-02-29', '-02-28'); };
+
+/**
+ * A new break or job change, placed after the last one. A job change right after a break starts the
+ * day the break ends, on the salary you would have reached (the usual "back to work" case).
+ */
+export function newCareerStep(I: Inputs, kind: CareerStep['kind']): CareerStep {
+  const y0 = ymd(dayOf(I.startDate)).y, last = I.career.at(-1);
+  const terms = { growth: I.salaryGrowth, pensionOwn: I.pensionOwn, pensionEmployer: I.pensionEmployer, salary: I.salary };
+  const lastJob = [...I.career].reverse().find(c => c.kind === 'job');
+  if (lastJob) Object.assign(terms, { growth: lastJob.growth, pensionOwn: lastJob.pensionOwn, pensionEmployer: lastJob.pensionEmployer });
+  const n = I.career.filter(c => c.kind === kind).length + 1;
+  if (kind === 'job') {
+    const from = last ? (last.kind === 'break' ? last.to : plusYears(last.from, 3)) : jan1(y0 + 3);
+    return { ...CAREER_DEFAULTS, ...terms, kind, name: n > 1 ? `Job ${n + 1}` : 'New job', from, to: plusYears(from, 1), salaryFrom: 'continue' };
+  }
+  const from = last ? plusYears(last.kind === 'break' ? last.to : last.from, 2) : jan1(y0 + 3);
+  return { ...CAREER_DEFAULTS, ...terms, kind, name: n > 1 ? `Break ${n}` : 'Sabbatical', from, to: plusYears(from, 1), after: 'continue' };
 }
 
 /**

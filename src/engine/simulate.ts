@@ -1,7 +1,8 @@
 import type { Home, HomeYear, Inputs, PlanEvent, Point, RunResult, YearRow } from './types';
-import { birthday, dayFrom, dayOf, daysInMonth, isoOf, ymd, yearsBetween } from './dates';
+import { ageOn, birthday, dayFrom, dayOf, daysInMonth, isoOf, ymd, yearsBetween } from './dates';
 import { DEFAULTS, HOME_DEFAULTS } from './defaults';
 import { getTaxSystem } from './tax';
+import { careerSegments } from './career';
 
 export function annuity(principal: number, rateY: number, months: number): number {
   if (principal <= 0 || months <= 0) return 0;
@@ -128,8 +129,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     }
     return s;
   });
+  // work: today's job, then breaks and job changes (deterministic)
+  const segs = careerSegments(I, end);
+  let si = 0, segYear = -1, segSalary = 0;
   // days on which something changes, inside the plan
-  const eventDays = [...new Set([retireDay, payoutDay, stateDay, ...homes.flatMap(s => [s.buyDay, s.sellDay])])]
+  const eventDays = [...new Set([retireDay, payoutDay, stateDay, ...homes.flatMap(s => [s.buyDay, s.sellDay]), ...segs.map(s => s.from)])]
     .filter(d => Number.isFinite(d) && d > start && d < end).sort((a, b) => a - b);
   const years: YearRow[] = [], points: Point[] = [], events: PlanEvent[] = [];
   let ei = 0; // next entry of eventDays
@@ -149,6 +153,12 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   };
   if (opts.points) snapshot(start, 1);
   if (retireDay > start && retireDay < end) events.push({ date: isoOf(retireDay), age: I.retireAge, kind: 'retire', name: 'Retire' });
+  for (let k = 1; k < segs.length; k++) {
+    const sg = segs[k], prev = segs[k - 1], c = I.career[sg.step];
+    if (sg.from >= retireDay || sg.from >= end || !c) continue;
+    if (!sg.paid) events.push({ date: isoOf(sg.from), age: ageOn(birth, sg.from), kind: 'break', name: c.name });
+    else if (c.kind === 'job' && sg.step !== prev.step) events.push({ date: isoOf(sg.from), age: ageOn(birth, sg.from), kind: 'job', name: c.name });
+  }
 
   for (let year = startY; dayFrom(year, 1, 1) < end; year++) {
     const yearStart = Math.max(start, dayFrom(year, 1, 1));
@@ -157,7 +167,6 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const f27 = Math.pow(1 + I.thresholdIndex, Math.max(0, year - 2027));
     const g = yearsBetween(start, yearStart); // years of growth since the start, as of this year's 1 January
     const pi = Math.pow(1 + I.inflation, g);
-    const salaryR = I.salary * Math.pow(1 + I.salaryGrowth, g);
     const investR = I.invest * 12 * Math.pow(1 + I.investGrowth, g);
     const livingBase = (I.living * 12 + I.yearly) * pi;
     const statePenR = I.statePension * 12 * pi, rentR = I.rent * 12 * pi;
@@ -246,7 +255,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
 
         // the regime on this piece
         const working = a < retireDay;
-        const salary = working ? salaryR : 0, own = salary * I.pensionOwn, emp = salary * I.pensionEmployer;
+        while (si < segs.length - 1 && segs[si].to <= a) { si++; segYear = -1; }
+        const sg = segs[si], employed = working && sg.paid;
+        if (employed && segYear !== year) { segYear = year; segSalary = sg.B * Math.pow(1 + sg.g, yearsBetween(sg.anchor, Math.max(sg.anchor, yearStart))); }
+        const salary = employed ? segSalary : 0, own = salary * sg.own, emp = salary * sg.emp;
         const cashSalary = salary - own;
         const penDeposit = (own + emp) * T.pensionDepositFactor();
         const statePen = a >= stateDay ? statePenR : 0;
@@ -301,10 +313,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           }
         }
         const buffer = I.bufferMonths * (living + housingFixed) / 12;
-        const investPlan = working ? investR : 0;
+        const investPlan = employed ? investR : 0;
         if (investPlan > 0) { const amt = Math.min(investPlan / 12 * fm, Math.max(0, cash - buffer)); cash -= amt; putInvest(amt); }
         if (cash < 0) cash += takeInvest(-cash);
-        else if (I.sweep && working && cash > buffer * 1.5) { const amt = cash - buffer; cash -= amt; putInvest(amt); }
+        else if (I.sweep && employed && cash > buffer * 1.5) { const amt = cash - buffer; cash -= amt; putInvest(amt); }
         if (cash < -1 && ranOut === null && depot + ask < 1) ranOut = age;
         a = b;
       }

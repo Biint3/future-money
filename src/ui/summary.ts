@@ -35,7 +35,12 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
   byId('kpis').innerHTML = kp.map(([b, s, c]) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 
   const al: string[] = [];
-  if (res.ranOut) al.push(`Cash and investments run out at age ${res.ranOut}. Lower spending, retire later or save more.`);
+  if (res.ranOut) {
+    const gap = res.events.find(e => e.kind === 'break' && Math.abs(e.age - res.ranOut!) <= 1);
+    al.push(res.ranOut < I.retireAge
+      ? `Cash and investments run out at age ${res.ranOut}${gap ? `, during "${gap.name}"` : ''}, before you retire: the plan goes into overdraft until income catches up. Save more beforehand, shorten the break or spend less.`
+      : `Cash and investments run out at age ${res.ranOut}. Lower spending, retire later or save more.`);
+  }
   if (res.buyShortfall > 0) al.push(`The home purchase in ${res.buyShortfallYear} needs ${v.money(res.buyShortfall)} more cash than you have, so the model goes into overdraft.`);
   const lowCash = Y.find(r => r.working && r.cash < 0);
   if (lowCash && !res.buyShortfall) al.push(`Cash goes negative at age ${lowCash.age}: spending exceeds income and investments.`);

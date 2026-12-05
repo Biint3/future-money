@@ -1,4 +1,10 @@
-import type { Home, Inputs } from './types';
+import type { CareerStep, Home, Inputs } from './types';
+
+/** Template for a new break or job change (the UI fills in dates, rates and names). */
+export const CAREER_DEFAULTS: CareerStep = {
+  kind: 'break', name: 'Sabbatical', from: '2030-01-01', to: '2031-01-01', after: 'continue',
+  salaryFrom: 'continue', salary: 600000, growth: 0.03, pensionOwn: 0.04, pensionEmployer: 0.08,
+};
 
 /** Template for a new home: an apartment taken over on 1 January 2028 with 5% down, 80% realkredit and a bank loan for the rest. */
 export const HOME_DEFAULTS: Home = {
@@ -19,7 +25,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   // The app replaces startDate with today. Dates on 1 January keep the example's years whole.
   startDate: '2027-01-01', birthDate: '1997-01-01', retireAge: 65, endAge: 90,
   salary: 600000, salaryGrowth: 0.03,
-  pensionOwn: 0.04, pensionEmployer: 0.08,
+  pensionOwn: 0.04, pensionEmployer: 0.08, career: [],
   payoutAge: 67, payoutYears: 25, statePension: 7000, statePensionAge: 70,
   living: 7000, yearly: 40000, rent: 9000, retireSpend: 0.85,
   cash: 150000, ask: 100000, depot: 0, pension: 50000,

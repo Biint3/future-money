@@ -21,7 +21,8 @@ const pointAt = (P: Point[], date: string) => { const i = P.findIndex(p => p.dat
 export function eventLines(res: RunResult): { xAxis: number; label: { formatter: string } }[] {
   const at = new Map<number, string[]>();
   for (const e of res.events) {
-    const t = `${e.kind === 'retire' ? 'Retire' : `${e.kind === 'buy' ? 'Buy' : 'Sell'} ${e.name}`} ${fmtDate(e.date)}`;
+    const what = e.kind === 'retire' ? 'Retire' : e.kind === 'buy' ? `Buy ${e.name}` : e.kind === 'sell' ? `Sell ${e.name}` : e.name;
+    const t = `${what} ${fmtDate(e.date)}`;
     const i = pointAt(res.points, e.date);
     at.set(i, [...(at.get(i) ?? []), t]);
   }

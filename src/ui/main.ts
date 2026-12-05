@@ -4,6 +4,7 @@ import * as E from '../engine';
 import { esc } from './format';
 import { fillFields, readField, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
+import { careerClick, renderCareerReadouts } from './career';
 import { S, resetInputs, save, undo, view, pushHistory } from './state';
 import { renderSummary, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
@@ -63,6 +64,7 @@ function update(): void {
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
   renderHomeReadouts(res, v);
+  renderCareerReadouts();
   byId('keys3').innerHTML = fanKeys();
   byId('c3cap').textContent = fanCaption(S.inp, E.MC_RUNS);
   renderToday(S.inp, v);
@@ -86,9 +88,9 @@ byId('basisReal').onclick = () => { S.real = true; setSeg(); save(); update(); }
 byId('basisNom').onclick = () => { S.real = false; setSeg(); save(); update(); };
 byId('fields').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement | null;
-  if (t?.id && /^(f_|h\d+_)/.test(t.id) && readField(t)) update();
+  if (t?.id && /^(f_|h\d+_|c\d+_)/.test(t.id) && readField(t)) update();
 });
-byId('fields').addEventListener('click', e => { if (homeClick(e.target as HTMLElement)) update(); });
+byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (homeClick(t) || careerClick(t)) update(); });
 byId('fields').addEventListener('toggle', e => homeToggle(e.target as HTMLElement), true);
 byId('undo').onclick = () => { if (undo()) { taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); } };
 byId('reset').onclick = () => { resetInputs(); taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); };
