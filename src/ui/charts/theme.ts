@@ -2,7 +2,7 @@
 import type { EChartsOption } from 'echarts';
 import type { View } from '../format';
 
-export interface Palette { ink: string; mute: string; rule: string; bg: string; panel: string; route: string; s: string[] }
+export interface Palette { ink: string; mute: string; rule: string; bg: string; panel: string; route: string; s: string[]; dark: boolean }
 
 /** Resolves a CSS colour expression (including light-dark()) to an rgb() string. */
 export function resolve(v: string): string {
@@ -18,7 +18,14 @@ export function palette(): Palette {
     panel: resolve('var(--panel)'), route: resolve('var(--route)'),
     // validated series order: cash → ASK → free account → pension → home equity
     s: [1, 2, 3, 4, 5].map(i => resolve(`var(--s${i})`)),
+    dark: isDark(resolve('var(--bg)')),
   };
+}
+
+/** True when an rgb() colour is dark (relative luminance below 0.2). */
+function isDark(rgb: string): boolean {
+  const [r, g, b] = (rgb.match(/[\d.]+/g) ?? ['255', '255', '255']).map(Number).map(c => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.2;
 }
 
 export const FONT = 'Overpass, system-ui, sans-serif';

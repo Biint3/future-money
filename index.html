@@ -36,9 +36,10 @@ h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:7px 8px;min-height:40px}
 :focus-visible{outline:3px solid var(--route);outline-offset:2px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin-top:18px}
-.kpi b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin-top:18px}
+.kpi b{display:block;font-size:clamp(22px,2.2vw,28px);font-weight:800;line-height:1.15;text-wrap:balance;font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;color:var(--mute)}
+.kpi.stale{opacity:.5}
 </style>
 <header class="top"><div class="wrap">
   <div class="toprow">
@@ -88,6 +89,7 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .fig{position:relative;min-height:440px}
 .fig.small{min-height:300px}
 .fig>div{position:absolute;inset:0}
+.fig.stale{opacity:.45;transition:opacity .2s}
 .keys{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:4px 0 8px}
 .keys i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .warn{border-left:4px solid var(--route);background:var(--panel);padding:10px 14px;border-radius:6px;font-size:15px}
@@ -112,6 +114,13 @@ tr.ret td{border-top:2px solid var(--ink)}
     <p class="cap" id="c1cap">Stacked by where the money sits. Home equity is value minus mortgage and bank loan.</p>
     <div class="keys" id="keys1"></div>
     <div class="fig"><div id="chart1" role="img" aria-label="Stacked area chart of net worth by account and age"></div></div>
+  </div>
+  <div class="card">
+    <h2 id="c3title">Range of outcomes</h2>
+    <p class="cap" id="c3cap"></p>
+    <div class="keys" id="keys3"></div>
+    <p class="note" id="mcStatus" aria-live="polite"></p>
+    <div class="fig" id="fig3"><div id="chart3" role="img" aria-label="Fan chart of total net worth by age: 10th, 25th, 50th, 75th and 90th percentile of simulated markets"></div></div>
   </div>
   <div class="card">
     <h2 id="c2title">Where each year's income goes</h2>

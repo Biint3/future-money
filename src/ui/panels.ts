@@ -1,10 +1,11 @@
 // The tabbed panels: year-by-year table, model check and rules used.
-import type { RunResult, YearRow } from '../engine';
+import type { McSummary, RunResult, YearRow } from '../engine';
 import { esc, type View } from './format';
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
 
-export function renderTable(res: RunResult, v: View): void {
+/** `mc` adds the 10th and 90th percentile net worth columns (the fan chart's table view). */
+export function renderTable(res: RunResult, v: View, mc: McSummary | null): void {
   const Y = res.years, I = res.inputs;
   const m = (r: YearRow, x: number) => v.money(v.basis(r, x));
   const cols: [string, (r: YearRow) => string | number][] = [
@@ -13,7 +14,11 @@ export function renderTable(res: RunResult, v: View): void {
     ['Invested', r => m(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], ['ASK', r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
     ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)], ['Net worth', r => m(r, r.netWorth)],
   ];
-  byId('panelT').innerHTML = `<p class="cap note">All figures in ${v.basisLabel}, ${v.cur === 'EUR' ? '€' : 'DKK'}. Invested is net of withdrawals.</p><div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${Y.map(r => `<tr class="${r.age === I.retireAge ? 'ret' : ''}">${cols.map(c => `<td>${esc(c[1](r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  if (mc && mc.ages.length === Y.length) {
+    const b = v.real ? mc.real : mc.nominal;
+    cols.push(['Net worth P10', r => v.money(b.p10[r.age - I.startAge])], ['P50', r => v.money(b.p50[r.age - I.startAge])], ['P90', r => v.money(b.p90[r.age - I.startAge])]);
+  }
+  byId('panelT').innerHTML = `<p class="cap note">All figures in ${v.basisLabel}, ${v.cur === 'EUR' ? '€' : 'DKK'}. Invested is net of withdrawals. Net worth follows the median market path; P10 / P50 / P90 are percentiles of the simulated markets.</p><div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${Y.map(r => `<tr class="${r.age === I.retireAge ? 'ret' : ''}">${cols.map(c => `<td>${esc(c[1](r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 const RULES: [string, string][] = [

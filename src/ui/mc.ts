@@ -1,0 +1,82 @@
+// Runs the Monte Carlo in a Web Worker so the page stays responsive. A new request replaces
+// any run in progress. If workers are unavailable (e.g. a sandbox blocks them), the runs are
+// done on the main thread in small chunks between frames instead.
+import { McAccumulator, MC_RUNS, type Inputs, type McSummary } from '../engine';
+import McWorker from './mc.worker?worker&inline';
+
+export interface McRequest { id: number; inputs: Inputs; runs: number }
+export type McResponse =
+  | { id: number; type: 'progress'; done: number; runs: number }
+  | { id: number; type: 'done'; summary: McSummary; ms: number };
+
+export interface McCallbacks {
+  progress: (done: number, runs: number) => void;
+  done: (summary: McSummary, ms: number, where: 'worker' | 'main thread') => void;
+}
+
+const CHUNK = 25; // runs per main-thread slice (~6 ms)
+
+export class McRunner {
+  private worker: Worker | null = null;
+  private workerOk = typeof Worker !== 'undefined';
+  private busy = false;
+  private seq = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private cb: McCallbacks, private runs = MC_RUNS, private debounceMs = 150) {}
+
+  /** Schedules a run for these inputs, replacing any pending or running one. */
+  request(inputs: Inputs): void {
+    clearTimeout(this.timer);
+    const id = ++this.seq;
+    const snapshot: Inputs = { ...inputs };
+    this.timer = setTimeout(() => this.start(id, snapshot), this.debounceMs);
+  }
+
+  private start(id: number, inputs: Inputs): void {
+    this.lastInputs = inputs;
+    if (this.workerOk) {
+      try {
+        if (this.busy) { this.worker?.terminate(); this.worker = null; } // drop the stale run
+        if (!this.worker) this.worker = this.spawn();
+        this.busy = true;
+        this.worker.postMessage({ id, inputs, runs: this.runs } satisfies McRequest);
+        return;
+      } catch {
+        this.workerOk = false; this.worker = null;
+      }
+    }
+    this.runOnMain(id, inputs);
+  }
+
+  private spawn(): Worker {
+    const w = new McWorker();
+    w.onmessage = (e: MessageEvent<McResponse>) => {
+      const m = e.data;
+      if (m.id !== this.seq) return;
+      if (m.type === 'progress') this.cb.progress(m.done, m.runs);
+      else { this.busy = false; this.cb.done(m.summary, m.ms, 'worker'); }
+    };
+    w.onerror = ev => {
+      // Blocked or failed worker: fall back to the main thread for this and later runs.
+      ev.preventDefault();
+      this.workerOk = false; this.busy = false; w.terminate(); this.worker = null;
+      if (this.lastInputs) this.runOnMain(this.seq, this.lastInputs);
+    };
+    return w;
+  }
+
+  private lastInputs: Inputs | null = null;
+
+  private runOnMain(id: number, inputs: Inputs): void {
+    const acc = new McAccumulator(inputs, this.runs), t0 = performance.now();
+    const step = () => {
+      if (id !== this.seq) return; // superseded
+      const end = Math.min(this.runs, acc.count + CHUNK);
+      while (acc.count < end) acc.add(acc.count + 1);
+      if (acc.count < this.runs) { this.cb.progress(acc.count, this.runs); setTimeout(step, 0); }
+      else this.cb.done(acc.summary(), performance.now() - t0, 'main thread');
+    };
+    step();
+  }
+}

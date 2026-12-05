@@ -21,6 +21,8 @@ export interface Inputs {
   invest: number; investGrowth: number; bufferMonths: number; sweep: boolean; depotMode: DepotMode;
   // markets
   inflation: number; eqReturn: number; eqVol: number; penReturn: number; penVol: number; cashRate: number; swr: number;
+  /** Correlation between monthly stock and pension return shocks (Monte Carlo only), −1 to 1. */
+  retCorr: number;
   // tax settings
   kommune: number; kirke: number; thresholdIndex: number;
   flatIncome: number; flatGains: number;

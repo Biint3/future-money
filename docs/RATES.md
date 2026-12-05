@@ -27,3 +27,5 @@ Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold
 | Tinglysning | deed 1,850 kr + 0.6%; mortgage 1,825 kr + 1.45% | standard tinglysningsafgift (verify) |
 
 Assumptions that are user inputs, not law: kommuneskat default 23.39% (Copenhagen, verify), state pension 7,000 kr/month from 70 (rough estimate of the basic amount), return and inflation assumptions.
+
+Monte Carlo assumptions (also user inputs, not law): monthly stock and pension returns are lognormal with the median equal to the expected-return input and yearly volatility 16% (stocks) and 11% (pension). The two share one market shock: pension shock = ρ·stock shock + √(1−ρ²)·own noise, with ρ = 0.8 by default, a judgement for a typical Danish markedsrente pension holding mostly equities. No new tax constants.

@@ -8,27 +8,54 @@ export function annuity(principal: number, rateY: number, months: number): numbe
   return r === 0 ? principal / months : principal * r / (1 - Math.pow(1 + r, -months));
 }
 
-/** Seeded standard normal generator (Park–Miller + Box–Muller). */
+/**
+ * Seeded standard normal generator: the seed is scrambled (so consecutive seeds 1, 2, 3 … give
+ * unrelated streams), then mulberry32 uniforms feed Box–Muller, using both the cos and sin outputs.
+ */
 export function rngNormal(seed: number): () => number {
-  let s = seed % 2147483647; if (s <= 0) s += 2147483646;
-  const u = () => (s = s * 16807 % 2147483647) / 2147483647;
-  return () => { let a = 0; while (a === 0) a = u(); const b = u(); return Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * b); };
+  let h = (Math.floor(seed) ^ 0x9e3779b9) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); h = (h ^ (h >>> 16)) >>> 0;
+  let s = h;
+  const u = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  let spare: number | null = null;
+  return () => {
+    if (spare !== null) { const z = spare; spare = null; return z; }
+    let a = 0; while (a === 0) a = u();
+    const r = Math.sqrt(-2 * Math.log(a)), th = 2 * Math.PI * u();
+    spare = r * Math.sin(th);
+    return r * Math.cos(th);
+  };
+}
+
+/**
+ * Correlated monthly shocks for stocks and pension: one shared market shock Z drives stocks, and the
+ * pension shock is ρ·Z plus its own noise √(1−ρ²)·ε. Both are standard normal and corr = ρ.
+ */
+export function correlatedShocks(randn: () => number, rho: number): () => [number, number] {
+  const r = Math.max(-1, Math.min(1, rho)), k = Math.sqrt(1 - r * r);
+  return () => { const z = randn(), e = randn(); return [z, r * z + k * e]; };
 }
 
 export interface RunOptions { seed?: number }
 
 /**
  * Monthly simulation. Without a seed it follows the median market path;
- * with a seed it draws lognormal monthly returns (for Monte Carlo).
+ * with a seed it draws lognormal monthly returns with correlated stock/pension shocks (for Monte Carlo).
  */
 export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const I: Inputs = { ...DEFAULTS, ...inp };
   const T = getTaxSystem(I);
-  const randn = opts.seed ? rngNormal(opts.seed) : null;
-  const mRet = (mu: number, vol: number) => {
-    if (!randn) return Math.pow(1 + mu, 1 / 12) - 1;
-    const sm = vol / Math.sqrt(12), m = Math.log(1 + mu) / 12;
-    return Math.exp(m + sm * randn()) - 1;
+  const shocks = opts.seed != null ? correlatedShocks(rngNormal(opts.seed), I.retCorr) : null;
+  // Monthly return. Without shocks: the median path. With a shock z: lognormal with the same median.
+  const mRet = (mu: number, vol: number, z: number | null) => {
+    if (z === null) return Math.pow(1 + mu, 1 / 12) - 1;
+    return Math.exp(Math.log(1 + mu) / 12 + vol / Math.sqrt(12) * z) - 1;
   };
 
   let cash = I.cash, ask = I.ask, depot = I.depot, pen = I.pension;
@@ -102,7 +129,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     };
 
     for (let m = 0; m < 12; m++) {
-      const re = mRet(I.eqReturn, I.eqVol), rp = mRet(I.penReturn, I.penVol);
+      const z = shocks ? shocks() : null;
+      const re = mRet(I.eqReturn, I.eqVol, z ? z[0] : null), rp = mRet(I.penReturn, I.penVol, z ? z[1] : null);
       ask *= 1 + re; depot *= 1 + re; pen *= 1 + rp;
       if (cash > 0) { const ci = cash * I.cashRate / 12; cash += ci; cashInterest += ci; }
       if (owns) home *= Math.pow(1 + I.appreciation, 1 / 12);

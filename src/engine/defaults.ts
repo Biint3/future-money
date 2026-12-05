@@ -14,7 +14,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   living: 7000, yearly: 40000, rent: 9000, retireSpend: 0.85,
   cash: 150000, ask: 100000, depot: 0, pension: 50000,
   invest: 5000, investGrowth: 0.02, bufferMonths: 6, sweep: true, depotMode: 'lager',
-  inflation: 0.025, eqReturn: 0.07, eqVol: 0.16, penReturn: 0.055, penVol: 0.11, cashRate: 0.01, swr: 0.035,
+  inflation: 0.025, eqReturn: 0.07, eqVol: 0.16, penReturn: 0.055, penVol: 0.11, cashRate: 0.01, swr: 0.035, retCorr: 0.8,
   kommune: 0.2339, kirke: 0, thresholdIndex: 0.025,
   flatIncome: 0.37, flatGains: 0.17,
   buy: true, buyYear: 2028, price: 3500000, downPct: 0.05, mortgagePct: 0.8,

@@ -1,23 +1,38 @@
 // Headline, KPI row and alerts above the charts.
-import { TAX_SYSTEM_NAMES, type Milestones, type RunResult } from '../engine';
-import { esc, type View } from './format';
+import { TAX_SYSTEM_NAMES, type McSummary, type Milestones, type RunResult } from '../engine';
+import { esc, fmtPct, type View } from './format';
 import { crossChecks } from './schema';
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
 
-export function renderSummary(res: RunResult, ms: Milestones, v: View): void {
+/** Monte Carlo result for the KPI row: null before the first run; stale while a newer run is pending. */
+export interface McView { summary: McSummary | null; stale: boolean }
+
+function mcKpis(mc: McView, endAge: number): [string, string, string][] {
+  const s = mc.summary, cls = !s || mc.stale ? 'kpi stale' : 'kpi';
+  const runs = (s?.runs ?? 1000).toLocaleString('en-GB');
+  const age = (a: number | null) => (a === null ? `after ${endAge}` : String(a));
+  const fi = !s ? '…' : s.fiP10 === null ? `Not by ${endAge}` : `${age(s.fiP10)} / ${age(s.fiP90)}`;
+  return [
+    [s ? fmtPct(s.pLasts) : '…', `Chance money lasts to ${endAge} (${runs} markets)`, cls],
+    [fi, 'Financial independence age, good / bad markets (P10 / P90)', cls],
+  ];
+}
+
+export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McView): void {
   const Y = res.years, I = res.inputs;
   const ret = Y.find(r => r.age === I.retireAge) || Y[Y.length - 1];
   byId('headline').textContent = `${v.money(v.basis(ret, ret.netWorth))} by ${ret.age}${ms.fiAge && ms.fiAge < I.retireAge ? `, work optional from ${ms.fiAge}` : ''}`;
-  byId('subline').textContent = `Net worth at retirement (${v.basisLabel}), ${TAX_SYSTEM_NAMES[I.taxSystem]}. Median market path; uncertainty bands come in the next version.`;
-  const kp: [string, string][] = [
-    [v.money(ms.atRetire), `Net worth at ${I.retireAge}`],
-    [ms.fiAge ? (ms.fiAge < I.retireAge ? `Age ${ms.fiAge}` : `Age ${ms.fiAge}, after retiring`) : 'Not reached', `Financial independence (${(I.swr * 100).toFixed(1)}% rule)`],
-    [ms.millionEur ? `Age ${ms.millionEur}` : 'Not reached', 'Net worth passes 1 M€'],
-    [ms.debtFree ? `Age ${ms.debtFree}` : (I.buy ? 'After ' + I.endAge : 'No loans'), 'Debt-free'],
-    [ms.ranOut ? `Age ${ms.ranOut}` : `Past ${I.endAge}`, 'Money lasts until'],
+  byId('subline').textContent = `Net worth at retirement (${v.basisLabel}), ${TAX_SYSTEM_NAMES[I.taxSystem]}. Median market path; the range chart shows 1,000 simulated markets.`;
+  const kp: [string, string, string][] = [
+    [v.money(ms.atRetire), `Net worth at ${I.retireAge}`, 'kpi'],
+    [ms.fiAge ? (ms.fiAge < I.retireAge ? `Age ${ms.fiAge}` : `Age ${ms.fiAge}, after retiring`) : 'Not reached', `Financial independence (${(I.swr * 100).toFixed(1)}% rule)`, 'kpi'],
+    [ms.millionEur ? `Age ${ms.millionEur}` : 'Not reached', 'Net worth passes 1 M€', 'kpi'],
+    [ms.debtFree ? `Age ${ms.debtFree}` : (I.buy ? 'After ' + I.endAge : 'No loans'), 'Debt-free', 'kpi'],
+    [ms.ranOut ? `Age ${ms.ranOut}` : `Past ${I.endAge}`, 'Money lasts until', 'kpi'],
+    ...mcKpis(mc, I.endAge),
   ];
-  byId('kpis').innerHTML = kp.map(([b, s]) => `<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  byId('kpis').innerHTML = kp.map(([b, s, c]) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 
   const al: string[] = [];
   if (res.ranOut) al.push(`Cash and investments run out at age ${res.ranOut}. Lower spending, retire later or save more.`);

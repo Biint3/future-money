@@ -4,29 +4,63 @@ import * as E from '../engine';
 import { esc } from './format';
 import { fillFields, readField, renderFields } from './inputs';
 import { S, resetInputs, save, undo, view, pushHistory } from './state';
-import { renderSummary } from './summary';
+import { renderSummary, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
 import { netWorthKeys, renderNetWorth } from './charts/netWorth';
 import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
+import { fanCaption, fanKeys, renderFan } from './charts/fan';
+import { McRunner } from './mc';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-let c1: echarts.ECharts, c2: echarts.ECharts;
+let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts;
 function initCharts(): void {
-  c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2'));
-  const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); });
-  ro.observe(byId('chart1')); ro.observe(byId('chart2'));
+  c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3'));
+  const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); });
+  ['chart1', 'chart2', 'chart3'].forEach(id => ro.observe(byId(id)));
+}
+
+// ---- Monte Carlo: runs in a worker after each change; the deterministic view never waits for it ----
+let mc: E.McSummary | null = null;
+let mcKey = '';      // inputs the current summary belongs to
+let pendingKey = ''; // inputs of the latest request
+let last: { res: E.RunResult; ms: E.Milestones } | null = null;
+const status = (t: string) => { byId('mcStatus').textContent = t; };
+const runner = new McRunner({
+  progress: (done, runs) => status(`Simulating ${runs.toLocaleString('en-GB')} markets… ${Math.round(done / runs * 100)}%`),
+  done: (summary, ms, where) => {
+    mc = summary; mcKey = pendingKey;
+    status(`${summary.runs.toLocaleString('en-GB')} runs in ${Math.round(ms)} ms (${where}).`);
+    renderMc();
+  },
+});
+
+function renderMc(): void {
+  if (!last) return;
+  const v = view(), stale = mcKey !== pendingKey;
+  const mcv: McView = { summary: mc, stale };
+  renderSummary(last.res, last.ms, v, mcv);
+  byId('fig3').classList.toggle('stale', stale);
+  if (mc) renderFan(c3, mc, S.inp, v);
+  renderTable(last.res, v, stale ? null : mc);
 }
 
 function update(): void {
   const res = E.run(S.inp), v = view();
   const ms = E.milestones(res, S.real);
-  renderSummary(res, ms, v);
+  last = { res, ms };
+  const key = JSON.stringify(S.inp);
+  if (key !== pendingKey) {
+    pendingKey = key;
+    if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
+  }
   byId('keys1').innerHTML = netWorthKeys();
   renderNetWorth(c1, res, ms, v);
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
-  renderTable(res, v);
+  byId('keys3').innerHTML = fanKeys();
+  byId('c3cap').textContent = fanCaption(S.inp, E.MC_RUNS);
+  renderMc();
 }
 
 // ---- wiring ----

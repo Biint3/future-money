@@ -13,6 +13,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
   - `simulate.ts`: monthly loop. Taxes withheld monthly on an estimate, trued up at year end.
   - `tax/`: one folder or file per tax system, behind the `TaxSystem` interface in `types.ts`. Register new systems in `tax/index.ts`.
   - `tax/dk/rates-YYYY.ts`: dated constants. A new income year gets a new file; don't edit old years.
+  - `montecarlo.ts`: seeded runs → percentile bands, probability money lasts, FI-age percentiles. `run(inputs, { seed })` draws correlated stock/pension shocks (`retCorr`).
   - `replica.ts`: reproduces the original spreadsheet. Keep it unchanged; it proves the arithmetic.
   - `defaults.ts`: example inputs only.
 - `src/ui/`: the page (ECharts), fully typed.
@@ -20,6 +21,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
   - `format.ts`: money/percent formatting, European number parsing, the `View` (currency, real vs. nominal). Pure.
   - `state.ts`: app state, localStorage, undo. `inputs.ts`: the form. `summary.ts`: headline, KPIs, alerts. `panels.ts`: table and static tabs.
   - `charts/*.ts`: one file per chart; `charts/theme.ts` resolves CSS colours so both themes work.
+  - `mc.ts` + `mc.worker.ts`: Monte Carlo in an inline Web Worker (`?worker&inline`, so `build:single` stays one file), falling back to main-thread chunks if workers are blocked.
   - `main.ts`: wiring only.
 - `index.html`: markup and CSS.
 
