@@ -63,7 +63,7 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .f{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px;align-items:center;margin:6px 0}
 .f label{font-size:14px;line-height:1.25}
 .f input,.f select{width:100%;text-align:right}
-.f select{text-align:left}
+.f select{text-align:left}.f input[type=date]{text-align:left;cursor:pointer}
 .f .u{font-size:13px;color:var(--mute)}
 .f input[aria-invalid=true]{border-color:var(--route);border-width:2px}
 .ferr{grid-column:1/-1;font-size:13px;color:var(--route);margin-top:-2px}
@@ -81,7 +81,7 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .legend .hcard details{border-bottom:0;border-top:1px solid var(--rule);padding:4px 0}
 .hcard summary{font-weight:600;font-size:15px;list-style-position:inside;cursor:pointer}
 .hcard .hsum{padding-left:1.1em}
-.hcard .f:has(select){grid-template-columns:minmax(0,1fr) 172px}
+.hcard .f:has(select){grid-template-columns:minmax(0,1fr) 172px}.f:has(input[type=date]){grid-template-columns:minmax(0,1fr) 152px}.f input[type=date]{padding-inline:6px}
 .hsum{display:block;font-weight:400;font-size:13px;color:var(--mute);margin:2px 0 0 0}
 .btn.small{min-height:36px;padding:6px 10px;font-size:13px}
 .hread:empty{display:none}

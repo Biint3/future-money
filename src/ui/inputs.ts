@@ -14,7 +14,8 @@ export function fieldHtml<T>(f: Field<T>, o: T, id: string): string {
   if (f.kind === 'bool') return `<div class="chk"><input type="checkbox" id="${id}"><label for="${id}">${label}</label></div>`;
   if (f.kind === 'sel') return `<div class="f"><label for="${id}">${label}</label><select id="${id}">${f.options.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select></div>`;
   if (f.kind === 'text') return `<div class="f"><label for="${id}">${label}</label><input id="${id}" maxlength="${f.maxLength}" aria-describedby="e_${id}">${err}</div>`;
-  if (f.kind === 'date') return `<div class="f"><label for="${id}">${label} <span class="u">dd.mm.yyyy</span></label><input id="${id}" placeholder="dd.mm.yyyy" autocomplete="off" aria-describedby="e_${id}">${err}</div>`;
+  // the browser's date picker; its value is ISO whatever the display format
+  if (f.kind === 'date') return `<div class="f"><label for="${id}">${label}</label><input type="date" id="${id}" min="${f.min}" max="${f.max}" required aria-describedby="e_${id}">${err}</div>`;
   const unit = unitOf(f);
   return `<div class="f"><label for="${id}">${label}${unit ? ` <span class="u" data-k="${f.kind}">${unit}</span>` : ''}</label><input id="${id}" inputmode="decimal" data-t="${f.kind}" aria-describedby="e_${id}">${err}</div>`;
 }
@@ -25,7 +26,7 @@ export function fillControl<T>(f: Field<T>, v: unknown, id: string): void {
   if (!el) return;
   if (f.kind === 'bool') el.checked = !!v;
   else if (f.kind === 'sel' || f.kind === 'text') { el.value = String(v); setError(id, null); }
-  else if (f.kind === 'date') { el.value = fmtDate(String(v)); setError(id, null); }
+  else if (f.kind === 'date') { el.value = String(v); setError(id, null); }
   else { el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk); setError(id, null); }
 }
 
@@ -48,8 +49,9 @@ export function readControl<T>(f: Field<T>, el: HTMLInputElement | HTMLSelectEle
   if (f.kind === 'sel') return { v: el.value };
   if (f.kind === 'text') { const t = el.value.trim(); return fieldError(f, t) ? { msg: 'Enter a name.' } : { v: t }; }
   if (f.kind === 'date') {
+    // a picker gives ISO or '' for an incomplete date; parseDate also takes typed dd.mm.yyyy
     const d = parseDate(el.value);
-    if (!d) return { msg: 'Enter a date as dd.mm.yyyy, e.g. 01.03.2028.' };
+    if (!d) return { msg: 'Pick a date.' };
     return fieldError(f, d) ? { msg: `Enter a date from ${fmtDate(f.min)} to ${fmtDate(f.max)}.` } : { v: d };
   }
   const n = parseNumber(el.value, f.kind);
@@ -68,7 +70,7 @@ export function commit<T>(next: Inputs, issueKey: string, f: Field<T>, el: HTMLI
   setError(el.id, null);
   pushHistory();
   S.inp = next; save();
-  if (f.kind === 'date') el.value = fmtDate(v as string);
+  if (f.kind === 'date') el.value = v as string;
   else if (f.kind !== 'bool' && f.kind !== 'sel' && f.kind !== 'text') el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk);
   return true;
 }
