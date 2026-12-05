@@ -71,6 +71,15 @@ export function renderZoomBar(first: number, last: number, retireYear: number | 
     <span class="zl">· or drag the slider under the chart (Ctrl + scroll on it zooms). Applies to all three charts.</span>`;
 }
 
+/** "Showing 2030–2040" lines on the other charts, with a button back to the whole plan. */
+export function renderZoomNotes(): void {
+  const r = Z.r;
+  document.querySelectorAll<HTMLElement>('[data-zn]').forEach(n => {
+    n.hidden = !r;
+    n.innerHTML = r ? `Showing ${r.from}${r.to !== r.from ? `–${r.to}` : ''}, as chosen above the net worth chart. <button type="button" class="btn small" data-z="all">Show the whole plan</button>` : '';
+  });
+}
+
 /** A preset or the year boxes changed. Returns the new range (null = whole plan), or undefined if nothing applies. */
 export function zoomControl(t: HTMLElement, first: number, last: number, retireYear: number | null): ZoomRange | null | undefined {
   const z = t.closest<HTMLElement>('[data-z]')?.dataset.z;

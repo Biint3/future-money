@@ -15,7 +15,7 @@ import { McRunner } from './mc';
 import { Cloud, type CloudStatus } from './cloud';
 import { renderCheckInForm, renderTrack, trackClick } from './trackPanel';
 import { renderToday } from './today';
-import { Z, pointYear, rangeFromIndices, renderZoomBar, zoomControl } from './zoom';
+import { Z, pointYear, rangeFromIndices, renderZoomBar, renderZoomNotes, zoomControl } from './zoom';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -61,7 +61,7 @@ function update(): void {
     pendingKey = key;
     if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
   }
-  renderZoomBar(...planYears(res));
+  renderZoomBar(...planYears(res)); renderZoomNotes();
   byId('keys1').innerHTML = netWorthKeys();
   byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
   renderNetWorth(c1, res, ms, v);
@@ -89,6 +89,7 @@ const zoomTo = (t: HTMLElement) => {
 };
 byId('zoombar').addEventListener('click', e => zoomTo(e.target as HTMLElement));
 byId('zoombar').addEventListener('change', e => zoomTo(e.target as HTMLElement));
+document.querySelectorAll('[data-zn]').forEach(n => n.addEventListener('click', e => zoomTo(e.target as HTMLElement)));
 let zoomTimer: ReturnType<typeof setTimeout> | null = null;
 function onChartZoom(): void {
   if (!last) return;
