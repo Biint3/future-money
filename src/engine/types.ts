@@ -1,6 +1,6 @@
 // All money amounts are DKK, nominal, unless a name says otherwise.
 
-export type TaxSystemId = 'dk' | 'flat';
+export type TaxSystemId = 'dk' | 'es' | 'us' | 'ch' | 'flat';
 export type DepotMode = 'lager' | 'realisation';
 
 export interface Inputs {
@@ -37,6 +37,9 @@ export interface Inputs {
   kommune: number; kirke: number; thresholdIndex: number;
   /** The generic country's plain rates. */
   flatIncome: number; flatGains: number; flatProperty: number; flatBuyCost: number;
+  /** Other countries: exchange rates (DKK per unit), Spain's region, a US state's income and property tax, Zürich's Steuerfuss. */
+  usdDkk: number; chfDkk: number; esRegion: 'madrid' | 'catalonia' | 'other';
+  usStateTax: number; usPropertyTax: number; chMultiplier: number;
   // housing
   /** Rent + utilities per month (today's money), paid on the days you live in no home you own. */
   rent: number;
@@ -124,6 +127,10 @@ export interface IncomeTaxContext {
   nki: number;             // net capital income (negative = net interest paid)
   /** One-off taxable capital gain (a home sale), already the taxable amount. Denmark: capital income. */
   capGain?: number;
+  /** Own pension contribution, part of pensionContrib (already removed from salary). */
+  pensionOwn?: number;
+  /** Calendar year, for rules that change on a date. */
+  year?: number;
   rentalIncome?: number;   // surplus from letting property (personal income, pays AM-bidrag when positive)
   kommune: number; kirke: number;
   f: number;               // threshold indexation factor vs. the rates' base year
@@ -156,9 +163,9 @@ export interface TaxSystem {
   /** Share of a pension contribution that lands in the pension account. */
   pensionDepositFactor(): number;
   /** Yearly property taxes. A home let out all year pays no ejendomsværdiskat (evs). */
-  propertyTax(value: number, landValue: number, grundPromille: number, f: number, use?: HomeUse): { evs: number; grund: number };
-  /** The taxable part of the gain on selling a home, by use (0 when exempt). */
-  taxableSaleGain(use: HomeUse, gain: number): number;
+  propertyTax(value: number, landValue: number, grundPromille: number, f: number, use?: HomeUse, year?: number): { evs: number; grund: number };
+  /** The taxable part of the gain on selling a home, by use (0 when exempt), after `years` owned. */
+  taxableSaleGain(use: HomeUse, gain: number, years?: number): number;
   closingCosts(price: number, loan: number): number;
 }
 

@@ -1,5 +1,6 @@
 // The tabbed panels: year-by-year table, model check and rules used.
 import type { McSummary, RunResult, YearRow } from '../engine';
+import { wrapperShort } from './schema';
 import { esc, fmtDate, type View } from './format';
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
@@ -11,7 +12,7 @@ export function renderTable(res: RunResult, v: View, mc: McSummary | null): void
   const cols: [string, (r: YearRow, i: number) => string | number][] = [
     ['Age', r => r.age], ['Year', r => (r.months < 12 - 1e-9 ? `${r.year}*` : r.year)], ['Income', r => fl(r, r.gross + r.penPay + r.statePen + r.rentalIncome)],
     ['Taxes', r => fl(r, r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax)], ['Housing', r => fl(r, r.housing)], ['Living', r => fl(r, r.living)],
-    ['Invested', r => fl(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], ['ASK', r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
+    ['Invested', r => fl(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], [wrapperShort(I), r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
     ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)], ['Net worth', r => m(r, r.netWorth)],
   ];
   if (mc && mc.ages.length === Y.length) {
@@ -34,6 +35,31 @@ const RULES: [string, string][] = [
   ['Letting a home all year', 'Rent minus running costs and grundskyld is personal income with AM-bidrag; loan interest is negative capital income; no ejendomsværdiskat; a sale gain is capital income'],
 ];
 
+/** The other countries, in brief; full sources in docs/RATES.md. */
+const OTHER_RULES: [string, [string, string][], string][] = [
+  ['Spain (2026)', [
+    ['Income tax (IRPF)', 'State + regional scale: Madrid 18–45%, Catalonia 19–50%, other regions 19–47%; mínimo personal 5.550 €, 2.000 € flat expense, work-income reduction for low earners'],
+    ['Social security', '6,5% of salary up to 61.214 € a year'],
+    ['Investments', 'Savings scale 19–30% on interest and on gains when sold; no tax-advantaged account'],
+    ['Pension plans', 'Contributions deductible up to 1.500 € (10.000 € with an employer plan); payouts are work income'],
+    ['Homes', 'IBI ≈ 0,3% of value a year; transfer tax 6–10% + 1,5% fees; main-home gain assumed reinvested (tax-free)'],
+  ], 'Not modelled: wealth tax, plusvalía municipal (add it to selling costs), regional credits. Catalonia\'s middle brackets are unconfirmed.'],
+  ['United States (2026, federal)', [
+    ['Income tax', '10–37% after a 16.100 $ standard deduction, plus your flat state rate'],
+    ['Payroll tax (FICA)', '6,2% to 184.500 $, Medicare 1,45% (+0,9% above 200.000 $)'],
+    ['Investments', 'Roth IRA up to 7.500 $ a year, tax-free; brokerage gains 15% + state rate when sold; NIIT 3,8% above 200.000 $'],
+    ['Pension', 'Own contributions as a traditional 401(k): no income tax going in, taxed when paid out; Social Security partly taxable'],
+    ['Homes', 'Property tax at your rate; closing costs ≈ 3%; 250.000 $ of gain on a main home tax-free'],
+  ], 'Not modelled: itemized deductions, the senior deduction, early-withdrawal penalties, RMDs, Roth income limits.'],
+  ['Switzerland, Zürich (2026)', [
+    ['Income tax', 'Federal 0–11,5% plus the Zürich tariff (0–13%) × Steuerfuss (2,14 in the city)'],
+    ['Social contributions', 'AHV/IV/EO 5,3%, ALV 1,1% and accident insurance ≈ 1,2% (to 148.200 CHF)'],
+    ['Investments', 'No tax on capital gains; no tax-advantaged account'],
+    ['Pension', 'Contributions (BVG) deductible; payouts taxed as income'],
+    ['Homes', 'Imputed rent taxed and mortgage interest deductible until 2028, neither from 2029; property gains tax 10–40%, −50% after 20 years; buying costs ≈ 0,2%'],
+  ], 'Not modelled: wealth tax (≈ 0,1–0,6% of net wealth a year), dividends as income, pillar 3a, lump-sum pension tax. The Zürich tariffs are unconfirmed reconstructions.'],
+];
+
 /** Model check and rules: static per page load. */
 export function renderStaticPanels(): void {
   byId('panelC').innerHTML = `<p>The engine was checked against the original spreadsheet (Money_check_v4, sheet <i>Future calculation</i>): a replica of the sheet's own logic reproduced its totals to within 0.001% at every checked age. Differences in this projection therefore come from the corrected rules below, not from arithmetic. The check runs as a test in <code>tests/replica.test.ts</code>.</p>
@@ -46,7 +72,10 @@ export function renderStaticPanels(): void {
    <li>Results can be shown in today's money.</li>
   </ul>`;
   byId('panelA').innerHTML = `<p>The plan runs from today to 31 December of the year you reach the last age, month by month. A month is split on the day of any event (a purchase, a sale, a birthday that starts retirement or a pension) and every amount is prorated by days. Prices, rents and salary move each 1 January; taxes are settled each 31 December, and the short first year is taxed as if its income had run all year, cut to the months covered.</p>
-  <p>Denmark, 2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group; other countries can be added as new tax modules.</p>
+  <h3>Denmark (2026)</h3><p>2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group.</p>
   <div class="scroll"><table><thead><tr><th>Rule</th><th>Value used</th></tr></thead><tbody>${RULES.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, the 10,000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>`;
+  <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, the 10,000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>
+  ${OTHER_RULES.map(([t, rows, note]) => `<h3>${t}</h3><div class="scroll"><table><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div><p class="note">${note}</p>`).join('')}
+  <h3>Generic country</h3><p class="note">One income tax rate (social contributions included), one rate on gains when sold, a property tax and buying costs, all set by you under Tax.</p>
+  <p class="note">Moving: income is taxed where you live when you earn it; investments by where you live at the year's end; a tax-advantaged account is closed when you leave its country. Amounts in $ and CHF use the exchange rates under Tax.</p>`;
 }

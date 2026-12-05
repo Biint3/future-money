@@ -1,5 +1,5 @@
 // Headline, KPI row and alerts above the charts.
-import { TAX_SYSTEM_NAMES, type McSummary, type Milestones, type RunResult } from '../engine';
+import { TAX_SYSTEM_NAMES, planEnd, residence, type McSummary, type Milestones, type RunResult } from '../engine';
 import { esc, fmtDate, fmtPct, type View } from './format';
 import { crossChecks } from './schema';
 
@@ -29,7 +29,7 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
   byId('subline').textContent = [
     head ? (retired ? `${atRet} at the end of this year` : `${atRet} when you retire at ${I.retireAge}`) : 'Simulating markets…',
     v.basisLabel === "today's money" ? "today's money" : 'nominal',
-    `${TAX_SYSTEM_NAMES[I.taxSystem].replace(/ \(.*\)$/, '')} rules`,
+    `${[...new Set(residence(I, planEnd(I)).map(r => r.id))].map(id => TAX_SYSTEM_NAMES[id].replace(/ \(.*\)$/, '')).join(' → ')} rules`,
     `from today, ${fmtDate(I.startDate)}`,
   ].join(' · ');
   const cls = stale ? 'kpi stale' : 'kpi';

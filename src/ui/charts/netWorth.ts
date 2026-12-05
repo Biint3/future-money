@@ -7,12 +7,13 @@ import { dataZoom, pointYear, zoomSpan } from '../zoom';
 import { FONT, monthAgeAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
 type Acc = (p: Point) => number;
-export const ACCOUNTS: [string, Acc][] = [
-  ['Cash', p => p.cash], ['ASK', p => p.ask], ['Free account', p => p.depot], ['Pension', p => p.pension], ['Home equity', p => p.home - p.debt],
+/** The stacked accounts; the tax-advantaged one is named after the country's account (ASK, Roth IRA). */
+export const accounts = (wrapper = 'ASK'): [string, Acc][] => [
+  ['Cash', p => p.cash], [wrapper, p => p.ask], ['Free account', p => p.depot], ['Pension', p => p.pension], ['Home equity', p => p.home - p.debt],
 ];
 
-export function netWorthKeys(): string {
-  return ACCOUNTS.map(([n], i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Total</span>`;
+export function netWorthKeys(wrapper = 'ASK'): string {
+  return accounts(wrapper).map(([n], i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Total</span>`;
 }
 
 /** Index of the first point on or after a date: the month end that first shows an event. */
@@ -39,7 +40,7 @@ export function eventLines(res: RunResult): { xAxis: number; label: { formatter:
 /** "today", or the last day of the month a month-end point closes. */
 const pointLabel = (p: Point, i: number) => (i === 0 ? `today, ${fmtDate(p.date)}` : fmtDate(isoOf(dayOf(p.date) - 1)));
 
-export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v: View): void {
+export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v: View, wrapper = 'ASK'): void {
   const P = res.points, C = palette();
   const total = P.map(p => v.disp(p, p.netWorth)); const maxT = Math.max(...total);
   // milestones are ages of a year's end: mark them on that 31 December
@@ -71,7 +72,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
     xAxis: monthAgeAxis(C, P.map(p => p.age), narrow, years, span),
     yAxis: moneyAxis(C, axisFmt),
     series: [
-      ...ACCOUNTS.map(([n, get], i) => ({
+      ...accounts(wrapper).map(([n, get], i) => ({
         name: n, type: 'line' as const, stack: 'nw', symbol: 'none', lineStyle: { width: 1, color: C.bg }, areaStyle: { color: C.s[i], opacity: 0.92 }, itemStyle: { color: C.s[i] },
         emphasis: { disabled: true }, data: P.map(p => Math.max(0, v.disp(p, get(p)))),
         endLabel: narrow ? undefined : { show: true, formatter: (q: { value: unknown; seriesName?: string }) => (Number(q.value) < maxT * 0.05 ? '' : q.seriesName ?? ''), color: C.ink, fontSize: 12 },

@@ -17,14 +17,14 @@ export const bankShare = (h: Home) => Math.max(0, 1 - h.downPct - h.mortgagePct)
 
 /** The one-line summary shown on a folded section. */
 export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): string {
-  const T = getTaxSystem(I);
+  const T = getTaxSystem(I, h.country), mk = h.country === 'dk' ? 'Realkredit' : 'Mortgage';
   if (id === 'loans') {
     const parts: string[] = [];
     if (h.ownedNow) {
-      if (h.mortgageDebt > 0) parts.push(`Realkredit ${money(h.mortgageDebt)} at ${pct(h.mortgageRate)} + ${pct(h.bidrag)} bidrag, ${h.mortgageTerm} yrs left`);
+      if (h.mortgageDebt > 0) parts.push(`${mk} ${money(h.mortgageDebt)} at ${pct(h.mortgageRate)} + ${pct(h.bidrag)}${h.country === 'dk' ? ' bidrag' : ' margin'}, ${h.mortgageTerm} yrs left`);
       if (h.bankDebt > 0) parts.push(`bank ${money(h.bankDebt)} at ${pct(h.bankRate)}, ${h.bankTerm} yrs left`);
     } else {
-      if (h.mortgagePct > 0) parts.push(`Realkredit ${pct(h.mortgagePct, 0)} at ${pct(h.mortgageRate)} + ${pct(h.bidrag)} bidrag, ${h.mortgageTerm} yrs`);
+      if (h.mortgagePct > 0) parts.push(`${mk} ${pct(h.mortgagePct, 0)} at ${pct(h.mortgageRate)} + ${pct(h.bidrag)}${h.country === 'dk' ? ' bidrag' : ' margin'}, ${h.mortgageTerm} yrs`);
       if (bankShare(h) > 0) parts.push(`bank loan ${pct(bankShare(h), 0)} at ${pct(h.bankRate)}, ${h.bankTerm} yrs`);
     }
     if (h.rateType === 'variable' && parts.length) parts[0] += `, resets every ${h.resetYears} yr to ≈${pct(h.rateLater)}`;
@@ -40,7 +40,7 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
     const parts: string[] = [];
     if (!h.ownedNow) {
       const loans = h.price * (h.mortgagePct + bankShare(h));
-      parts.push(`Tinglysning (registration) ${money(T.closingCosts(h.price, loans))} + other ${money(h.otherClosing)}`);
+      parts.push(`${h.country === 'dk' ? 'Tinglysning (registration)' : 'Taxes and fees'} ${money(T.closingCosts(h.price, loans))} + other ${money(h.otherClosing)}`);
     }
     if (h.ownedNow && h.use === 'rental') parts.push(`paid ${money(h.basis > 0 ? h.basis : h.price)}`);
     if (h.sell) parts.push(`selling ${pct(h.sellCostPct)}`);
@@ -49,12 +49,33 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
   return '';
 }
 
+/** How the buying costs are worked out, by the home's country. */
+const BUY_NOTE: Record<Home['country'], string> = {
+  dk: 'Tinglysningsafgift (registration fee) is calculated: 1.850 kr + 0,6% of the price, and 1.825 kr + 1,45% of the loans.',
+  es: 'ITP (transfer tax) by region (Madrid 6%, Catalonia 10%, other 8%) plus about 1,5% for notary, registry and gestoría (paperwork agency).',
+  us: 'Closing costs of about 3% of the price, lender fees included (a rule of thumb; it varies by state).',
+  ch: 'No transfer tax in Zürich; notary and land registry about 0,2% of the price, plus 0,1% of the mortgage for the mortgage note (Schuldbrief).',
+  flat: 'Buying costs are the percentage set for the generic country under Tax.',
+};
+
+/** What happens to the gain when the home is sold, by its country and use. */
+function saleNote(h: Home): string {
+  const own = h.use !== 'rental';
+  switch (h.country) {
+    case 'es': return h.use === 'home' ? 'Assumed tax-free: a main home\'s gain is exempt when reinvested in a new main home, or sold after 65.' : 'The gain is taxed on the savings scale (19–30%).';
+    case 'us': return h.use === 'home' ? 'Up to $250.000 of gain on a main home is tax-free (§121); the rest is a long-term capital gain.' : 'The gain is a long-term capital gain (0/15/20%).';
+    case 'ch': return h.use === 'home' ? 'Assumed deferred: the property gains tax waits when you reinvest in a new Swiss home.' : 'Property gains tax (Grundstückgewinnsteuer), lower the longer you own it (up to −50% after 20 years).';
+    case 'flat': return own ? 'Assumed tax-free when you live in it.' : 'The gain is taxed as income at the generic income rate.';
+    default: return own ? 'The gain is tax-free if you have used it yourself and the plot is under 1.400 m² (parcelhusreglen / sommerhusreglen).' : 'The gain on a let home is taxed as capital income.';
+  }
+}
+
 function sectionBody(s: HomeSection, h: Home, i: number): string {
   const fields = s.fields.filter(f => shown(f, h) && f.key !== 'name' && f.key !== 'use');
   let extra = '';
-  if (s.id === 'loans' && !h.ownedNow) extra = `<p class="note">Bank loan: ${pct(bankShare(h), 0)} of the price, what the down payment and realkredit loan don't cover.</p>`;
-  if (s.id === 'costs' && !h.ownedNow) extra = '<p class="note">Tinglysningsafgift (registration fee) is calculated: 1.850 kr + 0,6% of the price, and 1.825 kr + 1,45% of the loans.</p>';
-  if (s.id === 'costs' && h.sell) extra += `<p class="note">${h.use === 'rental' ? 'The gain on a let home is taxed as capital income.' : 'The gain is tax-free if you have used it yourself and the plot is under 1.400 m² (parcelhusreglen / sommerhusreglen).'}</p>`;
+  if (s.id === 'loans' && !h.ownedNow) extra = `<p class="note">Bank loan: ${pct(bankShare(h), 0)} of the price, what the down payment and ${h.country === 'dk' ? 'realkredit loan' : 'mortgage'} don't cover.</p>`;
+  if (s.id === 'costs' && !h.ownedNow) extra = `<p class="note">${BUY_NOTE[h.country]}</p>`;
+  if (s.id === 'costs' && h.sell) extra += `<p class="note">${saleNote(h)}</p>`;
   return fields.map(f => fieldHtml(f, h, hid(i, f.key))).join('') + extra;
 }
 
@@ -89,7 +110,7 @@ function refreshSummaries(i: number): void {
 }
 
 /** These change which fields a card shows, so the card is redrawn. */
-const RESHAPE: ReadonlySet<keyof Home> = new Set(['ownedNow', 'use', 'sell', 'rateType', 'refi']);
+const RESHAPE: ReadonlySet<keyof Home> = new Set(['ownedNow', 'use', 'sell', 'rateType', 'refi', 'country']);
 
 /** A home's control changed. Returns true when the inputs changed. */
 export function homeChanged(i: number, key: keyof Home, el: HTMLInputElement | HTMLSelectElement): boolean {

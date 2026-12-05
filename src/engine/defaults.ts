@@ -34,6 +34,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   inflation: 0.025, eqReturn: 0.07, eqVol: 0.16, penReturn: 0.055, penVol: 0.11, cashRate: 0.01, swr: 0.035, retCorr: 0.8, homeVol: 0.08, homeCorr: 0.3, rateVol: 0.01,
   kommune: 0.2339, kirke: 0, thresholdIndex: 0.025,
   flatIncome: 0.37, flatGains: 0.17, flatProperty: 0.005, flatBuyCost: 0.03,
+  usdDkk: 6.4, chfDkk: 8.0, esRegion: 'madrid', usStateTax: 0.05, usPropertyTax: 0.01, chMultiplier: 2.14,
   homes: [{ ...HOME_DEFAULTS }],
 };
 

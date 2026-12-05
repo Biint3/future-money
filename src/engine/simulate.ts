@@ -159,11 +159,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   let ei = 0; // next entry of eventDays
   const liquid = () => cash + ask + depot;
   // the withholding estimate only changes when the income behind it does: keep the last one
-  let eS = NaN, eC = NaN, eP = NaN, eSt = NaN, eN = NaN, eR = NaN, eF = NaN, eT: TaxSystem | null = null, estVal = 0;
-  const estimate = (Tp: TaxSystem, salary: number, contrib: number, penPay: number, statePen: number, nki: number, rental: number, f: number) => {
-    if (Tp === eT && salary === eS && contrib === eC && penPay === eP && statePen === eSt && nki === eN && rental === eR && f === eF) return estVal;
-    eT = Tp; eS = salary; eC = contrib; eP = penPay; eSt = statePen; eN = nki; eR = rental; eF = f;
-    estVal = Tp.incomeTax({ salary, pensionContrib: contrib, pensionPay: penPay, statePension: statePen, nki, rentalIncome: rental, kommune: I.kommune, kirke: I.kirke, f }).total;
+  let eS = NaN, eC = NaN, eO = NaN, eY = NaN, eP = NaN, eSt = NaN, eN = NaN, eR = NaN, eF = NaN, eT: TaxSystem | null = null, estVal = 0;
+  const estimate = (Tp: TaxSystem, salary: number, contrib: number, own: number, year: number, penPay: number, statePen: number, nki: number, rental: number, f: number) => {
+    if (Tp === eT && salary === eS && contrib === eC && own === eO && year === eY && penPay === eP && statePen === eSt && nki === eN && rental === eR && f === eF) return estVal;
+    eT = Tp; eS = salary; eC = contrib; eO = own; eY = year; eP = penPay; eSt = statePen; eN = nki; eR = rental; eF = f;
+    estVal = Tp.incomeTax({ salary, pensionContrib: contrib, pensionOwn: eO, year: eY, pensionPay: penPay, statePension: statePen, nki, rentalIncome: rental, kommune: I.kommune, kirke: I.kirke, f }).total;
     return estVal;
   };
   const snapshot = (day: number, deflator: number) => {
@@ -193,7 +193,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const hy = homes.map(emptyHomeYear);
     // yearly cost rates of a home, from its value on 1 January or at purchase
     const setCosts = (s: HomeState) => {
-      const h = s.h, pt = sys(h.country).propertyTax(s.value, s.value * h.landShare, h.grundPromille, f, h.use);
+      const h = s.h, pt = sys(h.country).propertyTax(s.value, s.value * h.landShare, h.grundPromille, f, h.use, year);
       s.evs = pt.evs; s.grund = pt.grund;
       s.running = (h.ownerCosts * 12 + h.utilities * 12) * pi + s.value * h.maintenance;
       s.rent = h.use === 'rental' ? h.rentIncome * 12 * pi : 0;
@@ -257,7 +257,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const net = s.value * (1 - h.sellCostPct);
         hy[i].saleNet += net - s.mort - s.bank; hy[i].sold = true;
         saleNet += net - s.mort - s.bank; cash += net - s.mort - s.bank;
-        const tg = R.taxableSaleGain(h.use, net - s.basis); saleGain += tg; cb.gain += tg;
+        const tg = R.taxableSaleGain(h.use, net - s.basis, yearsBetween(Number.isFinite(s.buyDay) ? s.buyDay : start, day)); saleGain += tg; cb.gain += tg;
         Object.assign(s, { owned: false, value: 0, mort: 0, bank: 0, mortPay: 0, bankPay: 0, ioLeft: 0, evs: 0, grund: 0, running: 0, rent: 0 });
         events.push({ date: isoOf(day), age: ageAt(day), kind: 'sell', name: h.name });
       });
@@ -330,7 +330,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         }
         housingFixed += rentPaid;
         // withholding: this year's tax if this piece's income ran all year (last year's capital income)
-        const est = estimate(R, cashSalary, own + emp, penPay, statePen, lastNki + saleGain, rentalSurplus, f);
+        const est = estimate(R, cashSalary, own + emp, own, year, penPay, statePen, lastNki + saleGain, rentalSurplus, f);
 
         const q = fm / 12;
         cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penPay * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
@@ -405,7 +405,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       const k = Math.min(1, b.m / 12);
       if (k <= 0) continue;
       const Tb = sys(id), nkiB = months > 0 ? nki * b.m / months : 0;
-      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionPay: b.penPay / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, kommune: I.kommune, kirke: I.kirke, f });
+      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionOwn: b.own / kk, year, pensionPay: b.penPay / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, kommune: I.kommune, kirke: I.kirke, f });
       let r: IncomeTaxResult;
       if (k >= 1 - 1e-9) r = Tb.incomeTax(ctx(1, b.gain));
       else {

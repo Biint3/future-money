@@ -61,3 +61,65 @@ Not modelled: the 10,000 kr per year allowance and improvements in the taxable g
 - A tax-advantaged account is a national product. When you move away it is closed: its gain that year is taxed by the country you leave, and its value moves into the free account. (Denmark: an ASK requires full Danish tax liability.) Exit taxes on unrealised gains (Danish fraflytterbeskatning) are not modelled.
 - Homes keep the rules of the country they are in for property taxes and buying costs. A sale gain is taxed by the country you live in on the day of the sale, by its rules.
 - Generic country: plain inputs (income tax incl. social contributions, tax on gains when sold, property tax %, buying costs %). No source: they are the user's assumptions.
+
+## Spain (income year 2026, `tax/es/rates-2026.ts`; researched 2026-12-05)
+Resident, single, territorio común. Unconfirmed figures are marked [UNVERIFIED] here and in the code.
+
+| Item | Value | Source |
+|---|---|---|
+| State IRPF scale | 9,5 / 12 / 15 / 18,5 / 22,5 / 24,5% at 12.450 / 20.200 / 35.200 / 60.000 / 300.000 € | guiafiscal.es/irpf/tramos-irpf-2026/; taxdown.es/blog/irpf/tablas-irpf |
+| Madrid regional scale | 8,5 / 10,7 / 12,8 / 17,4 / 20,5% at 13.362,22 / 19.004,63 / 35.425,68 / 57.320,40 € (0,5-point cut only from 2027) | taxdown.es/irpf/tramos-tablas-irpf-madrid; BOCM consolidated Decreto Legislativo 1/2010 (middle thresholds partly seen) |
+| Catalonia regional scale | 9,5% to 12.500 €, then 12,5 / 16 / 19% [UNVERIFIED middle brackets], 21,5 / 23,5 / 24,5 / 25,5% at 53.000 / 90.000 / 120.000 / 175.000 € | taxdown.es/irpf/tramos-tablas-cataluna; naciodigital.cat |
+| Other regions | escala supletoria: regional = state scale | guiafiscal.es (state scale × 2) |
+| Savings scale | 19 / 21 / 23 / 27 / 30% at 6.000 / 50.000 / 200.000 / 300.000 € (30% from 2025) | guiafiscal.es; Ley 7/2024 (sede.agenciatributaria.gob.es) |
+| Mínimo personal | 5.550 € (taxed at the scale and subtracted) | sede.agenciatributaria.gob.es, manual IRPF, mínimo personal y familiar |
+| Otros gastos deducibles | 2.000 € (art. 19.2.f LIRPF) | sede.agenciatributaria.gob.es, manual IRPF 2023, art. 19.2.f |
+| Work-income reduction (art. 20) | 7.302 € to 14.852 €; −1,75 per € to 17.673,52; 2.364,34 − 1,14 per € to 19.747,50; only if other income ≤ 6.500 € [UNVERIFIED for 2026] | sede.agenciatributaria.gob.es, manual IRPF 2024, fase 3; supercontable.com |
+| Employee social security | 6,5% (4,7 + 1,55 + 0,1 + 0,15) up to 61.214,40 € a year; solidarity share 0,21% above (middle tier) | Orden PJC/297/2026 (boe.es); wolterskluwer.com bases 2026; bbvamijubilacion.es |
+| Pension plan deduction | 1.500 € own; 10.000 € with an employer plan; ≤ 30% of net work income | vidacaixa.es; coverflex.com; ocu.org |
+| IBI (property tax) | ≈ 0,3% of market value: 0,4–1,1% of a cadastral value of about half the market value [UNVERIFIED ratio] | TRLRHL art. 72 (hacienda.gob.es); guiafiscal.es/glosario/ibi |
+| ITP (transfer tax, resale) | Madrid 6%, Catalonia 10%, other 8% (middle of 6–13%) | guiafiscal.es/patrimonio/itp; idealista.com; raisin.com |
+| Notary, registry, gestoría | ≈ 1,5% [rule of thumb, UNVERIFIED] | administracion.gob.es |
+| Main-home gain | exempt if reinvested in a new main home or sold after 65 (assumed) | art. 38.1 and 33.4.b LIRPF (sede.agenciatributaria.gob.es) |
+
+Not modelled: the 2026 minimum-wage credit (DA 61ª), age supplements to the mínimo, wealth tax (Madrid: nothing below ≈ 3,7 M €), plusvalía municipal (put it in selling costs), imputed income on empty second homes, the savings/general offset of losses. Spain does not index its brackets automatically; the indexation under Tax applies to every country.
+
+## United States (tax year 2026, `tax/us/rates-2026.ts`; researched 2026-12-05)
+Single filer, federal rules plus a flat state income tax you enter.
+
+| Item | Value | Source |
+|---|---|---|
+| Ordinary brackets | 10 / 12 / 22 / 24 / 32 / 35 / 37% at 12.400 / 50.400 / 105.700 / 201.775 / 256.225 / 640.600 $ | irs.gov newsroom, 2026 inflation adjustments (Rev. Proc. 2025-32); taxfoundation.org 2026 brackets |
+| Standard deduction | 16.100 $ | Rev. Proc. 2025-32 |
+| Long-term gains | 0% to 49.450 $, 15% to 545.500 $, 20% above (stacked on ordinary income) | Rev. Proc. 2025-32 §4.03; kiplinger.com |
+| NIIT | 3,8% above 200.000 $ (not indexed) | irs.gov/taxtopics/tc559 |
+| FICA | 6,2% to 184.500 $; Medicare 1,45%; +0,9% above 200.000 $ (not indexed) | ssa.gov 2026 COLA fact sheet; irs.gov/taxtopics/tc560 |
+| Taxable Social Security | 50% above 25.000 $, 85% above 34.000 $ of provisional income [formula UNVERIFIED] | aarp.org; IRS Pub. 915 |
+| Roth IRA | 7.500 $ a year | irs.gov newsroom, 401(k) limit 24.500 $ / IRA 7.500 $ for 2026 |
+| §121 home sale exclusion | 250.000 $ (single; not indexed) | irs.gov/taxtopics/tc701; Pub. 523 |
+| Buying costs | 3% incl. lender fees [rule of thumb] | bankrate.com; americanbanker.com |
+| Property tax | your rate; default 1% (national average ≈ 0,9%) | taxfoundation.org; eyeonhousing.org |
+
+Assumptions: own pension contributions are a traditional 401(k) (no income tax, FICA due); the 24.500 $ limit is not enforced. Realised gains in the brokerage account pay 15% + the state rate. The standard deduction is always taken (mortgage interest is not itemized). Not modelled: the senior deduction (2025–28), early-withdrawal penalties, RMDs, Roth income limits, depreciation recapture, estate tax.
+
+## Switzerland, Zürich (tax year 2026, `tax/ch/rates-2026.ts`; researched 2026-12-05)
+Resident, single, no church tax, city of Zürich by default.
+
+| Item | Value | Source |
+|---|---|---|
+| Federal direct tax, Grundtarif | 0 to 15.200 CHF, then 0,77 / 0,88 / 2,64 / 2,97 / 5,94 / 6,6 / 8,8 / 11 / 13,2%; 11,5% of all income from 793.400 CHF (2025 tariff, not indexed for 2026; checked at 60.000 = 671 CHF) | ESTV circulars 2-215-D-2025 and 2-210-D-2024; admin.ch |
+| Steuerfuss | canton 95% (2026) + city 119% = 2,14 | zh.ch Steuerfüsse; zh.ch press release 2026/06 |
+| Zürich Grundtarif | 0% to 6.900, then 2–13% [UNVERIFIED: 2023–25 tariff from memory, about 0,1 point low against an official check; replace from ZStB 34.1] | zh.ch steuerbuch ZStB 34.1 (to read) |
+| AHV/IV/EO | 5,3% employee, uncapped | pwc.ch Eckwerte Sozialversicherungen 2026; weka.ch |
+| ALV | 1,1% to 148.200 CHF | pwc.ch Eckwerte 2026 |
+| NBU (accident insurance) | 1,2% to 148.200 CHF (typical; insurer-specific) | suva.ch Basissätze 2026 |
+| Mortgage interest deduction | up to investment income + 50.000 CHF [UNVERIFIED cap], until 2028 | DBG art. 33 |
+| Eigenmietwert (imputed rent) | abolished from 1 January 2029; until then ≈ 65% of a 3% market rent less 20% maintenance, at an assumed 25% marginal rate | srf.ch (vote 28.09.2025; Federal Council 1.4.2026); zkb.ch |
+| Shares | private capital gains tax-free | DBG art. 16 para. 3 |
+| Property gains tax (Zürich §225) | 10% to 40% on the gain [UNVERIFIED widths]; −5% after 5 years, −3 points a year, −50% from 20 | zh.ch Grundstückgewinnsteuer; comparis.ch; zkb.ch |
+| Buying costs | no transfer tax; notary + registry ≈ 0,2% of the price, mortgage note ≈ 0,1% of the loan [UNVERIFIED] | zkb.ch; neho.ch; comparis.ch |
+
+Not modelled: wealth tax (about 0,1–0,6% of net wealth a year in Zürich), dividends on the free account (taxed as income in reality), pillar 3a, lump-sum pension tax, church tax, the professional-expense deductions.
+
+### Exchange rates (assumptions)
+The engine works in DKK. Swiss, US and Spanish amounts are converted with fixed rates: DKK per € under Markets, DKK per $ and per CHF under Tax; brackets then move with the indexation you set.

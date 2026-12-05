@@ -2,10 +2,11 @@
 import * as echarts from 'echarts';
 import * as E from '../engine';
 import { esc } from './format';
-import { fillFields, readField, renderFields } from './inputs';
+import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
 import { S, canUndo, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
+import { wrapperShort } from './schema';
 import { renderSummary, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
 import { netWorthKeys, renderNetWorth } from './charts/netWorth';
@@ -56,6 +57,7 @@ function renderMc(): void {
 }
 
 function update(): void {
+  refreshShown();
   const res = E.run(S.inp, { points: true }), v = view();
   const ms = E.milestones(res, S.real);
   last = { res, ms };
@@ -65,9 +67,9 @@ function update(): void {
     if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
   }
   renderZoomBar(...planYears(res)); renderZoomNotes();
-  byId('keys1').innerHTML = netWorthKeys();
+  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp));
   byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
-  renderNetWorth(c1, res, ms, v);
+  renderNetWorth(c1, res, ms, v, wrapperShort(S.inp));
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
   renderHomeReadouts(res, v);

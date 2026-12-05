@@ -1,7 +1,7 @@
 // Field schema for the input form: labels, units, groups and validation bounds.
 // Pure (no DOM) so the bounds and cross-field checks are unit-tested.
 // Bounds are in engine units: DKK for money, decimals for percentages.
-import { CAREER_DEFAULTS, DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, birthday, dayOf, isIsoDate, isoOf, migrateInputs, planEnd, stepIgnored, ymd, type CareerStep, type Home, type Inputs } from '../engine';
+import { CAREER_DEFAULTS, DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, birthday, dayOf, isIsoDate, isoOf, migrateInputs, planEnd, stepIgnored, ymd, type CareerStep, type Home, type Inputs, type TaxSystemId } from '../engine';
 import { fmtDate } from './format';
 
 type KeysOfType<T, V> = { [K in keyof T]-?: T[K] extends V ? K : never }[keyof T];
@@ -29,9 +29,29 @@ export const labelOf = <T>(f: Field<T>, o: T): string => (typeof f.label === 'fu
 export const shown = <T>(f: Field<T>, o: T): boolean => !f.show || f.show(o);
 
 const M = 1e6;
-const num = (key: KeysOfType<Inputs, number>, label: string, kind: NumKind, min: number, max: number): NumField => ({ key, label, kind, min, max });
+const num = (key: KeysOfType<Inputs, number>, label: NumField['label'], kind: NumKind, min: number, max: number, show?: (I: Inputs) => boolean): NumField => ({ key, label, kind, min, max, show });
 const bool = (key: KeysOfType<Inputs, boolean>, label: string): BoolField => ({ key, label, kind: 'bool' });
 const DATE_MIN = '1900-01-01', DATE_MAX = '2199-12-31';
+
+/** The tax-advantaged account of a country, with a gloss, or null if it has none. */
+export const wrapperLabel = (id: TaxSystemId): string | null =>
+  ({ dk: 'ASK (aktiesparekonto, share savings account)', us: 'Roth IRA', flat: 'Tax-advantaged account' } as Partial<Record<TaxSystemId, string>>)[id] ?? null;
+/** Short name of the account series in charts and tables: the one wrapper the plan uses, or a general name. */
+export function wrapperShort(I: Inputs): string {
+  const names = new Set([...countriesInUse(I)].filter(id => I.taxSystem === id || I.career.some(c => c.kind !== 'break' && c.country === id)).map(id => (id === 'dk' ? 'ASK' : wrapperLabel(id))).filter(Boolean));
+  return names.size === 1 ? [...names][0]! : 'Tax-advantaged account';
+}
+/** The public pension's local name, as a gloss. */
+const STATE_PENSION: Partial<Record<TaxSystemId, string>> = { dk: 'folkepension', es: 'pensión de jubilación', us: 'Social Security', ch: 'AHV' };
+
+/** Countries whose rules the plan uses: where you live, move or work, and where your homes are. */
+export const countriesInUse = (I: Inputs): Set<TaxSystemId> =>
+  new Set<TaxSystemId>([I.taxSystem, ...I.career.filter(c => c.kind !== 'break' && c.country).map(c => c.country as TaxSystemId), ...I.homes.map(h => h.country)]);
+/** Countries you live or work in at some point (homes excluded). */
+export const countriesLivedIn = (I: Inputs): Set<TaxSystemId> =>
+  new Set<TaxSystemId>([I.taxSystem, ...I.career.filter(c => c.kind !== 'break' && c.country).map(c => c.country as TaxSystemId)]);
+/** Shows a country's settings only when the plan uses that country (`live`: only if you live there). */
+const inUse = <F extends Field>(id: TaxSystemId, f: F, live = false): F => ({ ...f, show: (I: Inputs) => (live ? countriesLivedIn(I) : countriesInUse(I)).has(id) });
 
 export const GROUPS: FieldGroup[] = [
   { title: 'Timeline', open: true, note: I => `The plan starts today, ${fmtDate(I.startDate)}: enter balances as of today. It runs to 31 December of the year you reach the last age.`, fields: [
@@ -46,7 +66,7 @@ export const GROUPS: FieldGroup[] = [
     num('pensionEmployer', 'Employer pension contribution', 'pct', 0, 0.5),
     num('payoutAge', 'Pension payout starts at age', 'int', 40, 100),
     num('payoutYears', 'Payout period (years)', 'int', 1, 50),
-    num('statePension', "State pension (folkepension) per month, today's money", 'money', 0, 100_000),
+    num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
     num('statePensionAge', 'State pension age', 'int', 60, 80),
   ] },
   { title: 'Spending', open: true, fields: [
@@ -56,14 +76,14 @@ export const GROUPS: FieldGroup[] = [
   ] },
   { title: 'Savings & investing', open: true, fields: [
     num('cash', 'Cash today', 'money', 0, 1000 * M),
-    num('ask', 'ASK (aktiesparekonto, share savings account) today', 'money', 0, 1000 * M),
+    num('ask', I => `${wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account'} today`, 'money', 0, 1000 * M, I => !!wrapperLabel(I.taxSystem) || I.ask > 0),
     num('depot', 'Free investment account (frie midler) today', 'money', 0, 1000 * M),
     num('pension', 'Pension savings today', 'money', 0, 1000 * M),
     num('invest', 'Monthly investing', 'money', 0, M),
     num('investGrowth', 'Increase in monthly investing per year', 'pct', -0.2, 0.5),
     num('bufferMonths', 'Cash buffer (months of spending)', 'num', 0, 60),
     bool('sweep', 'Invest cash above the buffer'),
-    { key: 'depotMode', label: 'Free account taxed as', kind: 'sel', options: [
+    { key: 'depotMode', label: I => (countriesLivedIn(I).has('dk') ? 'Free account taxed as (Denmark)' : 'Free account taxed as'), kind: 'sel', show: I => countriesLivedIn(I).has('dk') || countriesLivedIn(I).has('flat'), options: [
       ['lager', 'Yearly on gains (ETFs, lagerbeskatning)'],
       ['realisation', 'When sold (shares, realisation)'],
     ] },
@@ -87,12 +107,18 @@ export const GROUPS: FieldGroup[] = [
   ] },
   { title: 'Tax', open: false, note: () => 'Rules of every country you live in or own a home in. Thresholds and brackets move each year by the indexation below.', fields: [
     num('thresholdIndex', 'Yearly indexation of tax thresholds', 'pct', -0.05, 0.2),
-    num('kommune', 'Denmark: kommuneskat (municipal tax)', 'pct', 0, 0.4),
-    num('kirke', 'Denmark: kirkeskat (church tax)', 'pct', 0, 0.03),
-    num('flatIncome', 'Generic country: tax on income, incl. social contributions', 'pct', 0, 0.9),
-    num('flatGains', 'Generic country: tax on investment gains (when sold)', 'pct', 0, 0.9),
-    num('flatProperty', 'Generic country: property tax per year, % of value', 'pct', 0, 0.05),
-    num('flatBuyCost', 'Generic country: buying costs, % of price', 'pct', 0, 0.2),
+    inUse('dk', num('kommune', 'Denmark: kommuneskat (municipal tax)', 'pct', 0, 0.4), true),
+    inUse('dk', num('kirke', 'Denmark: kirkeskat (church tax)', 'pct', 0, 0.03), true),
+    inUse('es', { key: 'esRegion', label: 'Spain: region (comunidad autónoma), for the income tax scale and transfer tax', kind: 'sel', options: [['madrid', 'Madrid'], ['catalonia', 'Catalonia'], ['other', 'Other region (state scale used for both halves)']] }),
+    inUse('us', num('usStateTax', 'United States: state income tax (flat, on taxable income)', 'pct', 0, 0.15), true),
+    inUse('us', num('usPropertyTax', 'United States: property tax per year, % of value', 'pct', 0, 0.05)),
+    inUse('us', num('usdDkk', 'DKK per US$', 'num', 1, 20)),
+    inUse('ch', num('chMultiplier', 'Switzerland: canton + municipality Steuerfuss (tax multiplier; city of Zürich 2,14)', 'num', 0.5, 4), true),
+    inUse('ch', num('chfDkk', 'DKK per Swiss franc (CHF)', 'num', 1, 20)),
+    inUse('flat', num('flatIncome', 'Generic country: tax on income, incl. social contributions', 'pct', 0, 0.9)),
+    inUse('flat', num('flatGains', 'Generic country: tax on investment gains (when sold)', 'pct', 0, 0.9)),
+    inUse('flat', num('flatProperty', 'Generic country: property tax per year, % of value', 'pct', 0, 0.05)),
+    inUse('flat', num('flatBuyCost', 'Generic country: buying costs, % of price', 'pct', 0, 0.2)),
   ] },
 ];
 
@@ -117,6 +143,9 @@ export interface HomeSection { id: 'main' | 'loans' | 'running' | 'costs'; title
 /** Countries with tax rules, as select options. */
 export const COUNTRY_OPTIONS = (): [string, string][] => Object.entries(TAX_SYSTEM_NAMES);
 
+const dkH = (h: Home) => h.country === 'dk';
+const mk = (h: Home) => (dkH(h) ? 'Realkredit loan' : 'Mortgage');
+
 export const HOME_SECTIONS: HomeSection[] = [
   { id: 'main', title: '', fields: [
     { key: 'name', label: 'Name', kind: 'text', maxLength: 40 },
@@ -125,23 +154,23 @@ export const HOME_SECTIONS: HomeSection[] = [
     { key: 'ownedNow', label: 'I own it today', kind: 'bool' },
     { key: 'buyDate', label: 'Purchase date (you take over the home)', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: bought },
     hNum('price', h => (h.ownedNow ? 'Value today' : "Price (today's money)"), 'money', 0, 1000 * M),
-    hNum('downPct', 'Down payment (udbetaling)', 'pct', 0, 1, bought),
+    hNum('downPct', h => (dkH(h) ? 'Down payment (udbetaling)' : 'Down payment'), 'pct', 0, 1, bought),
     hNum('appreciation', 'Home price growth per year', 'pct', -0.1, 0.2),
     hNum('rentIncome', 'Rent received per month', 'money', 0, M, h => h.use === 'rental'),
     { key: 'sell', label: 'Sell it', kind: 'bool' },
     { key: 'sellDate', label: 'Sale date', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: h => h.sell },
   ] },
   { id: 'loans', title: 'Loans', fields: [
-    hNum('mortgagePct', 'Realkredit loan (mortgage credit), share of price', 'pct', 0, 1, bought),
-    hNum('mortgageDebt', 'Realkredit loan outstanding', 'money', 0, 1000 * M, owned),
-    { key: 'rateType', label: 'Realkredit rate', kind: 'sel', options: [['fixed', 'Fixed for the whole term'], ['variable', 'Variable: resets every few years (F1, F3, F5)']] },
-    hNum('mortgageRate', h => (h.rateType === 'variable' ? 'Realkredit interest now' : 'Realkredit interest'), 'pct', -0.01, 0.2),
+    hNum('mortgagePct', h => (dkH(h) ? 'Realkredit loan (mortgage credit), share of price' : 'Mortgage, share of price'), 'pct', 0, 1, bought),
+    hNum('mortgageDebt', h => `${mk(h)} outstanding`, 'money', 0, 1000 * M, owned),
+    { key: 'rateType', label: h => `${mk(h)} rate`, kind: 'sel', options: [['fixed', 'Fixed for the whole term'], ['variable', 'Variable: resets every few years (F1, F3, F5)']] },
+    hNum('mortgageRate', h => `${mk(h)} interest${h.rateType === 'variable' ? ' now' : ''}`, 'pct', -0.01, 0.2),
     hNum('resetYears', 'Rate resets every (years)', 'int', 1, 10, h => h.rateType === 'variable'),
     hNum('rateLater', 'Expected rate after each reset', 'pct', -0.01, 0.2, h => h.rateType === 'variable'),
-    hNum('bidrag', 'Bidragssats (lender margin)', 'pct', 0, 0.03),
-    hNum('mortgageTerm', h => (h.ownedNow ? 'Realkredit years left' : 'Realkredit term (years)'), 'int', 1, 40),
+    hNum('bidrag', h => (dkH(h) ? 'Bidragssats (lender margin)' : 'Lender margin on top of the rate'), 'pct', 0, 0.03),
+    hNum('mortgageTerm', h => `${mk(h)} ${h.ownedNow ? 'years left' : 'term (years)'}`, 'int', 1, 40),
     hNum('ioYears', h => (h.ownedNow ? 'Interest-only years left' : 'Interest-only years'), 'int', 0, 40),
-    { key: 'refi', label: 'Refinance (omlægning) on a date', kind: 'bool' },
+    { key: 'refi', label: h => (dkH(h) ? 'Refinance (omlægning) on a date' : 'Refinance on a date'), kind: 'bool' },
     { key: 'refiDate', label: 'Refinance on', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: h => h.refi },
     hNum('refiRate', 'New fixed rate', 'pct', -0.01, 0.2, h => h.refi),
     hNum('refiCost', "Refinancing costs (fees, today's money)", 'money', 0, 10 * M, h => h.refi),
@@ -150,11 +179,11 @@ export const HOME_SECTIONS: HomeSection[] = [
     hNum('bankTerm', h => (h.ownedNow ? 'Bank loan years left' : 'Bank loan term (years)'), 'int', 1, 40),
   ] },
   { id: 'running', title: 'Running costs', fields: [
-    hNum('ownerCosts', 'Fællesudgifter (association charges) + insurance per month', 'money', 0, M),
+    hNum('ownerCosts', h => (dkH(h) ? 'Fællesudgifter (association charges) + insurance per month' : 'Association charges + insurance per month'), 'money', 0, M),
     hNum('utilities', 'Utilities per month', 'money', 0, M),
     hNum('maintenance', 'Maintenance per year (% of value)', 'pct', 0, 0.1),
-    hNum('landShare', 'Land share of value', 'pct', 0, 1),
-    hNum('grundPromille', 'Grundskyld (land tax) ‰ of land value', 'num', 0, 40),
+    hNum('landShare', 'Land share of value', 'pct', 0, 1, dkH),
+    hNum('grundPromille', 'Grundskyld (land tax) ‰ of land value', 'num', 0, 40, dkH),
   ] },
   { id: 'costs', title: 'Buying & selling costs', fields: [
     hNum('otherClosing', 'Other buying costs (lawyer, fees), today\'s money', 'money', 0, 10 * M, bought),
@@ -217,7 +246,7 @@ function homeChecks(I: Inputs, h: Home, i: number): Issue[] {
     if (h.downPct + h.mortgagePct > 1 + 1e-9) warn(['downPct', 'mortgagePct'], 'down payment plus realkredit loan is more than 100% of the price: you pay for more than the home costs.');
     if (h.downPct < 0.05 - 1e-9) warn(['downPct'], 'Danish rules require at least 5% udbetaling (down payment) of your own money.');
     const cap = h.use === 'holiday' ? 0.6 : 0.8;
-    if (h.mortgagePct > cap + 1e-9) warn(['mortgagePct'], `realkredit loans are limited to ${cap * 100}% of the value of ${h.use === 'holiday' ? 'a summer house' : 'a home'}; the rest is normally a bank loan.`);
+    if (h.country === 'dk' && h.mortgagePct > cap + 1e-9) warn(['mortgagePct'], `realkredit loans are limited to ${cap * 100}% of the value of ${h.use === 'holiday' ? 'a summer house' : 'a home'}; the rest is normally a bank loan.`);
   } else if (h.mortgageDebt + h.bankDebt > h.price) {
     warn(['mortgageDebt', 'bankDebt'], 'the loans are larger than the value today.');
   }

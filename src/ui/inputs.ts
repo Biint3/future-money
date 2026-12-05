@@ -1,7 +1,7 @@
 // The input form, rendered from the schema. Values out of bounds are refused with an inline message.
 import type { CareerStep, Home, Inputs } from '../engine';
 import { esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate, parseNumber, unitSymbol } from './format';
-import { FIELD_BY_KEY, GROUPS, crossChecks, fieldError, labelOf, type Field, type NumField } from './schema';
+import { FIELD_BY_KEY, GROUPS, crossChecks, fieldError, labelOf, shown, type Field, type NumField } from './schema';
 import { S, pushHistory, save } from './state';
 import { renderHomes, homeChanged } from './homes';
 import { careerChanged, renderCareer } from './career';
@@ -88,6 +88,22 @@ export function fillFields(): void {
   document.querySelectorAll<HTMLElement>('.u[data-k=money]').forEach(u => { u.textContent = unitSymbol(S.cur); });
   renderHomes();
   renderCareer();
+  refreshShown();
+}
+
+/** Hides the settings of countries the plan does not use (and shows them once it does). */
+export function refreshShown(): void {
+  for (const g of GROUPS) for (const f of g.fields) {
+    if (!f.show) continue;
+    const box = byId('f_' + f.key)?.closest<HTMLElement>('.f, .chk');
+    if (box) box.hidden = !shown(f, S.inp);
+  }
+  // labels that name a country's terms (ASK, folkepension) follow the country you live in
+  for (const g of GROUPS) for (const f of g.fields) {
+    if (typeof f.label !== 'function') continue;
+    const t = document.querySelector(`label[for="f_${f.key}"]`)?.firstChild;
+    if (t && t.nodeType === Node.TEXT_NODE) t.textContent = labelOf(f, S.inp) + (t.nextSibling ? ' ' : '');
+  }
 }
 
 /**
