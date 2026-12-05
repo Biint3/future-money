@@ -37,7 +37,7 @@ export const GROUPS: FieldGroup[] = [
   { title: 'Timeline', open: true, note: I => `The plan starts today, ${fmtDate(I.startDate)}: enter balances as of today. It runs to 31 December of the year you reach the last age.`, fields: [
     { key: 'birthDate', label: 'Date of birth', kind: 'date', min: DATE_MIN, max: DATE_MAX },
     num('retireAge', 'Retirement age', 'int', 16, 110),
-    num('endAge', 'Plan until age', 'int', 17, 110),
+    num('endAge', 'Plan to age', 'int', 17, 110),
   ] },
   { title: 'Income & pension', open: true, career: true, fields: [
     num('salary', 'Gross salary per year today', 'money', 0, 100 * M),
@@ -49,12 +49,12 @@ export const GROUPS: FieldGroup[] = [
     num('statePension', "State pension (folkepension) per month, today's money", 'money', 0, 100_000),
     num('statePensionAge', 'State pension age', 'int', 60, 80),
   ] },
-  { title: 'Spending', open: false, fields: [
+  { title: 'Spending', open: true, fields: [
     num('living', 'Living costs per month (excl. housing)', 'money', 0, M),
     num('yearly', 'Yearly costs (travel, sport)', 'money', 0, 10 * M),
     num('retireSpend', 'Spending in retirement vs. now', 'pct', 0, 2),
   ] },
-  { title: 'Savings & investing', open: false, fields: [
+  { title: 'Savings & investing', open: true, fields: [
     num('cash', 'Cash today', 'money', 0, 1000 * M),
     num('ask', 'ASK (aktiesparekonto, share savings account) today', 'money', 0, 1000 * M),
     num('depot', 'Free investment account (frie midler) today', 'money', 0, 1000 * M),
@@ -68,7 +68,7 @@ export const GROUPS: FieldGroup[] = [
       ['realisation', 'When sold (shares, realisation)'],
     ] },
   ] },
-  { title: 'Housing', open: true, homes: true, fields: [
+  { title: 'Housing', open: false, homes: true, fields: [
     num('rent', 'Rent + utilities per month while not living in a home you own', 'money', 0, M),
   ] },
   { title: 'Markets', open: false, fields: [
@@ -230,7 +230,7 @@ export function crossChecks(I: Inputs): Issue[] {
   const out: Issue[] = [];
   const born = dayOf(I.birthDate), today = dayOf(I.startDate);
   if (born > today) out.push({ level: 'error', keys: ['birthDate'], msg: 'The date of birth is after today.' });
-  else if (I.endAge <= ageOn(born, today)) out.push({ level: 'error', keys: ['endAge', 'birthDate'], msg: `"Plan until age" must be later than your age today (${ageOn(born, today)}).` });
+  else if (I.endAge <= ageOn(born, today)) out.push({ level: 'error', keys: ['endAge', 'birthDate'], msg: `"Plan to age" must be later than your age today (${ageOn(born, today)}).` });
   if (I.retireAge > I.endAge) out.push({ level: 'warn', keys: ['retireAge'], msg: 'Retirement age is after the end of the plan, so retirement is never modelled.' });
   if (I.payoutAge > I.endAge) out.push({ level: 'warn', keys: ['payoutAge'], msg: 'Pension payouts start after the end of the plan, so the pension is never paid out.' });
   I.homes.forEach((h, i) => out.push(...homeChecks(I, h, i)));

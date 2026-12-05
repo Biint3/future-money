@@ -36,7 +36,7 @@ export const tipItems = (ps: unknown): TipItem[] => (Array.isArray(ps) ? ps : [p
 
 export function tooltipBase(C: Palette, v: View) {
   return {
-    trigger: 'axis' as const, backgroundColor: C.panel, borderColor: C.rule,
+    trigger: 'axis' as const, backgroundColor: C.panel, borderColor: C.rule, confine: true,
     textStyle: { color: C.ink, fontFamily: 'Overpass' },
     valueFormatter: (x: unknown) => v.money(Number(x) * v.rate),
   };

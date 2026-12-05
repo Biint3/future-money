@@ -72,6 +72,9 @@ export function pushHistory(): void {
   if (hist.length > HISTORY_MAX) hist.shift();
 }
 
+/** Whether there is something to undo. */
+export const canUndo = (): boolean => hist.length > 0;
+
 export function undo(): boolean {
   const h = hist.pop();
   if (!h) return false;

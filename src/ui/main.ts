@@ -5,7 +5,7 @@ import { esc } from './format';
 import { fillFields, readField, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
-import { S, resetInputs, save, undo, view, pushHistory } from './state';
+import { S, canUndo, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
 import { renderSummary, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
 import { netWorthKeys, renderNetWorth } from './charts/netWorth';
@@ -34,10 +34,10 @@ let pendingKey = ''; // inputs of the latest request
 let last: { res: E.RunResult; ms: E.Milestones } | null = null;
 const status = (t: string) => { byId('mcStatus').textContent = t; };
 const runner = new McRunner({
-  progress: (done, runs) => status(`Simulating ${runs.toLocaleString('en-GB')} markets… ${Math.round(done / runs * 100)}%`),
+  progress: (done, runs) => status(`Simulating ${runs.toLocaleString('da-DK')} markets… ${Math.round(done / runs * 100)}%`),
   done: (summary, ms, where) => {
     mc = summary; mcKey = pendingKey;
-    status(`${summary.runs.toLocaleString('en-GB')} runs in ${Math.round(ms)} ms (${where}).`);
+    status(''); void ms; void where;
     renderMc();
   },
 });
@@ -47,6 +47,9 @@ function renderMc(): void {
   const v = view(), stale = mcKey !== pendingKey;
   const mcv: McView = { summary: mc, stale };
   renderSummary(last.res, last.ms, v, mcv);
+  byId('pbFig').textContent = byId('kpis').querySelector('b')?.textContent ?? '';
+  byId('pbSub').textContent = byId('kpis').querySelector('span')?.textContent ?? '';
+  (byId('undo') as HTMLButtonElement).disabled = !canUndo();
   byId('fig3').classList.toggle('stale', stale);
   if (mc) renderFan(c3, mc, S.inp, v);
   renderTable(last.res, v, stale ? null : mc);
@@ -135,6 +138,12 @@ tabs.forEach(([t, p]) => {
 });
 new MutationObserver(() => update()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => update()); } catch { /* old browsers */ }
+
+// ---- first visit: point at the inputs that matter most, until the first change ----
+const firstRun = byId('firstRun');
+firstRun.hidden = S.savedAt > 0;
+saveListeners.add(() => { firstRun.hidden = true; });
+byId('firstRunOk').onclick = () => { firstRun.hidden = true; };
 
 // ---- save status and the cloud copy ----
 const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });

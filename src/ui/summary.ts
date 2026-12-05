@@ -8,31 +8,41 @@ const byId = (id: string) => document.getElementById(id) as HTMLElement;
 /** Monte Carlo result for the KPI row: null before the first run; stale while a newer run is pending. */
 export interface McView { summary: McSummary | null; stale: boolean }
 
-function mcKpis(mc: McView, endAge: number): [string, string, string][] {
-  const s = mc.summary, cls = !s || mc.stale ? 'kpi stale' : 'kpi';
-  const runs = (s?.runs ?? 1000).toLocaleString('en-GB');
-  const age = (a: number | null) => (a === null ? `after ${endAge}` : String(a));
-  const fi = !s ? '…' : s.fiP10 === null ? `Not by ${endAge}` : `${age(s.fiP10)} / ${age(s.fiP90)}`;
-  return [
-    [s ? fmtPct(s.pLasts) : '…', `Chance money lasts to ${endAge} (${runs} markets)`, cls],
-    [fi, 'Financial independence age, good / bad markets (P10 / P90)', cls],
-  ];
+/** The headline: a verdict once the simulated markets are in, else the median figure. */
+function verdict(mc: McView, endAge: number): string | null {
+  const s = mc.summary;
+  if (!s || mc.stale || !Number.isFinite(s.pLasts)) return null;
+  const p = fmtPct(s.pLasts);
+  if (s.pLasts >= 0.9) return `On track: your money lasts to ${endAge} in ${p} of simulated markets`;
+  if (s.pLasts >= 0.7) return `Mostly on track: your money lasts to ${endAge} in ${p} of simulated markets`;
+  return `At risk: your money lasts to ${endAge} in only ${p} of simulated markets`;
 }
 
 export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McView): void {
-  const Y = res.years, I = res.inputs;
-  const ret = Y.find(r => r.age === I.retireAge) || Y[Y.length - 1];
-  byId('headline').textContent = `${v.money(v.basis(ret, ret.netWorth))} by ${ret.age}${ms.fiAge && ms.fiAge < I.retireAge ? `, work optional from ${ms.fiAge}` : ''}`;
-  byId('subline').textContent = `Net worth at the end of the year you retire (${v.basisLabel}), ${TAX_SYSTEM_NAMES[I.taxSystem]}, from today (${fmtDate(I.startDate)}). Median market path; the range chart shows 1,000 simulated markets.`;
+  const Y = res.years, I = res.inputs, s = mc.summary, stale = !s || mc.stale;
+  const ageNow = Math.floor(res.points[0]?.age ?? Y[0].age);
+  const retired = I.retireAge <= ageNow;
+  const ret = retired ? Y[0] : Y.find(r => r.age === I.retireAge) || Y[Y.length - 1];
+  const atRet = v.money(v.basis(ret, ret.netWorth));
+  const head = verdict(mc, I.endAge);
+  byId('headline').textContent = head ?? (retired ? `${atRet} this year` : `${atRet} by ${ret.age}`);
+  byId('subline').textContent = [
+    head ? (retired ? `${atRet} at the end of this year` : `${atRet} when you retire at ${I.retireAge}`) : 'Simulating markets…',
+    v.basisLabel === "today's money" ? "today's money" : 'nominal',
+    `${TAX_SYSTEM_NAMES[I.taxSystem].replace(/ \(.*\)$/, '')} rules`,
+    `from today, ${fmtDate(I.startDate)}`,
+  ].join(' · ');
+  const cls = stale ? 'kpi stale' : 'kpi';
+  const age = (a: number | null) => (a === null ? `after ${I.endAge}` : String(a));
+  const fiTxt = ms.fiAge ? `Age ${ms.fiAge}` : 'Not reached';
+  const fiSub = s && !mc.stale && s.fiP10 !== null ? `Financial independence (${(I.swr * 100).toFixed(1).replace('.', ',')}% rule); ${age(s.fiP10)} in good markets, ${age(s.fiP90)} in bad` : `Financial independence (${(I.swr * 100).toFixed(1).replace('.', ',')}% rule)`;
   const kp: [string, string, string][] = [
-    [v.money(ms.atRetire), `Net worth at ${I.retireAge}`, 'kpi'],
-    [ms.fiAge ? (ms.fiAge < I.retireAge ? `Age ${ms.fiAge}` : `Age ${ms.fiAge}, after retiring`) : 'Not reached', `Financial independence (${(I.swr * 100).toFixed(1)}% rule)`, 'kpi'],
-    [ms.millionEur ? `Age ${ms.millionEur}` : 'Not reached', 'Net worth passes 1 M€', 'kpi'],
-    [ms.debtFree ? `Age ${ms.debtFree}` : (I.homes.length ? 'After ' + I.endAge : 'No loans'), 'Debt-free', 'kpi'],
-    [ms.ranOut ? `Age ${ms.ranOut}` : `Past ${I.endAge}`, 'Money lasts until (median market)', 'kpi'],
-    ...mcKpis(mc, I.endAge),
+    [v.money(ms.atRetire), retired ? 'Net worth at the end of this year' : `Net worth when you retire at ${I.retireAge}`, 'kpi'],
+    [s ? fmtPct(s.pLasts) : '…', `Chance your money lasts to ${I.endAge} (${(s?.runs ?? 1000).toLocaleString('da-DK')} markets)`, cls],
+    [fiTxt, fiSub, 'kpi'],
+    [ms.debtFree ? `Age ${ms.debtFree}` : (Y.some(r => r.debt > 1) ? `After ${I.endAge}` : 'No loans'), 'Debt-free', 'kpi'],
   ];
-  byId('kpis').innerHTML = kp.map(([b, s, c]) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  byId('kpis').innerHTML = kp.map(([b, t, c]) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
 
   const al: string[] = [];
   if (res.ranOut) {

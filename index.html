@@ -69,7 +69,7 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .ferr{grid-column:1/-1;font-size:13px;color:var(--route);margin-top:-2px}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
 .chk input{min-height:20px;width:20px}
-.note{font-size:13px;color:var(--mute);margin:6px 0}
+.note{font-size:14px;color:var(--mute);margin:6px 0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .btn{font:600 14px Overpass,sans-serif;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:6px;padding:9px 12px;min-height:40px;cursor:pointer}
 .btn:hover{background:var(--sea)}
@@ -81,7 +81,7 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .legend .hcard details{border-bottom:0;border-top:1px solid var(--rule);padding:4px 0}
 .hcard summary{font-weight:600;font-size:15px;list-style-position:inside;cursor:pointer}
 .hcard .hsum{padding-left:1.1em}
-.hcard .f:has(select){grid-template-columns:minmax(0,1fr) 172px}.f:has(input[type=date]){grid-template-columns:minmax(0,1fr) 152px}.f input[type=date]{padding-inline:6px}
+.f:has(select){grid-template-columns:minmax(0,1fr) 172px}.f:has(input[type=date]){grid-template-columns:minmax(0,1fr) 152px}.f input[type=date]{padding-inline:6px}
 .hsum{display:block;font-weight:400;font-size:13px;color:var(--mute);margin:2px 0 0 0}
 .btn.small{min-height:36px;padding:6px 10px;font-size:13px}
 .hread:empty{display:none}
@@ -89,12 +89,13 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .hread p{margin:0 0 4px}.hread p.note{margin:0}
 .presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute);margin:4px 0 6px}
 </style>
+<nav class="phonebar" aria-label="Jump to"><div><b id="pbFig"></b><span id="pbSub"></span></div><div class="btns" style="margin:0"><a class="btn small" href="#legend">Edit inputs</a><a class="btn small" href="#results">Results</a></div></nav>
 <div class="wrap main">
 <aside class="legend" id="legend" aria-label="Assumptions">
-  <p class="note">All values are examples. Enter your own figures.</p>
+  <div class="firstrun" id="firstRun" hidden><b>These are example figures.</b> Start with your date of birth, salary, living costs and today's balances; everything updates as you type. <button type="button" class="btn small" id="firstRunOk">Got it</button></div>
   <p class="note savenote" id="saveNote" data-s="connecting" aria-live="polite"><span class="dot"></span><span id="saveText">Saved in this browser.</span></p>
   <div id="fields"></div>
-  <div class="btns"><button class="btn" id="undo">Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
+  <div class="btns"><button class="btn" id="undo" disabled>Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
 </aside>
 
 <style>
@@ -130,6 +131,12 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .savenote[data-s=synced] .dot{background:light-dark(#0b6b3a,#5fd08f)}.savenote[data-s=error] .dot{background:var(--route)}
 .zoombar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;margin:6px 0 4px}.zoombar .zl{color:var(--mute)}.zoombar label{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}.zoombar select{font:inherit;padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink)}.zoombar .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .ctry{display:inline-flex;gap:6px;align-items:center}.ctry span{color:var(--mute);font-size:14px}
+.firstrun{border:1px solid var(--ink);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;background:var(--bg)}.firstrun .btn{margin-top:6px}
+.btn:disabled{opacity:.45;cursor:default}
+.legend summary{list-style-position:inside}
+.kpi b{text-wrap:nowrap}
+.phonebar{display:none}
+@media(max-width:900px){.phonebar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--rule);box-shadow:0 -2px 8px rgba(0,0,0,.08)}.phonebar b{font-size:15px;font-variant-numeric:tabular-nums}.phonebar span{font-size:12px;color:var(--mute);display:block}body{padding-bottom:64px}}
 .sub3{font-size:15px;margin:16px 0 6px}.ccard[data-kind=break]{border-style:dashed}
 .todaytop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin:6px 0 14px}
 .nwbar{display:flex;gap:2px;height:14px;margin:0 0 12px}.nwbar i{min-width:2px}.nwbar i:first-child{border-radius:4px 0 0 4px}.nwbar i:last-child{border-radius:0 4px 4px 0}.nwbar i:only-child{border-radius:4px}
@@ -137,7 +144,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 @media(max-width:600px){.fig{min-height:340px}table{font-size:13px}th,td{padding:5px 4px}}
 </style>
-<section class="charts" aria-label="Results">
+<section class="charts" id="results" aria-label="Results">
   <div id="alerts"></div>
   <div class="card" id="todayCard">
     <h2>Where you stand today</h2>
