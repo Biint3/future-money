@@ -84,12 +84,14 @@ export const GROUPS: FieldGroup[] = [
     num('homeCorr', 'Home price–stock correlation (−1 to 1)', 'num', -1, 1),
     num('eurDkk', 'DKK per €', 'num', 1, 20),
   ] },
-  { title: 'Tax', open: false, fields: [
-    num('kommune', 'Kommuneskat (municipal tax)', 'pct', 0, 0.4),
-    num('kirke', 'Kirkeskat (church tax)', 'pct', 0, 0.03),
+  { title: 'Tax', open: false, note: () => 'Rules of every country you live in or own a home in. Thresholds and brackets move each year by the indexation below.', fields: [
     num('thresholdIndex', 'Yearly indexation of tax thresholds', 'pct', -0.05, 0.2),
-    num('flatIncome', 'Flat system: income tax', 'pct', 0, 0.9),
-    num('flatGains', 'Flat system: tax on gains', 'pct', 0, 0.9),
+    num('kommune', 'Denmark: kommuneskat (municipal tax)', 'pct', 0, 0.4),
+    num('kirke', 'Denmark: kirkeskat (church tax)', 'pct', 0, 0.03),
+    num('flatIncome', 'Generic country: tax on income, incl. social contributions', 'pct', 0, 0.9),
+    num('flatGains', 'Generic country: tax on investment gains (when sold)', 'pct', 0, 0.9),
+    num('flatProperty', 'Generic country: property tax per year, % of value', 'pct', 0, 0.05),
+    num('flatBuyCost', 'Generic country: buying costs, % of price', 'pct', 0, 0.2),
   ] },
 ];
 
@@ -111,9 +113,13 @@ export const HOME_USES: ReadonlyArray<readonly [Home['use'], string]> = [
 /** A home card's sections. The first is always open; the others fold away behind a summary line. */
 export interface HomeSection { id: 'main' | 'loans' | 'running' | 'costs'; title: string; fields: Field<Home>[] }
 
+/** Countries with tax rules, as select options. */
+export const COUNTRY_OPTIONS = (): [string, string][] => Object.entries(TAX_SYSTEM_NAMES);
+
 export const HOME_SECTIONS: HomeSection[] = [
   { id: 'main', title: '', fields: [
     { key: 'name', label: 'Name', kind: 'text', maxLength: 40 },
+    { key: 'country', label: 'Country (property taxes, buying costs)', kind: 'sel', options: COUNTRY_OPTIONS() },
     { key: 'use', label: 'Use', kind: 'sel', options: HOME_USES },
     { key: 'ownedNow', label: 'I own it today', kind: 'bool' },
     { key: 'buyDate', label: 'Purchase date (you take over the home)', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: bought },
@@ -151,12 +157,15 @@ export const HOME_SECTIONS: HomeSection[] = [
 
 const cNum = (key: KeysOfType<CareerStep, number>, label: string, kind: NumKind, min: number, max: number, show?: (c: CareerStep) => boolean): NumField<CareerStep> => ({ key, label, kind, min, max, show });
 const isBreak = (c: CareerStep) => c.kind === 'break', isJob = (c: CareerStep) => c.kind === 'job';
+const NAMES: Record<CareerStep['kind'], string> = { break: 'Sabbatical', job: 'New job', move: 'Move abroad' };
+export const defaultStepName = (k: CareerStep['kind']) => NAMES[k];
 
 /** Fields of a break or job change card. Pension and raise fields apply to job changes. */
 export const CAREER_FIELDS: Field<CareerStep>[] = [
   { key: 'name', label: 'Name', kind: 'text', maxLength: 40 },
-  { key: 'kind', label: 'What happens', kind: 'sel', options: [['break', 'A break: no salary (sabbatical, leave, studies)'], ['job', 'A job change: new salary path']] },
-  { key: 'from', label: c => (isBreak(c) ? 'Break starts on' : 'New job starts on'), kind: 'date', min: DATE_MIN, max: DATE_MAX },
+  { key: 'kind', label: 'What happens', kind: 'sel', options: [['break', 'A break: no salary (sabbatical, leave, studies)'], ['job', 'A job change: new salary path'], ['move', 'A move to another country']] },
+  { key: 'from', label: c => (isBreak(c) ? 'Break starts on' : isJob(c) ? 'New job starts on' : 'Move on'), kind: 'date', min: DATE_MIN, max: DATE_MAX },
+  { key: 'country', label: c => (isJob(c) ? 'Country of the job' : 'Moving to'), kind: 'sel', show: c => c.kind !== 'break', options: [['', 'Where you live then'], ...COUNTRY_OPTIONS()] },
   { key: 'to', label: 'Back at work on', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: isBreak },
   { key: 'after', label: 'Salary when you are back', kind: 'sel', show: isBreak, options: [['continue', 'As if you had kept working (raises carry on)'], ['last', 'As before the break (no raises during it)']] },
   { key: 'salaryFrom', label: 'Starting salary', kind: 'sel', show: isJob, options: [['continue', 'What you would earn by then (projected)'], ['set', 'A new amount']] },
@@ -252,7 +261,8 @@ export function sanitizeHome(raw: unknown, name = HOME_DEFAULTS.name): Home {
 
 export function sanitizeCareerStep(raw: unknown): CareerStep {
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  return sanitizeObject(src, CAREER_FIELDS, { ...CAREER_DEFAULTS, name: src.kind === 'job' ? 'New job' : CAREER_DEFAULTS.name });
+  const kind = src.kind === 'job' || src.kind === 'move' ? src.kind : 'break';
+  return sanitizeObject(src, CAREER_FIELDS, { ...CAREER_DEFAULTS, name: NAMES[kind] });
 }
 
 /**
@@ -265,6 +275,8 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
   out.homes = Array.isArray(src.homes) ? src.homes.map((h, i) => sanitizeHome(h, `Home ${i + 1}`)) : defaults.homes.map(h => ({ ...h }));
   out.career = Array.isArray(src.career) ? src.career.slice(0, 20).map(sanitizeCareerStep) : defaults.career.map(c => ({ ...c }));
   if (typeof src.taxSystem === 'string' && src.taxSystem in TAX_SYSTEM_NAMES) out.taxSystem = src.taxSystem as Inputs['taxSystem'];
+  // homes saved before homes had a country are in the country you lived in
+  if (Array.isArray(src.homes)) src.homes.forEach((h, i) => { if (!(h && typeof h === 'object' && 'country' in h)) out.homes[i].country = out.taxSystem; });
   if (isIsoDate(src.startDate)) out.startDate = src.startDate;
   if (crossChecks(out).some(i => i.level === 'error')) { out.birthDate = defaults.birthDate; out.endAge = defaults.endAge; }
   return out;
@@ -273,7 +285,7 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
 /** A new home for the "Add a home" button: bought on 1 January next year, named after its position. */
 export function newHome(I: Inputs): Home {
   const y = ymd(dayOf(I.startDate)).y;
-  return { ...HOME_DEFAULTS, name: `Home ${I.homes.length + 1}`, buyDate: `${y + 1}-01-01`, sellDate: `${y + 30}-01-01` };
+  return { ...HOME_DEFAULTS, country: I.taxSystem, name: `Home ${I.homes.length + 1}`, buyDate: `${y + 1}-01-01`, sellDate: `${y + 30}-01-01` };
 }
 
 const jan1 = (y: number) => `${y}-01-01`;
@@ -284,6 +296,12 @@ const plusYears = (iso: string, n: number): string => { const d: string = `${+is
  * day the break ends, on the salary you would have reached (the usual "back to work" case).
  */
 export function newCareerStep(I: Inputs, kind: CareerStep['kind']): CareerStep {
+  if (kind === 'move') {
+    const y0m = ymd(dayOf(I.startDate)).y, lastM = I.career.at(-1);
+    const from = lastM ? plusYears(lastM.kind === 'break' ? lastM.to : lastM.from, 2) : jan1(y0m + 5);
+    const to = COUNTRY_OPTIONS().map(([id]) => id).find(id => id !== I.taxSystem) as CareerStep['country'];
+    return { ...CAREER_DEFAULTS, kind, name: NAMES.move, from, to: plusYears(from, 1), country: to };
+  }
   const y0 = ymd(dayOf(I.startDate)).y, last = I.career.at(-1);
   const terms = { growth: I.salaryGrowth, pensionOwn: I.pensionOwn, pensionEmployer: I.pensionEmployer, salary: I.salary };
   const lastJob = [...I.career].reverse().find(c => c.kind === 'job');

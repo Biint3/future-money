@@ -11,7 +11,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 ## Layout
 - `src/engine/`: pure TypeScript, no DOM. Everything numeric lives here and is unit-tested.
   - `simulate.ts`: from the start date (today in the app) by calendar month, split on the day of any event (purchase, sale, birthdays); flows prorated by days. Taxes withheld on an estimate, trued up each 31 December.
-  - `career.ts`: work segments from today's job, breaks and job changes (`careerSegments`, `pathSalary`); the simulation reads the salary and pension rates from them.
+  - `career.ts`: where you live (`residence`: moves and jobs abroad) and work segments from today's job, breaks and job changes (`careerSegments`, `pathSalary`); the simulation reads the salary and pension rates from them.
   - `dates.ts`: integer day numbers and calendar maths (no `Date` objects in the loop). Dates are ISO strings in inputs.
   - `tax/`: one folder or file per tax system, behind the `TaxSystem` interface in `types.ts`. Register new systems in `tax/index.ts`.
   - `tax/dk/rates-YYYY.ts`: dated constants. A new income year gets a new file; don't edit old years.

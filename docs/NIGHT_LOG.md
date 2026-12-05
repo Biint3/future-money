@@ -18,3 +18,4 @@ Order:
 - Work periods (user request): breaks and job changes with their own raise and pension rates; a job after a break starts from the projected salary. `engine/career.ts`, `ui/career.ts`, 15 hand-computed tests.
 - Home equity question (user): not a bug. Default price growth 2,5% equals inflation, so in today's money home values are flat; the card and caption now say so; tests pin the growth.
 - Zoom into years (user request): `zoom.ts`, presets, year boxes, slider, Ctrl+scroll, shared by the three timeline charts.
+- Countries, step 1 (user request): residence timeline from moves and jobs abroad, part-year income tax per country, wrapper closed on leaving, homes by country, generic country with plain inputs. Spain, US and Switzerland rates being researched.

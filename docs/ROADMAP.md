@@ -41,7 +41,8 @@
 5. **Import from the spreadsheet**: drop the Money_check .xlsx (SheetJS, client-side only) to prefill inputs from the "Future charts" sheet.
 6. ~~**Actuals vs. plan**~~ Done: check-ins (real balances on any date, from the form in one click or entered for another date) and saved plans (up to 10, each keeping its inputs and its month-by-month median net worth). A chart and a table compare each check-in with what each plan projected for that day.
    - ~~**Cloud save**~~ Done: in Claude, the inputs, settings, check-ins and plans are kept privately in the signed-in account (the artifact's per-user storage), and the newer of the browser and account copies wins when the page opens. Elsewhere the browser copy alone is used.
-7. **More tax systems**: Spain as the second module (IRPF national + regional scale, savings income scale, pension plan limits), chosen per scenario.
+7. **More tax systems**: Spain, the United States and Switzerland (in progress), plus a generic country with plain assumptions (done).
+   - ~~**Moving country on a date**~~ Done: moves, and job changes abroad, switch the tax rules from that day; part years are taxed per country; the tax-advantaged account closes when you leave; homes keep their own country's rules.
 
 ## Later ideas
 - Couples: two incomes, joint progression limits (aktieindkomst 158,800 kr for spouses), shared housing.

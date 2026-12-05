@@ -77,7 +77,7 @@ export function commit<T>(next: Inputs, issueKey: string, f: Field<T>, el: HTMLI
 }
 
 export function renderFields(): void {
-  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.fields.map(f => fieldHtml(f, S.inp, 'f_' + f.key)).join('')}${g.career ? '<h3 class="sub3">Breaks and job changes</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button></div>' : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
+  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.fields.map(f => fieldHtml(f, S.inp, 'f_' + f.key)).join('')}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
   fillFields();
 }
 

@@ -6,8 +6,12 @@ export const DK: TaxSystem = {
   name: 'Denmark (2026 rules)',
   baseYear: R.baseYear,
 
+  wrapper: 'ASK',
+  freeAccountMode: 'choice',
+
   incomeTax(c: IncomeTaxContext) {
     const f = c.f, k = c.kommune + c.kirke;
+    const nki = c.nki + (c.capGain ?? 0); // a home sale gain is capital income
     // Letting surplus is personal income and pays AM-bidrag like salary; a deficit is deductible (skat.dk).
     const rental = c.rentalIncome ?? 0;
     const am = R.am * (c.salary + Math.max(0, rental));
@@ -17,15 +21,15 @@ export const DK: TaxSystem = {
       ? Math.min(R.bfPct * workBase, R.bfMax * f) + Math.min(R.jobPct * Math.max(0, workBase - R.jobFloor * f), R.jobMax * f)
       : 0;
     const pf = R.personfradrag * f;
-    const taxable = pi + c.nki - ligning; // skattepligtig indkomst
+    const taxable = pi + nki - ligning; // skattepligtig indkomst
     const kommune = k * Math.max(0, taxable - pf);
-    const bund = R.bund * Math.max(0, pi + Math.max(0, c.nki) - pf);
-    const mBase = pi + Math.max(0, c.nki - R.kapGrund * f);
+    const bund = R.bund * Math.max(0, pi + Math.max(0, nki) - pf);
+    const mBase = pi + Math.max(0, nki - R.kapGrund * f);
     const mRate = Math.max(0, R.mellem - Math.max(0, c.kommune + R.bund + R.mellem - R.skatteloft));
     const mellem = mRate * Math.max(0, mBase - R.mellemGr * f);
     const top = R.top * Math.max(0, mBase - R.topGr * f);
     const toptop = R.toptop * Math.max(0, mBase - R.toptopGr * f);
-    const nedslag = c.nki < 0 ? R.negKapNedslag * Math.min(-c.nki, R.negKapLimit) : 0;
+    const nedslag = nki < 0 ? R.negKapNedslag * Math.min(-nki, R.negKapLimit) : 0;
     const state = Math.max(0, bund + mellem + top + toptop - nedslag);
     return { total: am + kommune + state, am, kommune, state, pi };
   },
@@ -53,7 +57,7 @@ export const DK: TaxSystem = {
   },
   // Parcelhusreglen / sommerhusreglen: own home and own-use summer house sell tax-free
   // (plot under 1,400 m²). A rental's gain is capital income.
-  saleGainTaxable: use => use === 'rental',
+  taxableSaleGain: (use, gain) => (use === 'rental' ? gain : 0),
   closingCosts(price, loan) {
     return R.tinglysSkoede[0] + R.tinglysSkoede[1] * price + (loan > 0 ? R.tinglysPant[0] + R.tinglysPant[1] * loan : 0);
   },

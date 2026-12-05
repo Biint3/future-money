@@ -47,7 +47,7 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
     <div class="ctrls">
       <div class="seg" role="group" aria-label="Currency"><button id="curEUR" aria-pressed="true">€</button><button id="curDKK" aria-pressed="false">DKK</button></div>
       <div class="seg" role="group" aria-label="Value basis"><button id="basisReal" aria-pressed="true">Today's money</button><button id="basisNom" aria-pressed="false">Nominal</button></div>
-      <label><span class="sr">Tax system </span><select id="taxSystem" aria-label="Tax system"></select></label>
+      <label class="ctry"><span>Living in</span><select id="taxSystem" aria-label="Country you live in today"></select></label>
     </div>
   </div>
   <div class="kpis" id="kpis"></div>
@@ -129,6 +129,7 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .savenote{display:flex;gap:6px;align-items:flex-start}.savenote .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--mute)}
 .savenote[data-s=synced] .dot{background:light-dark(#0b6b3a,#5fd08f)}.savenote[data-s=error] .dot{background:var(--route)}
 .zoombar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;margin:6px 0 4px}.zoombar .zl{color:var(--mute)}.zoombar label{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}.zoombar select{font:inherit;padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink)}.zoombar .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctry{display:inline-flex;gap:6px;align-items:center}.ctry span{color:var(--mute);font-size:14px}
 .sub3{font-size:15px;margin:16px 0 6px}.ccard[data-kind=break]{border-style:dashed}
 .todaytop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin:6px 0 14px}
 .nwbar{display:flex;gap:2px;height:14px;margin:0 0 12px}.nwbar i{min-width:2px}.nwbar i:first-child{border-radius:4px 0 0 4px}.nwbar i:last-child{border-radius:0 4px 4px 0}.nwbar i:only-child{border-radius:4px}

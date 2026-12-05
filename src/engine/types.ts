@@ -33,7 +33,8 @@ export interface Inputs {
   homeVol: number; homeCorr: number;
   // tax settings
   kommune: number; kirke: number; thresholdIndex: number;
-  flatIncome: number; flatGains: number;
+  /** The generic country's plain rates. */
+  flatIncome: number; flatGains: number; flatProperty: number; flatBuyCost: number;
   // housing
   /** Rent + utilities per month (today's money), paid on the days you live in no home you own. */
   rent: number;
@@ -47,17 +48,20 @@ export interface Inputs {
  *   investing pauses. Afterwards work resumes on the same terms; `after` says what happens to the
  *   salary: 'continue' = as if you had kept working (raises carry on through the break),
  *   'last' = the salary you had when the break started (no raises during it).
+ * - move: from `from` you live (and pay tax) in `country`. Salary and work go on unchanged.
  * - job: from `from`, a new salary path. `salaryFrom` 'continue' = the salary you would have had that
  *   day on the previous path (also after a break); 'set' = `salary`, a yearly amount in today's money.
  *   Then `growth` per year, and the job's own pension rates.
  */
 export interface CareerStep {
-  kind: 'break' | 'job';
+  kind: 'break' | 'job' | 'move';
   name: string;
   from: string; to: string;
   after: 'continue' | 'last';
   salaryFrom: 'continue' | 'set';
   salary: number; growth: number; pensionOwn: number; pensionEmployer: number;
+  /** move: the country you live in from `from`. job: '' = where you live then, or a country you move to for it. */
+  country: '' | TaxSystemId;
 }
 
 /** home: you live there (stops rent). holiday: summer house for your own use. rental: let out all year. */
@@ -70,6 +74,8 @@ export type HomeUse = 'home' | 'holiday' | 'rental';
  */
 export interface Home {
   name: string;
+  /** Where the home is: its property taxes, buying costs and loans follow that country's rules. */
+  country: TaxSystemId;
   use: HomeUse;
   ownedNow: boolean;
   /** Bought later: date you take over the home (overtagelsesdag), ISO. */
@@ -106,6 +112,8 @@ export interface IncomeTaxContext {
   pensionPay: number;      // taxable pension payouts
   statePension: number;
   nki: number;             // net capital income (negative = net interest paid)
+  /** One-off taxable capital gain (a home sale), already the taxable amount. Denmark: capital income. */
+  capGain?: number;
   rentalIncome?: number;   // surplus from letting property (personal income, pays AM-bidrag when positive)
   kommune: number; kirke: number;
   f: number;               // threshold indexation factor vs. the rates' base year
@@ -113,7 +121,8 @@ export interface IncomeTaxContext {
 
 export interface IncomeTaxResult { total: number; am: number; kommune: number; state: number; pi: number }
 
-export interface AskCapRule { cap: number; basis: 'value' | 'deposits' }
+/** value: cap on the account's value; deposits: on total deposits; yearly: on each year's deposits. */
+export interface AskCapRule { cap: number; basis: 'value' | 'deposits' | 'yearly' }
 
 /** A country's tax rules. Add a new country by implementing this and registering it in tax/index.ts. */
 export interface TaxSystem {
@@ -123,7 +132,14 @@ export interface TaxSystem {
   incomeTax(c: IncomeTaxContext): IncomeTaxResult;
   /** Tax on a year's gains in a normal investment account (lager) or realised gains (realisation). */
   shareIncomeTax(gain: number, f: number): number;
-  /** Tax-advantaged equity wrapper (ASK in Denmark). */
+  /**
+   * The country's tax-advantaged equity account (ASK in Denmark), or null if none. It is a national
+   * product: when you move away it is closed and its value moves to the free account.
+   */
+  wrapper: string | null;
+  /** How the free investment account is taxed: yearly on gains (lager), when sold, or the user's choice. */
+  freeAccountMode: 'choice' | 'lager' | 'realisation';
+  /** Tax on the wrapper's net gains of a year. */
   wrapperTax(gain: number): number;
   wrapperCap(year: number, f: number): AskCapRule;
   pensionReturnTax(gain: number): number;
@@ -131,8 +147,8 @@ export interface TaxSystem {
   pensionDepositFactor(): number;
   /** Yearly property taxes. A home let out all year pays no ejendomsværdiskat (evs). */
   propertyTax(value: number, landValue: number, grundPromille: number, f: number, use?: HomeUse): { evs: number; grund: number };
-  /** Whether a sale gain is taxed (as capital income), by use. */
-  saleGainTaxable(use: HomeUse): boolean;
+  /** The taxable part of the gain on selling a home, by use (0 when exempt). */
+  taxableSaleGain(use: HomeUse, gain: number): number;
   closingCosts(price: number, loan: number): number;
 }
 
@@ -157,6 +173,8 @@ export interface HomeYear {
 export interface YearRow {
   /** Age reached during the year; working: still working on 1 January (or on the start date). */
   year: number; age: number; working: boolean;
+  /** Country of residence at the end of the year (its rules tax the year's investments). */
+  country: TaxSystemId;
   /** Months of the year inside the plan: 12, or less in the first year. */
   months: number;
   /** Price level of the year's flows (prices and salary move each 1 January), today = 1. */
@@ -186,7 +204,7 @@ export interface Point {
   cash: number; ask: number; depot: number; pension: number; home: number; debt: number; netWorth: number;
 }
 
-export interface PlanEvent { date: string; age: number; kind: 'buy' | 'sell' | 'retire' | 'break' | 'job'; name: string }
+export interface PlanEvent { date: string; age: number; kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move'; name: string }
 
 export interface RunResult {
   years: YearRow[];

@@ -3,12 +3,12 @@ import type { CareerStep, Home, Inputs } from './types';
 /** Template for a new break or job change (the UI fills in dates, rates and names). */
 export const CAREER_DEFAULTS: CareerStep = {
   kind: 'break', name: 'Sabbatical', from: '2030-01-01', to: '2031-01-01', after: 'continue',
-  salaryFrom: 'continue', salary: 600000, growth: 0.03, pensionOwn: 0.04, pensionEmployer: 0.08,
+  salaryFrom: 'continue', salary: 600000, growth: 0.03, pensionOwn: 0.04, pensionEmployer: 0.08, country: '',
 };
 
 /** Template for a new home: an apartment taken over on 1 January 2028 with 5% down, 80% realkredit and a bank loan for the rest. */
 export const HOME_DEFAULTS: Home = {
-  name: 'Home 1', use: 'home', ownedNow: false, buyDate: '2028-01-01',
+  name: 'Home 1', country: 'dk', use: 'home', ownedNow: false, buyDate: '2028-01-01',
   price: 3500000, basis: 0, downPct: 0.05, mortgagePct: 0.8, mortgageDebt: 0, bankDebt: 0,
   mortgageRate: 0.04, bidrag: 0.008, mortgageTerm: 30, ioYears: 0, bankRate: 0.06, bankTerm: 15,
   appreciation: 0.025, ownerCosts: 3500, utilities: 1200, maintenance: 0.005, landShare: 0.2, grundPromille: 5.1,
@@ -32,7 +32,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   invest: 5000, investGrowth: 0.02, bufferMonths: 6, sweep: true, depotMode: 'lager',
   inflation: 0.025, eqReturn: 0.07, eqVol: 0.16, penReturn: 0.055, penVol: 0.11, cashRate: 0.01, swr: 0.035, retCorr: 0.8, homeVol: 0.08, homeCorr: 0.3,
   kommune: 0.2339, kirke: 0, thresholdIndex: 0.025,
-  flatIncome: 0.37, flatGains: 0.17,
+  flatIncome: 0.37, flatGains: 0.17, flatProperty: 0.005, flatBuyCost: 0.03,
   homes: [{ ...HOME_DEFAULTS }],
 };
 

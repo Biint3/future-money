@@ -1,8 +1,8 @@
 // Breaks and job changes under Income & pension: one small card each, with a read-out of what it
 // does to the salary. Today's job is the group's own fields.
-import { careerSegments, dayOf, isoOf, pathSalary, planEnd, yearsBetween, type CareerStep, type Inputs } from '../engine';
+import { TAX_SYSTEM_NAMES, careerSegments, dayOf, getTaxSystem, isoOf, pathSalary, planEnd, residence, stepIgnored, yearsBetween, type CareerStep, type Inputs } from '../engine';
 import { esc, fmtDate, fmtMoney } from './format';
-import { CAREER_FIELD_BY_KEY, CAREER_FIELDS, careerKey, newCareerStep, shown } from './schema';
+import { CAREER_FIELD_BY_KEY, CAREER_FIELDS, careerKey, defaultStepName, newCareerStep, shown } from './schema';
 import { S, pushHistory, save } from './state';
 import { byId, commit, fieldHtml, fillControl, readControl, setError } from './inputs';
 
@@ -39,6 +39,11 @@ export function renderCareerReadouts(): void {
   I.career.forEach((c, i) => {
     const box = byId(cid(i, 'read'));
     if (!box) return;
+    if (c.kind === 'move' || (c.kind === 'job' && c.country)) {
+      const why = stepIgnored(I, c, end);
+      if (why) { box.innerHTML = `<p>⚠ Not used: ${esc(why)}.</p>`; if (c.kind === 'move') return; }
+    }
+    if (c.kind === 'move') { box.innerHTML = moveReadout(I, c, end); return; }
     const k = segs.findIndex(s => s.step === i && s.from === Math.max(start, dayOf(c.from)));
     if (k < 0) { box.innerHTML = '<p>⚠ Not used: see the note above the charts.</p>'; return; }
     const sg = segs[k];
@@ -56,7 +61,7 @@ export function renderCareerReadouts(): void {
 }
 
 /** These change which fields a card shows, so the cards are redrawn. */
-const RESHAPE: ReadonlySet<keyof CareerStep> = new Set(['kind', 'salaryFrom']);
+const RESHAPE: ReadonlySet<keyof CareerStep> = new Set(['kind', 'salaryFrom', 'country']);
 
 export function careerChanged(i: number, key: keyof CareerStep, el: HTMLInputElement | HTMLSelectElement): boolean {
   const f = CAREER_FIELD_BY_KEY.get(key), c = S.inp.career[i];
@@ -65,7 +70,8 @@ export function careerChanged(i: number, key: keyof CareerStep, el: HTMLInputEle
   if ('msg' in r) { setError(el.id, r.msg); return false; }
   let next: CareerStep = { ...c, [key]: r.v };
   // switching a break to a job (or back) gives it a fitting name if it still has the default one
-  if (key === 'kind' && /^(Sabbatical|Break \d+|New job|Job \d+)$/.test(c.name)) next = { ...next, name: r.v === 'job' ? 'New job' : 'Sabbatical' };
+  if (key === 'kind' && /^(Sabbatical|Break \d+|New job|Job \d+|Move abroad)$/.test(c.name)) next = { ...next, name: defaultStepName(r.v as CareerStep['kind']) };
+  if (key === 'kind' && r.v === 'move' && !next.country) next = { ...next, country: (Object.keys(TAX_SYSTEM_NAMES).find(id => id !== S.inp.taxSystem) ?? 'dk') as CareerStep['country'] };
   const career = S.inp.career.map((x, j) => (j === i ? next : x));
   if (!commit({ ...S.inp, career } as Inputs, careerKey(i, key), f, el, r.v)) return false;
   if (RESHAPE.has(key) || next.name !== c.name) renderCareer(); else renderCareerReadouts();
@@ -73,9 +79,9 @@ export function careerChanged(i: number, key: keyof CareerStep, el: HTMLInputEle
 }
 
 export function careerClick(t: HTMLElement): boolean {
-  if (t.id === 'addBreak' || t.id === 'addJob') {
+  if (t.id === 'addBreak' || t.id === 'addJob' || t.id === 'addMove') {
     pushHistory();
-    S.inp = { ...S.inp, career: [...S.inp.career, newCareerStep(S.inp, t.id === 'addBreak' ? 'break' : 'job')] }; save();
+    S.inp = { ...S.inp, career: [...S.inp.career, newCareerStep(S.inp, t.id === 'addBreak' ? 'break' : t.id === 'addJob' ? 'job' : 'move')] }; save();
     renderCareer();
     byId(cid(S.inp.career.length - 1, 'from'))?.focus();
     return true;
@@ -89,4 +95,17 @@ export function careerClick(t: HTMLElement): boolean {
     return true;
   }
   return false;
+}
+
+/** What a move changes: whose rules apply from then on, and what happens to the tax-advantaged account. */
+function moveReadout(I: Inputs, c: CareerStep, end: number): string {
+  const R = residence(I, end), day = dayOf(c.from);
+  const k = R.findIndex(r => r.from === day);
+  if (k < 0) return `<p>You already live in ${esc(TAX_SYSTEM_NAMES[c.country || I.taxSystem])} then, so nothing changes.</p>`;
+  const from = getTaxSystem(I, R[k - 1].id), to = getTaxSystem(I, R[k].id);
+  const lines = [`<b>From ${fmtDate(c.from)} you live in ${esc(TAX_SYSTEM_NAMES[to.id])}</b>: its rules tax your salary, pension payouts and investments from then on. Income earned before the move is taxed where you lived then.`];
+  if (from.wrapper) lines.push(`Your ${esc(from.wrapper)} is closed when you leave and its value moves to the free investment account${to.wrapper ? `; new savings can go into ${esc(to.wrapper)}` : ''}.`);
+  else if (to.wrapper) lines.push(`New savings can go into ${esc(to.wrapper)}.`);
+  lines.push('Homes keep the rules of the country they are in; amounts stay in your display currency.');
+  return lines.map(l => `<p>${l}</p>`).join('');
 }

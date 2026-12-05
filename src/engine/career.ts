@@ -1,7 +1,7 @@
 // Work periods: today's job, then breaks and job changes, as a list of segments with a salary path.
 // Pure and deterministic (no market randomness), so it is computed once per run.
 import { dayFrom, dayOf, yearsBetween, ymd } from './dates';
-import type { CareerStep, Inputs } from './types';
+import type { CareerStep, Inputs, TaxSystemId } from './types';
 
 /**
  * A stretch of time with one salary rule. While `paid`, the yearly salary in a calendar year whose
@@ -27,6 +27,8 @@ export function stepIgnored(I: Inputs, c: CareerStep, end: number): string | nul
   if (!Number.isFinite(f)) return 'its date is not valid';
   if (f >= end) return 'it starts after the plan ends';
   if (c.kind === 'job' && f < start) return 'it starts before today (today\'s job is set under Income)';
+  if (c.kind === 'move' && f <= start) return 'it is not after today (the country you live in today is set at the top)';
+  if (c.kind === 'move' && !c.country) return 'no country is chosen';
   if (c.kind === 'break') {
     const t = dayOf(c.to);
     if (!Number.isFinite(t) || t <= f) return 'it ends before it starts';
@@ -43,7 +45,7 @@ export function careerSegments(I: Inputs, end: number): Segment[] {
   type Pt = { day: number; ord: number; i: number; kind: 'end' | 'job' | 'start' };
   const pts: Pt[] = [];
   I.career.forEach((c, i) => {
-    if (stepIgnored(I, c, end)) return;
+    if (c.kind === 'move' || stepIgnored(I, c, end)) return;
     if (c.kind === 'job') pts.push({ day: dayOf(c.from), ord: 1, i, kind: 'job' });
     else { pts.push({ day: Math.max(start, dayOf(c.from)), ord: 2, i, kind: 'start' }); pts.push({ day: dayOf(c.to), ord: 0, i, kind: 'end' }); }
   });
@@ -79,4 +81,22 @@ export function careerSegments(I: Inputs, end: number): Segment[] {
   }
   out.push(cur);
   return out;
+}
+
+/** Where you live, from the start: the country today, then moves and job changes abroad, in date order. */
+export function residence(I: Inputs, end: number): { from: number; id: TaxSystemId }[] {
+  const moves: { day: number; id: TaxSystemId; i: number }[] = [];
+  I.career.forEach((c, i) => {
+    if (c.kind === 'break' || !c.country || stepIgnored(I, c, end)) return;
+    moves.push({ day: dayOf(c.from), id: c.country, i });
+  });
+  moves.sort((a, b) => a.day - b.day || a.i - b.i);
+  const out = [{ from: dayOf(I.startDate), id: I.taxSystem }];
+  for (const m of moves) {
+    const last = out[out.length - 1];
+    if (m.day === last.from) last.id = m.id; // two moves the same day: the later one in the list wins
+    else if (m.id !== last.id) out.push({ from: m.day, id: m.id });
+  }
+  // a same-day replacement can leave two equal neighbours
+  return out.filter((r, k) => k === 0 || r.id !== out[k - 1].id);
 }

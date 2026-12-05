@@ -84,8 +84,9 @@ describe('sanitizing saved inputs', () => {
     const s = sanitizeInputs({ salary: 700000, retireAge: '60', taxSystem: 'flat', bogus: 1, homes: [{ name: 'Flat', downPct: 3, price: 2e6, extra: 1 }, 'junk'] }, D);
     expect(s.salary).toBe(700000);
     expect(s.homes).toHaveLength(2);
-    expect(s.homes[0]).toEqual({ ...HOME_DEFAULTS, name: 'Flat', price: 2e6 });
-    expect(s.homes[1]).toEqual({ ...HOME_DEFAULTS, name: 'Home 2' });
+    // homes saved without a country are in the country you live in
+    expect(s.homes[0]).toEqual({ ...HOME_DEFAULTS, country: 'flat', name: 'Flat', price: 2e6 });
+    expect(s.homes[1]).toEqual({ ...HOME_DEFAULTS, country: 'flat', name: 'Home 2' });
     expect(s.retireAge).toBe(D.retireAge);
     expect(s.taxSystem).toBe('flat');
     expect('bogus' in s).toBe(false);
