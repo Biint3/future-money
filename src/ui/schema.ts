@@ -72,6 +72,8 @@ export const GROUPS: FieldGroup[] = [
     num('cashRate', 'Cash interest', 'pct', -0.05, 0.2),
     num('swr', 'Safe withdrawal rate', 'pct', 0.005, 0.2),
     num('retCorr', 'Stock–pension return correlation (−1 to 1)', 'num', -1, 1),
+    num('homeVol', 'Home price volatility', 'pct', 0, 0.5),
+    num('homeCorr', 'Home price–stock correlation (−1 to 1)', 'num', -1, 1),
     num('eurDkk', 'DKK per €', 'num', 1, 20),
   ] },
   { title: 'Tax', open: false, fields: [

@@ -13,7 +13,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
   - `simulate.ts`: monthly loop. Taxes withheld monthly on an estimate, trued up at year end.
   - `tax/`: one folder or file per tax system, behind the `TaxSystem` interface in `types.ts`. Register new systems in `tax/index.ts`.
   - `tax/dk/rates-YYYY.ts`: dated constants. A new income year gets a new file; don't edit old years.
-  - `montecarlo.ts`: seeded runs → percentile bands, probability money lasts, FI-age percentiles. `run(inputs, { seed })` draws correlated stock/pension shocks (`retCorr`).
+  - `montecarlo.ts`: seeded runs → percentile bands, probability money lasts, FI-age percentiles. `run(inputs, { seed })` draws correlated stock, pension and home price shocks (`retCorr`, `homeCorr`).
   - `migrate.ts`: upgrades inputs saved by older versions (e.g. the v1 single purchase into `homes`). Keep old formats loading.
   - `replica.ts`: reproduces the original spreadsheet. Keep it unchanged; it proves the arithmetic.
   - `defaults.ts`: example inputs only.

@@ -35,12 +35,19 @@ describe('seeded normal draws', () => {
   });
 });
 
-describe('correlated stock/pension shocks', () => {
-  const sample = (rho: number, n = 40000) => {
-    const draw = correlatedShocks(rngNormal(3), rho), s: number[] = [], p: number[] = [];
-    for (let i = 0; i < n; i++) { const [a, b] = draw(); s.push(a); p.push(b); }
-    return { s, p };
+describe('correlated stock/pension/home shocks', () => {
+  const sample = (rho: number, n = 40000, rhoHome = 0) => {
+    const draw = correlatedShocks(rngNormal(3), rho, rhoHome), s: number[] = [], p: number[] = [], h: number[] = [];
+    for (let i = 0; i < n; i++) { const [a, b, c] = draw(); s.push(a); p.push(b); h.push(c); }
+    return { s, p, h };
   };
+  it('give home prices their own correlation with stocks, and ρp·ρh with pension', () => {
+    // home = ρh·Z + √(1−ρh²)·η → corr(stocks, home) = ρh; cov(pension, home) = ρp·ρh
+    const { s, p, h } = sample(0.8, 40000, 0.3);
+    expect(Math.abs(corr(s, h) - 0.3)).toBeLessThan(0.015);
+    expect(Math.abs(corr(p, h) - 0.24)).toBeLessThan(0.015);
+    expect(Math.abs(sd(h) - 1)).toBeLessThan(0.02);
+  });
   it('have the requested correlation and unit variance (ρ = 0.8)', () => {
     // pension = ρ·Z + √(1−ρ²)·ε → var = ρ² + 1 − ρ² = 1, cov(Z, pension) = ρ
     const { s, p } = sample(0.8);
@@ -61,7 +68,7 @@ describe('correlated stock/pension shocks', () => {
 describe('seeded run', () => {
   it('equals the median path when both volatilities are zero', () => {
     // exp(ln(1+μ)/12 + 0·z) − 1 = (1+μ)^(1/12) − 1
-    const flat = { ...D, eqVol: 0, penVol: 0 };
+    const flat = { ...D, eqVol: 0, penVol: 0, homeVol: 0 };
     const a = run(flat), b = run(flat, { seed: 11 });
     a.years.forEach((r, i) => expect(b.years[i].netWorth / r.netWorth).toBeCloseTo(1, 9));
   });
@@ -102,7 +109,7 @@ describe('percentiles', () => {
 
 describe('Monte Carlo summary', () => {
   it('collapses to the median path when nothing is random', () => {
-    const flat = { ...D, eqVol: 0, penVol: 0 }, det = run(flat), mc = monteCarlo(flat, 20);
+    const flat = { ...D, eqVol: 0, penVol: 0, homeVol: 0 }, det = run(flat), mc = monteCarlo(flat, 20);
     det.years.forEach((r, i) => {
       for (const k of ['p10', 'p50', 'p90'] as const) expect(mc.nominal[k][i] / r.netWorth).toBeCloseTo(1, 9);
     });
@@ -135,6 +142,16 @@ describe('Monte Carlo summary', () => {
     expect(mc.fiP10!).toBeLessThanOrEqual(mc.fiP50 ?? Infinity);
     expect(mc.fiP50 ?? Infinity).toBeLessThanOrEqual(mc.fiP90 ?? Infinity);
     for (const p of [mc.pLasts, mc.pFi]) { expect(p).toBeGreaterThanOrEqual(0); expect(p).toBeLessThanOrEqual(1); }
+  });
+  it('widens the bands when home prices vary', () => {
+    const spread = (homeVol: number) => { const m = monteCarlo({ ...D, homeVol }, 200); return m.real.p90.at(-1)! - m.real.p10.at(-1)!; };
+    expect(spread(0.1)).toBeGreaterThan(spread(0));
+  });
+  it('varies only the homes when stocks and pension are fixed', () => {
+    const m = monteCarlo({ ...D, eqVol: 0, penVol: 0, homeVol: 0.1 }, 100);
+    const i = D.homes[0].buyYear - D.startYear;          // purchase year: the price is fixed then
+    expect(m.nominal.p90[i - 1] - m.nominal.p10[i - 1]).toBeCloseTo(0, 6);
+    expect(m.nominal.p90.at(-1)!).toBeGreaterThan(m.nominal.p10.at(-1)!);
   });
   it('reports 0% when spending is impossible in every market', () => {
     expect(monteCarlo({ ...D, living: 80000, homes: [] }, 50).pLasts).toBe(0);

@@ -16,9 +16,11 @@ export function fanKeys(): string {
 }
 
 export function fanCaption(I: Inputs, runs: number): string {
-  return `Total net worth in ${runs.toLocaleString('en-GB')} simulated markets. Stock and pension returns rise and fall each month `
-    + `(volatility ${fmtDecimal(I.eqVol * 100, 1)}% and ${fmtDecimal(I.penVol * 100, 1)}% a year, correlation ${fmtDecimal(I.retCorr, 2)}); `
-    + 'salary, inflation, home prices and interest rates follow your inputs.';
+  const homes = I.homes.length > 0;
+  return `Total net worth in ${runs.toLocaleString('en-GB')} simulated markets. Stock and pension returns${homes ? ' and home prices' : ''} rise and fall each month `
+    + `(volatility ${fmtDecimal(I.eqVol * 100, 1)}%, ${fmtDecimal(I.penVol * 100, 1)}%${homes ? ` and ${fmtDecimal(I.homeVol * 100, 1)}%` : ''} a year; `
+    + `correlation with stocks ${fmtDecimal(I.retCorr, 2)}${homes ? ` and ${fmtDecimal(I.homeCorr, 2)}` : ''}). `
+    + 'Salary, inflation and interest rates follow your inputs.';
 }
 
 export function renderFan(chart: ECharts, mc: McSummary, I: Inputs, v: View): void {

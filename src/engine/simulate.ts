@@ -34,12 +34,15 @@ export function rngNormal(seed: number): () => number {
 }
 
 /**
- * Correlated monthly shocks for stocks and pension: one shared market shock Z drives stocks, and the
- * pension shock is ρ·Z plus its own noise √(1−ρ²)·ε. Both are standard normal and corr = ρ.
+ * Correlated monthly shocks [stocks, pension, home prices]: one shared market shock Z drives stocks;
+ * pension = ρp·Z + √(1−ρp²)·ε and home prices = ρh·Z + √(1−ρh²)·η, with ε, η independent.
+ * All three are standard normal; corr(stocks, pension) = ρp, corr(stocks, homes) = ρh and
+ * corr(pension, homes) = ρp·ρh.
  */
-export function correlatedShocks(randn: () => number, rho: number): () => [number, number] {
-  const r = Math.max(-1, Math.min(1, rho)), k = Math.sqrt(1 - r * r);
-  return () => { const z = randn(), e = randn(); return [z, r * z + k * e]; };
+export function correlatedShocks(randn: () => number, rhoPen: number, rhoHome = 0): () => [number, number, number] {
+  const clamp = (x: number) => Math.max(-1, Math.min(1, x));
+  const rp = clamp(rhoPen), kp = Math.sqrt(1 - rp * rp), rh = clamp(rhoHome), kh = Math.sqrt(1 - rh * rh);
+  return () => { const z = randn(), e = randn(), n = randn(); return [z, rp * z + kp * e, rh * z + kh * n]; };
 }
 
 export interface RunOptions { seed?: number }
@@ -70,7 +73,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const I: Inputs = { ...DEFAULTS, ...inp };
   I.homes = (I.homes ?? []).map(h => ({ ...HOME_DEFAULTS, ...h }));
   const T = getTaxSystem(I);
-  const shocks = opts.seed != null ? correlatedShocks(rngNormal(opts.seed), I.retCorr) : null;
+  const shocks = opts.seed != null ? correlatedShocks(rngNormal(opts.seed), I.retCorr, I.homeCorr) : null;
   // Monthly return. Without shocks: the median path. With a shock z: lognormal with the same median.
   const mRet = (mu: number, vol: number, z: number | null) => {
     if (z === null) return Math.pow(1 + mu, 1 / 12) - 1;
@@ -191,7 +194,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       homes.forEach((s, i) => {
         if (!s.owned) return;
         const h = s.h, r = hy[i];
-        s.value *= Math.pow(1 + h.appreciation, 1 / 12);
+        s.value *= z ? 1 + mRet(h.appreciation, I.homeVol, z[2]) : Math.pow(1 + h.appreciation, 1 / 12); // one national price shock for all homes
         if (s.mort > 0) {
           const int = s.mort * h.mortgageRate / 12, bid = s.mort * h.bidrag / 12;
           const prin = s.ioLeft > 0 ? 0 : Math.min(s.mort, Math.max(0, s.mortPay - int));

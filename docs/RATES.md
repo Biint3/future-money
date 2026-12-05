@@ -28,7 +28,7 @@ Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold
 
 Assumptions that are user inputs, not law: kommuneskat default 23.39% (Copenhagen, verify), state pension 7,000 kr/month from 70 (rough estimate of the basic amount), return and inflation assumptions.
 
-Monte Carlo assumptions (also user inputs, not law): monthly stock and pension returns are lognormal with the median equal to the expected-return input and yearly volatility 16% (stocks) and 11% (pension). The two share one market shock: pension shock = ρ·stock shock + √(1−ρ²)·own noise, with ρ = 0.8 by default, a judgement for a typical Danish markedsrente pension holding mostly equities. No new tax constants.
+Monte Carlo assumptions (also user inputs, not law): monthly stock and pension returns are lognormal with the median equal to the expected-return input and yearly volatility 16% (stocks) and 11% (pension). The two share one market shock: pension shock = ρ·stock shock + √(1−ρ²)·own noise, with ρ = 0.8 by default, a judgement for a typical Danish markedsrente pension holding mostly equities. Home prices get one national monthly shock, the same for every home you own: lognormal with the median equal to each home's appreciation input, yearly volatility 8% by default and correlation 0.3 with stocks (home shock = ρh·stock shock + √(1−ρh²)·own noise). The 8% is a judgement from the year-to-year swings in Danmarks Statistik's house price index (EJ55) outside the 2008–09 crash; regional and single-home risk is larger and not modelled. Interest rates stay fixed. No new tax constants.
 
 ## Homes other than the one you live in (checked 2026-12-05)
 

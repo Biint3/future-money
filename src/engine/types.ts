@@ -23,6 +23,8 @@ export interface Inputs {
   inflation: number; eqReturn: number; eqVol: number; penReturn: number; penVol: number; cashRate: number; swr: number;
   /** Correlation between monthly stock and pension return shocks (Monte Carlo only), −1 to 1. */
   retCorr: number;
+  /** Yearly volatility of home prices and their correlation with stocks (Monte Carlo only). */
+  homeVol: number; homeCorr: number;
   // tax settings
   kommune: number; kirke: number; thresholdIndex: number;
   flatIncome: number; flatGains: number;
