@@ -29,7 +29,7 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
     [ms.fiAge ? (ms.fiAge < I.retireAge ? `Age ${ms.fiAge}` : `Age ${ms.fiAge}, after retiring`) : 'Not reached', `Financial independence (${(I.swr * 100).toFixed(1)}% rule)`, 'kpi'],
     [ms.millionEur ? `Age ${ms.millionEur}` : 'Not reached', 'Net worth passes 1 M€', 'kpi'],
     [ms.debtFree ? `Age ${ms.debtFree}` : (I.buy ? 'After ' + I.endAge : 'No loans'), 'Debt-free', 'kpi'],
-    [ms.ranOut ? `Age ${ms.ranOut}` : `Past ${I.endAge}`, 'Money lasts until', 'kpi'],
+    [ms.ranOut ? `Age ${ms.ranOut}` : `Past ${I.endAge}`, 'Money lasts until (median market)', 'kpi'],
     ...mcKpis(mc, I.endAge),
   ];
   byId('kpis').innerHTML = kp.map(([b, s, c]) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
