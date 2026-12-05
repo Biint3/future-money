@@ -133,7 +133,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   let cash = I.cash, ask = I.ask, depot = I.depot, pen = I.pension;
   let depotBasis = I.depot, askDepCum = I.ask;
   let askLoss = 0, depotLoss = 0, palLoss = 0;
-  let lastNki = 0, ranOut: number | null = null, buyShortfall = 0, buyShortfallYear: number | null = null;
+  let lastNki = 0, ranOut: number | null = null, ranOutRetired: number | null = null, gapAge: number | null = null, gapWorst = 0, gapMonths = 0, buyShortfall = 0, buyShortfallYear: number | null = null;
   const homes: HomeState[] = I.homes.map(h => {
     const s: HomeState = {
       h, buyDay: h.ownedNow ? NaN : dayOf(h.buyDate), sellDay: h.sell ? dayOf(h.sellDate) : NaN, growth: rate(h.appreciation, I.homeVol),
@@ -249,7 +249,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           ask = 0; y0.ask = 0; y0.askDep = 0; askDepCum = 0; askLoss = 0;
         }
         ri++; R = to; cb = bucket(R.id); askRoom = room();
-        events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name });
+        events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name.replace(/ \(.*\)$/, '') });
       }
       homes.forEach((s, i) => {
         const h = s.h;
@@ -376,7 +376,12 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         if (investPlan > 0) { const amt = Math.min(investPlan / 12 * fm, Math.max(0, cash - buffer)); cash -= amt; putInvest(amt); }
         if (cash < 0) cash += takeInvest(-cash);
         else if (I.sweep && employed && cash > buffer * 1.5) { const amt = cash - buffer; cash -= amt; putInvest(amt); }
-        if (cash < -1 && ranOut === null && depot + ask < 1) ranOut = age;
+        if (cash < -1 && depot + ask < 1) {
+          if (ranOut === null) ranOut = age;
+          // before retirement it is a cash gap that income may close; after, the money has run out
+          if (a < retireDay) { if (gapAge === null) gapAge = age; gapWorst = Math.max(gapWorst, -cash); gapMonths += fm; }
+          else if (ranOutRetired === null) ranOutRetired = age;
+        }
         a = b;
       }
       if (opts.points && m < 12 && monthEnd < end) snapshot(monthEnd, priceAt(monthEnd));
@@ -439,5 +444,5 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     });
   }
   events.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
-  return { years, ranOut, points, events, buyShortfall, buyShortfallYear, inputs: I };
+  return { years, ranOut, ranOutRetired, gap: gapAge === null ? null : { age: gapAge, worst: gapWorst, months: gapMonths }, points, events, buyShortfall, buyShortfallYear, inputs: I };
 }

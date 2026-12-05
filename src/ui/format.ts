@@ -14,7 +14,9 @@ export const unitSymbol = (cur: Currency): string => (cur === 'EUR' ? '€' : 'k
 /** Compact money: "1.49 M €", "640 k €", "26.4 M kr". */
 export function fmtMoney(dkk: number, cur: Currency, eurDkk: number, digits?: number): string {
   const v = dkk / unitRate(cur, eurDkk), a = Math.abs(v), u = unitSymbol(cur);
-  const s = a >= 1e6 ? (v / 1e6).toFixed(digits ?? (a >= 1e7 ? 1 : 2)) + ' M' : a >= 1e3 ? Math.round(v / 1e3) + ' k' : Math.round(v) + ' ';
+  // decimal comma, a real minus sign (−), no "−0"
+  let s = a >= 1e6 ? (v / 1e6).toFixed(digits ?? (a >= 1e7 ? 1 : 2)).replace('.', ',') + ' M' : a >= 1e3 ? Math.round(v / 1e3) + ' k' : Math.round(v) + ' ';
+  s = s.replace(/^-(?=0(,0*)? )/, '').replace(/^-/, '−');
   return cur === 'EUR' ? s.replace(/ $/, '') + ' ' + u : s + ' ' + u;
 }
 
@@ -22,7 +24,7 @@ export function fmtMoney(dkk: number, cur: Currency, eurDkk: number, digits?: nu
 export function fmtMoneyExact(dkk: number, cur: Currency, eurDkk: number): string {
   const step = cur === 'EUR' ? 10 : 100;
   const v = Math.round(dkk / unitRate(cur, eurDkk) / step) * step;
-  return (v === 0 ? 0 : v).toLocaleString('da-DK') + ' ' + unitSymbol(cur);
+  return (v === 0 ? 0 : v).toLocaleString('da-DK').replace(/^[-\u2212]/, '−') + ' ' + unitSymbol(cur);
 }
 
 /** Axis tick labels in display units: 2000000 → "2M", 500000 → "500k". */

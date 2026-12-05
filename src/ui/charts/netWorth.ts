@@ -1,9 +1,9 @@
 // Chart 1: net worth stacked by account, month by month from today, with milestone markers and
 // lines on the exact dates of purchases, sales and retirement.
 import type { ECharts } from 'echarts';
-import { dayOf, isoOf, type Milestones, type Point, type RunResult } from '../../engine';
-import { axisFmt, fmtDate, type View } from '../format';
-import { dataZoom, pointYear, zoomSpan } from '../zoom';
+import { careerSegments, dayOf, isoOf, planEnd, type Milestones, type PlanEvent, type Point, type RunResult } from '../../engine';
+import { axisFmt, esc, fmtDate, type View } from '../format';
+import { Z, dataZoom, pointYear, zoomSpan } from '../zoom';
 import { FONT, monthAgeAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
 type Acc = (p: Point) => number;
@@ -19,22 +19,40 @@ export function netWorthKeys(wrapper = 'ASK'): string {
 /** Index of the first point on or after a date: the month end that first shows an event. */
 const pointAt = (P: Point[], date: string) => { const i = P.findIndex(p => p.date >= date); return i < 0 ? P.length - 1 : i; };
 
-/** Vertical lines for retirement and each home bought or sold, labelled with the date, one line per month. */
-export function eventLines(res: RunResult): { xAxis: number; label: { formatter: string; distance?: number } }[] {
+/** ①, ②, … for numbering events on the chart (plain numbers past 20). */
+export const circled = (n: number) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`);
+
+/** What an event is called in the key under the chart. */
+export const eventText = (e: PlanEvent) =>
+  e.kind === 'retire' ? 'Retire' : e.kind === 'buy' ? `Buy ${e.name}` : e.kind === 'sell' ? `Sell ${e.name}` : e.kind === 'refi' ? `Refinance ${e.name}`
+    : e.kind === 'move' ? `Move to ${e.name}` : e.kind === 'job' ? `${e.name} starts` : e.name;
+
+/**
+ * Dashed lines for retirement, purchases, sales, job changes and moves, numbered ①②… in date order
+ * (events in the same month share a line), with a key line listing them under the legend.
+ */
+export function eventLines(res: RunResult): { lines: { xAxis: number; label: { formatter: string } }[]; key: string } {
   const at = new Map<number, string[]>();
   for (const e of res.events) {
-    const what = e.kind === 'retire' ? 'Retire' : e.kind === 'buy' ? `Buy ${e.name}` : e.kind === 'sell' ? `Sell ${e.name}` : e.kind === 'refi' ? `Refinance ${e.name}` : e.name;
-    const t = `${what} ${fmtDate(e.date)}`;
+    if (e.kind === 'break') continue; // breaks are shaded bands
     const i = pointAt(res.points, e.date);
-    at.set(i, [...(at.get(i) ?? []), t]);
+    at.set(i, [...(at.get(i) ?? []), `${eventText(e)} ${fmtDate(e.date)}`]);
   }
-  // labels sit above the plot, horizontally; events close together are stacked in rows
-  const gap = Math.max(1, Math.round(res.points.length / 9));
-  let lastI = -Infinity, row = 0;
-  return [...at].sort((a, b) => a[0] - b[0]).map(([i, text]) => {
-    row = i - lastI < gap ? row + 1 : 0; lastI = i;
-    return { xAxis: i, label: { formatter: text.join(' · '), distance: 4 + (row % 3) * 15 } };
+  const groups = [...at].sort((a, b) => a[0] - b[0]);
+  let n = 0;
+  const key: string[] = [];
+  const lines = groups.map(([i, texts]) => {
+    const nums = texts.map(t => { n++; key.push(`<b>${circled(n)}</b> ${esc(t)}`); return circled(n); });
+    return { xAxis: i, label: { formatter: nums.join('') } };
   });
+  return { lines, key: key.join('\u2002·\u2002') };
+}
+
+/** Shaded bands for breaks without salary, from the first day to the return to work. */
+function breakAreas(res: RunResult): [{ xAxis: number; name: string }, { xAxis: number }][] {
+  const I = res.inputs, end = planEnd(I), start = dayOf(I.startDate);
+  return careerSegments(I, end).filter(s => !s.paid && s.from > start && s.from < end && I.career[s.step])
+    .map(s => [{ xAxis: pointAt(res.points, isoOf(s.from)), name: I.career[s.step].name }, { xAxis: pointAt(res.points, isoOf(Math.min(s.to, end - 1))) }]);
 }
 
 /** "today", or the last day of the month a month-end point closes. */
@@ -54,6 +72,9 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   mark('Financial independence', ms.fiAge); mark('1 M€', ms.millionEur);
   { const c = ms.debtFree === null ? null : yearEnd(ms.debtFree); if (c && c[1] > 0) mk.push({ name: 'Debt-free', coord: c }); }
   const narrow = chart.getDom().clientWidth < 520;
+  const ev = eventLines(res);
+  const key = document.getElementById('ev1');
+  if (key) { key.innerHTML = ev.key; key.hidden = !ev.key; }
   const years = P.map(pointYear), span = zoomSpan(years);
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
@@ -75,12 +96,14 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
       ...accounts(wrapper).map(([n, get], i) => ({
         name: n, type: 'line' as const, stack: 'nw', symbol: 'none', lineStyle: { width: 1, color: C.bg }, areaStyle: { color: C.s[i], opacity: 0.92 }, itemStyle: { color: C.s[i] },
         emphasis: { disabled: true }, data: P.map(p => Math.max(0, v.disp(p, get(p)))),
-        endLabel: narrow ? undefined : { show: true, formatter: (q: { value: unknown; seriesName?: string }) => (Number(q.value) < maxT * 0.05 ? '' : q.seriesName ?? ''), color: C.ink, fontSize: 12 },
+        endLabel: narrow || Z.r ? undefined : { show: true, formatter: (q: { value: unknown; seriesName?: string; dataIndex?: number }) => (Number(q.value) < (total[q.dataIndex ?? total.length - 1] ?? maxT) * 0.06 ? '' : q.seriesName ?? ''), color: C.ink, fontSize: 12 },
+        labelLayout: { moveOverlap: 'shiftY' as const },
       })),
       {
         name: 'Total', type: 'line', symbol: 'none', lineStyle: { width: 2.5, color: C.ink }, itemStyle: { color: C.ink }, data: total,
         markPoint: { symbol: 'circle', symbolSize: 10, itemStyle: { color: C.route, borderColor: C.bg, borderWidth: 2 }, label: { position: 'top', distance: 8, color: C.ink, fontSize: 12, backgroundColor: C.panel, borderColor: C.rule, borderWidth: 1, borderRadius: 4, padding: [2, 5], formatter: (q: { name: string }) => q.name }, data: mk },
-        markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.ink, fontSize: 12, position: 'end', rotate: 0 }, data: eventLines(res) },
+        markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.ink, fontSize: 14, position: 'end', rotate: 0, distance: 4 }, data: ev.lines },
+        markArea: { silent: true, itemStyle: { color: C.mute, opacity: 0.12 }, label: { color: C.mute, fontSize: 12, position: 'insideTop', distance: 6 }, data: breakAreas(res) },
       },
     ],
   };

@@ -21,6 +21,10 @@ describe('field schema', () => {
     for (const f of HOME_FIELDS) expect([f.key, fieldError(f as Field<Home>, HOME_DEFAULTS[f.key])]).toEqual([f.key, null]);
     expect(crossChecks(D)).toEqual([]);
   });
+  it('warns when the retirement age is not above today\'s age', () => {
+    const w = crossChecks({ ...D, birthDate: '1997-01-01', startDate: '2026-12-05', retireAge: 20 });
+    expect(w.find(i => i.keys.includes('retireAge'))?.msg).toMatch(/You are 29 today.*already retired/);
+  });
   it('has min below max on every numeric field', () => {
     for (const f of [...FIELDS, ...HOME_FIELDS]) if ('min' in f) expect(f.min < f.max).toBe(true);
   });
@@ -165,9 +169,11 @@ describe('European number parsing and display', () => {
     expect(fmtMoneyExact(-20, 'DKK', 7.46)).toBe('0 kr');
   });
   it('formats compact money', () => {
-    expect(fmtMoney(1.49e6 * 7.46, 'EUR', 7.46)).toBe('1.49 M €');
-    expect(fmtMoney(26.4e6, 'DKK', 7.46)).toBe('26.4 M kr');
+    expect(fmtMoney(1.49e6 * 7.46, 'EUR', 7.46)).toBe('1,49 M €');
+    expect(fmtMoney(26.4e6, 'DKK', 7.46)).toBe('26,4 M kr');
     expect(fmtMoney(640e3 * 7.46, 'EUR', 7.46)).toBe('640 k €');
+    expect(fmtMoney(-365e3 * 7.46, 'EUR', 7.46)).toBe('−365 k €');
+    expect(fmtMoney(-0.2, 'EUR', 7.46)).toBe('0 €');
     expect(fmtMoney(500 * 7.46, 'EUR', 7.46)).toBe('500 €');
   });
 });

@@ -35,7 +35,7 @@ export interface Inputs {
   rateVol: number;
   // tax settings
   kommune: number; kirke: number; thresholdIndex: number;
-  /** The generic country's plain rates. */
+  /** The other country's plain rates. */
   flatIncome: number; flatGains: number; flatProperty: number; flatBuyCost: number;
   /** Other countries: exchange rates (DKK per unit), Spain's region, a US state's income and property tax, Zürich's Steuerfuss. */
   usdDkk: number; chfDkk: number; esRegion: 'madrid' | 'catalonia' | 'other';
@@ -227,6 +227,10 @@ export interface RunResult {
   years: YearRow[];
   /** Age (completed years) when cash and investments first run out, or null. */
   ranOut: number | null;
+  /** Age when cash and investments first run out on or after the retirement day, or null. */
+  ranOutRetired: number | null;
+  /** A cash gap before retirement (overdraft with no investments left): first age, deepest overdraft (DKK nominal), months short. */
+  gap: { age: number; worst: number; months: number } | null;
   /** Month-end balances from the start date; only with `{ points: true }`. */
   points: Point[];
   events: PlanEvent[];

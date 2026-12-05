@@ -8,6 +8,8 @@ import { byId, commit, fieldHtml, fillControl, readControl, setError } from './i
 
 /** Sections the user has opened, as "<index>:<section id>", kept across re-renders. */
 const openSections = new Set<string>();
+/** Homes whose loans were filled in for the user when they ticked "I own it today", until they edit them. */
+const assumedDebt = new Set<number>();
 const pct = (x: number, d = 1) => fmtDecimal(x * 100, d) + '%';
 const money = (dkk: number) => fmtMoney(dkk, S.cur, S.inp.eurDkk);
 const hid = (i: number, k: string) => `h${i}_${k}`;
@@ -29,7 +31,7 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
     }
     if (h.rateType === 'variable' && parts.length) parts[0] += `, resets every ${h.resetYears} yr to ≈${pct(h.rateLater)}`;
     if (h.refi) parts.push(`refinanced ${fmtDate(h.refiDate)} to ${pct(h.refiRate)}`);
-    return parts.length ? parts.join(' · ') : 'No loans';
+    return parts.length ? parts.join('\u2002·\u2002') : 'No loans';
   }
   if (id === 'running') {
     const pt = T.propertyTax(h.price, h.price * h.landShare, h.grundPromille, 1, h.use);
@@ -44,7 +46,7 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
     }
     if (h.ownedNow && h.use === 'rental') parts.push(`paid ${money(h.basis > 0 ? h.basis : h.price)}`);
     if (h.sell) parts.push(`selling ${pct(h.sellCostPct)}`);
-    return parts.join(' · ') || 'None';
+    return parts.join('\u2002·\u2002') || 'None';
   }
   return '';
 }
@@ -55,7 +57,7 @@ const BUY_NOTE: Record<Home['country'], string> = {
   es: 'ITP (transfer tax) by region (Madrid 6%, Catalonia 10%, other 8%) plus about 1,5% for notary, registry and gestoría (paperwork agency).',
   us: 'Closing costs of about 3% of the price, lender fees included (a rule of thumb; it varies by state).',
   ch: 'No transfer tax in Zürich; notary and land registry about 0,2% of the price, plus 0,1% of the mortgage for the mortgage note (Schuldbrief).',
-  flat: 'Buying costs are the percentage set for the generic country under Tax.',
+  flat: 'Buying costs are the percentage set for the other country under Tax.',
 };
 
 /** What happens to the gain when the home is sold, by its country and use. */
@@ -118,7 +120,15 @@ export function homeChanged(i: number, key: keyof Home, el: HTMLInputElement | H
   if (!f || !h) return false;
   const r = readControl(f, el);
   if ('msg' in r) { setError(el.id, r.msg); return false; }
-  const homes = S.inp.homes.map((x, j) => (j === i ? { ...x, [key]: r.v } : x));
+  let next: Home = { ...h, [key]: r.v };
+  // a home you own today usually still has loans: assume the planned financing until you enter what you owe
+  if (key === 'ownedNow' && r.v === true && h.mortgageDebt + h.bankDebt === 0) {
+    next = { ...next, mortgageDebt: Math.round(h.price * h.mortgagePct), bankDebt: Math.round(h.price * bankShare(h)) };
+    assumedDebt.add(i);
+    openSections.add(`${i}:loans`);
+  }
+  if (key === 'mortgageDebt' || key === 'bankDebt') assumedDebt.delete(i);
+  const homes = S.inp.homes.map((x, j) => (j === i ? next : x));
   if (!commit({ ...S.inp, homes }, homeKey(i, key), f, el, r.v)) return false;
   if (RESHAPE.has(key)) renderHomes(); else refreshSummaries(i);
   return true;
@@ -147,7 +157,7 @@ export function homeClick(t: HTMLElement): boolean {
     const i = +b.dataset.i!;
     pushHistory();
     S.inp = { ...S.inp, homes: S.inp.homes.filter((_, j) => j !== i) }; save();
-    openSections.clear();
+    openSections.clear(); assumedDebt.clear();
     renderHomes();
     return true;
   }
@@ -181,6 +191,8 @@ export function renderHomeReadouts(res: RunResult, v: View): void {
       lines.push(`Loan-to-value at purchase: ${pct(1 - h.downPct, 0)}.`);
     } else if (h.price > 0) {
       lines.push(`Loan-to-value today: ${pct((h.mortgageDebt + h.bankDebt) / h.price, 0)}.`);
+      if (assumedDebt.has(i)) lines.push(`⚠ <b>Check what you still owe:</b> ${v.money(h.mortgageDebt + h.bankDebt)} assumed from the planned financing. Enter your loans under Loans (0 if none).`);
+      else if (h.mortgageDebt + h.bankDebt === 0) lines.push('No loans entered: the whole value counts as equity.');
     }
     const cost = y0.interest + y0.bidrag + y0.principal + y0.evs + y0.grund + y0.running;
     const parts = [['interest', y0.interest], ['bidrag', y0.bidrag], ['repayment', y0.principal], ['property taxes', y0.evs + y0.grund], ['running costs', y0.running]] as const;

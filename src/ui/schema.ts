@@ -115,10 +115,10 @@ export const GROUPS: FieldGroup[] = [
     inUse('us', num('usdDkk', 'DKK per US$', 'num', 1, 20)),
     inUse('ch', num('chMultiplier', 'Switzerland: canton + municipality Steuerfuss (tax multiplier; city of Zürich 2,14)', 'num', 0.5, 4), true),
     inUse('ch', num('chfDkk', 'DKK per Swiss franc (CHF)', 'num', 1, 20)),
-    inUse('flat', num('flatIncome', 'Generic country: tax on income, incl. social contributions', 'pct', 0, 0.9)),
-    inUse('flat', num('flatGains', 'Generic country: tax on investment gains (when sold)', 'pct', 0, 0.9)),
-    inUse('flat', num('flatProperty', 'Generic country: property tax per year, % of value', 'pct', 0, 0.05)),
-    inUse('flat', num('flatBuyCost', 'Generic country: buying costs, % of price', 'pct', 0, 0.2)),
+    inUse('flat', num('flatIncome', 'Other country: tax on income, incl. social contributions', 'pct', 0, 0.9)),
+    inUse('flat', num('flatGains', 'Other country: tax on investment gains (when sold)', 'pct', 0, 0.9)),
+    inUse('flat', num('flatProperty', 'Other country: property tax per year, % of value', 'pct', 0, 0.05)),
+    inUse('flat', num('flatBuyCost', 'Other country: buying costs, % of price', 'pct', 0, 0.2)),
   ] },
 ];
 
@@ -269,6 +269,7 @@ export function crossChecks(I: Inputs): Issue[] {
   if (born > today) out.push({ level: 'error', keys: ['birthDate'], msg: 'The date of birth is after today.' });
   else if (I.endAge <= ageOn(born, today)) out.push({ level: 'error', keys: ['endAge', 'birthDate'], msg: `"Plan to age" must be later than your age today (${ageOn(born, today)}).` });
   if (I.retireAge > I.endAge) out.push({ level: 'warn', keys: ['retireAge'], msg: 'Retirement age is after the end of the plan, so retirement is never modelled.' });
+  else if (born <= today && I.retireAge <= ageOn(born, today)) out.push({ level: 'warn', keys: ['retireAge'], msg: `You are ${ageOn(born, today)} today, so a retirement age of ${I.retireAge} means you are already retired: no salary from today. Enter a later age if you still work.` });
   if (I.payoutAge > I.endAge) out.push({ level: 'warn', keys: ['payoutAge'], msg: 'Pension payouts start after the end of the plan, so the pension is never paid out.' });
   I.homes.forEach((h, i) => out.push(...homeChecks(I, h, i)));
   const end = planEnd(I), retire = birthday(dayOf(I.birthDate), I.retireAge);

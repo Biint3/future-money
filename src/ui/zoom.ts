@@ -68,7 +68,7 @@ export function renderZoomBar(first: number, last: number, retireYear: number | 
     ${preset('all', 'Whole plan', !r)}${preset('5', 'Next 5 years', is(first, Math.min(last, first + 4)))}${preset('10', 'Next 10 years', is(first, Math.min(last, first + 9)))}
     ${ret ? preset('ret', 'Around retirement', is(Math.max(first, retireYear! - 5), Math.min(last, retireYear! + 5))) : ''}
     <label>from <select id="zFrom">${opts(r ? r.from : first)}</select></label><label>to <select id="zTo">${opts(r ? r.to : last)}</select></label>
-    <span class="zl">· or drag the slider under the chart (Ctrl + scroll on it zooms). Applies to all three charts.</span>`;
+    <span class="zl zhint">Or drag the slider under the chart${matchMedia('(pointer: coarse)').matches ? '' : ' (Ctrl + scroll on the chart zooms)'}. Applies to all three charts.</span>`;
 }
 
 /** "Showing 2030–2040" lines on the other charts, with a button back to the whole plan. */

@@ -143,9 +143,12 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =
 
 // ---- first visit: point at the inputs that matter most, until the first change ----
 const firstRun = byId('firstRun');
-firstRun.hidden = S.savedAt > 0;
-saveListeners.add(() => { firstRun.hidden = true; });
-byId('firstRunOk').onclick = () => { firstRun.hidden = true; };
+const SEEN = 'nw-proj-seen';
+const seen = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return false; } };
+const markSeen = () => { firstRun.hidden = true; try { localStorage.setItem(SEEN, '1'); } catch { /* blocked */ } };
+firstRun.hidden = S.savedAt > 0 || seen();
+saveListeners.add(markSeen);
+byId('firstRunOk').onclick = markSeen;
 
 // ---- save status and the cloud copy ----
 const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });

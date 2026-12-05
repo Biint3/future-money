@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { run, milestones, annuity, getTaxSystem, EXAMPLE_DEFAULTS, DK_2026 } from '../src/engine';
+import { CAREER_DEFAULTS } from '../src/engine';
 
 const DK = getTaxSystem({ ...EXAMPLE_DEFAULTS, taxSystem: 'dk' });
 const ctx = (over: Partial<Parameters<typeof DK.incomeTax>[0]> = {}) => ({
@@ -70,5 +71,17 @@ describe('projection', () => {
   it('flags running out of money when spending is impossible', () => {
     const bad = run({ living: 80000, homes: [] });
     expect(bad.ranOut).not.toBeNull();
+    expect(bad.ranOutRetired).not.toBeNull();
+  });
+  it('tells a cash gap before retirement apart from running out in retirement', () => {
+    // no savings and a year without salary next year: overdraft during the break, fine afterwards
+    const I = { cash: 0, ask: 0, depot: 0, homes: [], career: [{ ...CAREER_DEFAULTS, from: '2027-03-01', to: '2028-03-01' }] };
+    const r = run(I);
+    expect(r.gap).not.toBeNull();
+    expect(r.gap!.age).toBe(r.ranOut);
+    expect(r.gap!.months).toBeGreaterThan(1);
+    expect(r.gap!.worst).toBeGreaterThan(0);
+    expect(r.ranOutRetired).toBeNull();
+    expect(run({ homes: [] }).gap).toBeNull();
   });
 });

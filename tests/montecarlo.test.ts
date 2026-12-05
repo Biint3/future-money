@@ -115,7 +115,8 @@ describe('Monte Carlo summary', () => {
     });
     expect(mc.fiP10).toBe(fiAgeOf(det));
     expect(mc.fiP90).toBe(fiAgeOf(det));
-    expect(mc.pLasts).toBe(det.ranOut === null ? 1 : 0);
+    expect(mc.pLasts).toBe(det.ranOutRetired === null ? 1 : 0);
+    expect(mc.pGap).toBe(det.gap === null ? 0 : 1);
   });
   const mc = monteCarlo(D, 300);
   it('orders the bands P10 ≤ P25 ≤ P50 ≤ P75 ≤ P90 at every age', () => {

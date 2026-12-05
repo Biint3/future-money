@@ -10,7 +10,7 @@ export const TAX_SYSTEM_NAMES: Record<TaxSystemId, string> = {
   es: 'Spain (2026 rules)',
   us: 'United States (2026 federal rules)',
   ch: 'Switzerland, Zürich (2026 rules)',
-  flat: 'Generic country (plain assumptions)',
+  flat: 'Other country (flat rates)',
 };
 
 /** The rules of a country (by default the one you live in today), with the inputs they depend on. */

@@ -20,7 +20,8 @@ export function renderToday(I: Inputs, v: View): void {
     ? `<div class="nwbar" role="img" aria-label="${esc(parts.filter(p => p[1] > 0).map(p => `${p[0]} ${Math.round(p[1] / pos * 100)}%`).join(', '))}">${
       parts.filter(p => p[1] > 0).map(([n, x, i]) => `<i style="flex:${x / pos};background:var(--s${i})" title="${esc(n)}: ${esc(v.money(x))}"></i>`).join('')}</div>`
     : '';
-  const row = (name: string, x: number, sw: number | null, cls = '') =>
+  // accounts at 0 are left out; the total always shows
+  const row = (name: string, x: number, sw: number | null, cls = '') => Math.abs(x) < 0.5 && !cls ? '' :
     `<tr${cls ? ` class="${cls}"` : ''}><td>${sw ? `<i class="sw" style="background:var(--s${sw})"></i>` : ''}${name}</td><td>${x < 0 ? '−' : ''}${esc(v.money(Math.abs(x)))}</td></tr>`;
   const homes = I.homes.filter(h => h.ownedNow).length;
   byId('todayBody').innerHTML = `

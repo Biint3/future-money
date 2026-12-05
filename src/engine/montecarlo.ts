@@ -21,7 +21,10 @@ export interface McSummary {
   nominal: Bands;
   real: Bands;
   /** Share of runs in which cash and investments last to the end age. */
+  /** Share of runs where the money lasts from retirement to the end of the plan. */
   pLasts: number;
+  /** Share of runs with a cash gap before retirement (overdraft with nothing left to sell). */
+  pGap: number;
   /** Share of runs that reach financial independence by the end age. */
   pFi: number;
   /** Financial-independence age at the 10th / 50th / 90th percentile; null = not reached by then. */
@@ -51,6 +54,7 @@ export class McAccumulator {
   private nw: Float64Array;   // run-major: nw[run * nYears + year], nominal DKK
   private fi: number[] = [];
   private lasts = 0;
+  private gaps = 0;
   private ages: number[] = [];
   private years: number[] = [];
   private deflator: number[] = [];
@@ -69,7 +73,8 @@ export class McAccumulator {
     if (this.count === 0) { this.ages = Y.map(r => r.age); this.years = Y.map(r => r.year); this.deflator = Y.map(r => r.deflator); }
     for (let i = 0; i < this.nYears; i++) this.nw[off + i] = Y[i].netWorth;
     this.fi.push(fiAgeOf(res) ?? Infinity);
-    if (res.ranOut === null) this.lasts++;
+    if (res.ranOutRetired === null) this.lasts++;
+    if (res.gap) this.gaps++;
     this.count++;
   }
 
@@ -92,6 +97,7 @@ export class McAccumulator {
     return {
       runs: n, ages: this.ages, years: this.years, deflator: this.deflator, nominal, real,
       pLasts: n ? this.lasts / n : NaN,
+      pGap: n ? this.gaps / n : NaN,
       pFi: n ? fi.filter(Number.isFinite).length / n : NaN,
       fiP10: age(0.1), fiP50: age(0.5), fiP90: age(0.9),
     };

@@ -5,7 +5,7 @@ import type { TaxSystem } from '../types';
 export function makeFlat(income: number, gains: number, property = 0.005, buyCost = 0): TaxSystem {
   return {
     id: 'flat',
-    name: 'Generic country (plain assumptions)',
+    name: 'Other country (flat rates)',
     baseYear: 2026,
     // a template: the wrapper and free account are both taxed at the gains rate
     wrapper: 'Tax-advantaged account',

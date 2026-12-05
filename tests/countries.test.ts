@@ -49,7 +49,7 @@ describe('taxes after a move', () => {
   });
   it('the move is a dated event', () => {
     const e = run(base([{ from: '2030-07-01', country: 'flat' }])).events.find(x => x.kind === 'move')!;
-    expect([e.date, e.name]).toEqual(['2030-07-01', 'Generic country (plain assumptions)']);
+    expect([e.date, e.name]).toEqual(['2030-07-01', 'Other country']);
   });
 });
 
