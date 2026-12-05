@@ -4,6 +4,7 @@
 import type { ECharts } from 'echarts';
 import type { Inputs, McSummary } from '../../engine';
 import { axisFmt, fmtDecimal, type View } from '../format';
+import { dataZoom, zoomSpan } from '../zoom';
 import { FONT, ageAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
 // band opacities over the background: light theme, dark theme
@@ -38,7 +39,8 @@ export function renderFan(chart: ECharts, mc: McSummary, I: Inputs, v: View): vo
   const vlines: { xAxis: string; label: { formatter: string } }[] = [{ xAxis: String(I.retireAge), label: { formatter: 'Retire' } }];
   const opt: Option = {
     animationDuration: 400, textStyle: { fontFamily: FONT },
-    grid: { left: 56, right: narrow ? 16 : 116, top: 24, bottom: 36 },
+    grid: { left: 56, right: narrow ? 16 : 116, top: 24, bottom: zoomSpan(mc.years) <= 15 ? 50 : 36 },
+    dataZoom: dataZoom(C, mc.years, false, false, narrow),
     tooltip: {
       ...tooltipBase(C, v),
       formatter: (ps: unknown) => {
@@ -49,7 +51,7 @@ export function renderFan(chart: ECharts, mc: McSummary, I: Inputs, v: View): vo
         ].join('<br>');
       },
     },
-    xAxis: ageAxis(C, mc.ages, narrow, false),
+    xAxis: ageAxis(C, mc.ages, narrow, false, mc.years, zoomSpan(mc.years)),
     yAxis: moneyAxis(C, axisFmt),
     series: [
       { ...band('P10', p10, 0, '10th percentile'), areaStyle: undefined },

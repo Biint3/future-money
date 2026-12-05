@@ -2,6 +2,7 @@
 import type { ECharts } from 'echarts';
 import type { RunResult, YearRow } from '../../engine';
 import { axisFmt, type View } from '../format';
+import { dataZoom, zoomSpan } from '../zoom';
 import { FONT, ageAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
 type Use = [string, ((r: YearRow) => number) | null];
@@ -25,9 +26,11 @@ export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
   const spent = (r: YearRow) => USES.slice(0, 4).reduce((s, [, g]) => s + g!(r), 0);
   const data = USES.map(([, fn]) => Y.map((r, i) => v.dispFlow(r, fn ? fn(r) : inc[i] - spent(r))));
   const narrow = chart.getDom().clientWidth < 520;
+  const years = Y.map(r => r.year), span = zoomSpan(years);
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
-    grid: { left: 56, right: 16, top: 16, bottom: 36 },
+    grid: { left: 56, right: 16, top: 16, bottom: span <= 15 ? 50 : 36 },
+    dataZoom: dataZoom(C, years, false, false, narrow),
     tooltip: {
       ...tooltipBase(C, v), axisPointer: { type: 'shadow' },
       formatter: (ps: unknown) => {
@@ -35,7 +38,7 @@ export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
         return `<b>Age ${r.age} · ${r.year}${r.months < 12 - 1e-9 ? ' (from today)' : ''}</b><br>` + items.map(p => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`).join('<br>');
       },
     },
-    xAxis: ageAxis(C, Y.map(r => r.age), narrow, true),
+    xAxis: ageAxis(C, Y.map(r => r.age), narrow, true, years, span),
     yAxis: moneyAxis(C, axisFmt),
     series: [
       ...USES.map(([n], i) => ({ name: n, type: 'bar' as const, stack: 'u', barCategoryGap: '18%', itemStyle: { color: ucol[i], borderColor: C.bg, borderWidth: narrow ? 0 : 1 }, data: data[i] })),

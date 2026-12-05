@@ -26,6 +26,8 @@
 ## v2.7: work periods (done)
 - ~~**Breaks and job changes**~~ Done: any number of breaks (sabbatical, parental leave, studies: no salary, living costs go on, investing and pension contributions pause) and job changes (own raise and pension rates). After a break the salary resumes as if you had kept working, or at its level when the break started. A job change starts from your projected salary that day (also right after a break) or from a new amount in today's money. Shown on the timeline.
 
+- ~~**Zoom into years**~~ Done: presets (whole plan, next 5 or 10 years, around retirement), from/to year boxes, a slider and Ctrl + scroll on the net worth chart; one range for all three timeline charts, with year labels when zoomed in.
+
 ## v3: scenarios and insights
 1. **Scenarios**: save named input sets ("buy 2028", "retire at 55", "+2,000 kr/month to ASK"), overlay up to four on one chart, table of key differences. Shareable via a compact `#hash` (no personal data in URLs unless the user chooses).
 2. **Sensitivity (tornado) chart**: net worth at 60 (or FI age) for ±1 point on each key input: return, inflation, salary growth, savings, retirement age, mortgage rate, home price growth.

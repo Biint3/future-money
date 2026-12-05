@@ -42,10 +42,15 @@ export function tooltipBase(C: Palette, v: View) {
   };
 }
 
-export function ageAxis(C: Palette, ages: number[], narrow: boolean, boundaryGap: boolean) {
+export function ageAxis(C: Palette, ages: number[], narrow: boolean, boundaryGap: boolean, years?: number[], span = Infinity) {
+  // zoomed in to a few years: label every year with its age and calendar year
+  const close = !!years && span <= 15;
   return {
     type: 'category' as const, data: ages.map(String), boundaryGap,
-    axisLine: { lineStyle: { color: C.rule } }, axisLabel: { color: C.mute, interval: narrow ? 9 : 4 }, axisTick: { show: false },
+    axisLine: { lineStyle: { color: C.rule } }, axisTick: { show: false },
+    axisLabel: close
+      ? { color: C.mute, interval: narrow && span > 7 ? 1 : 0, formatter: (a: string) => `${a}\n${years![ages.indexOf(Number(a))] ?? ''}`, lineHeight: 14 }
+      : { color: C.mute, interval: narrow ? 9 : 4 },
   };
 }
 
@@ -53,14 +58,25 @@ export function ageAxis(C: Palette, ages: number[], narrow: boolean, boundaryGap
  * A month-by-month axis (one category per point) labelled at whole ages: the first point at or after
  * every 5th birthday (10th on narrow screens) shows that age.
  */
-export function monthAgeAxis(C: Palette, ages: number[], narrow: boolean) {
-  const step = narrow ? 10 : 5, label = new Map<number, string>();
-  let next = Math.ceil((ages[0] ?? 0) / step) * step;
-  ages.forEach((a, i) => { if (a >= next - 1e-9 && i > 0) { label.set(i, String(next)); next += step; } });
+export function monthAgeAxis(C: Palette, ages: number[], narrow: boolean, years?: number[], span = Infinity) {
+  const label = new Map<number, string>();
+  if (years && span <= 12) {
+    // zoomed in: each 1 January (every 2nd on narrow screens when 7+ years show) as "year · age"
+    const every = narrow && span > 6 ? 2 : 1;
+    for (let i = 1; i < years.length; i++) {
+      const y = years[i] + 1; // point i closes years[i]; a 1 January point opens the next year
+      if (i + 1 < years.length && years[i + 1] === y && (y % every === 0)) label.set(i, `${y}\nage ${Math.floor(ages[i] + 1e-9)}`);
+    }
+  } else {
+    const step = narrow ? 10 : 5;
+    let next = Math.ceil((ages[0] ?? 0) / step) * step;
+    ages.forEach((a, i) => { if (a >= next - 1e-9 && i > 0) { label.set(i, String(next)); next += step; } });
+  }
   return {
     type: 'category' as const, data: ages.map((_, i) => String(i)), boundaryGap: false,
     axisLine: { lineStyle: { color: C.rule } }, axisTick: { show: false },
-    axisLabel: { color: C.mute, interval: (i: number) => label.has(i), formatter: (_: string, i: number) => label.get(i) ?? '' },
+    // the category value is the point's index; ECharts' own index argument is not that once zoomed
+    axisLabel: { color: C.mute, lineHeight: 14, interval: (_: number, v: string) => label.has(Number(v)), formatter: (v: string) => label.get(Number(v)) ?? '' },
   };
 }
 

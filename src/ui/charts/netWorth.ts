@@ -3,6 +3,7 @@
 import type { ECharts } from 'echarts';
 import { dayOf, isoOf, type Milestones, type Point, type RunResult } from '../../engine';
 import { axisFmt, fmtDate, type View } from '../format';
+import { dataZoom, pointYear, zoomSpan } from '../zoom';
 import { FONT, monthAgeAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
 type Acc = (p: Point) => number;
@@ -45,9 +46,11 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const mark = (name: string, age: number | null) => { const c = age === null ? null : yearEnd(age); if (c) mk.push({ name, coord: c }); };
   mark('Financial independence', ms.fiAge); mark('1 M€', ms.millionEur); mark('Debt-free', ms.debtFree);
   const narrow = chart.getDom().clientWidth < 520;
+  const years = P.map(pointYear), span = zoomSpan(years);
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
-    grid: { left: 56, right: narrow ? 16 : 96, top: 40, bottom: 36 },
+    grid: { left: 56, right: narrow ? 16 : 96, top: 40, bottom: span <= 12 ? 70 : 56 },
+    dataZoom: dataZoom(C, years, true, true, narrow),
     tooltip: {
       ...tooltipBase(C, v),
       formatter: (ps: unknown) => {
@@ -55,7 +58,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
         return `<b>Age ${Math.floor(p.age + 1e-9)}, ${pointLabel(p, i)}</b><br>` + items.map(it => `${it.marker}${it.seriesName}: <b>${v.money(it.value * v.rate)}</b>`).join('<br>') + `<br>Debt: ${v.money(v.disp(p, p.debt) * v.rate)}`;
       },
     },
-    xAxis: monthAgeAxis(C, P.map(p => p.age), narrow),
+    xAxis: monthAgeAxis(C, P.map(p => p.age), narrow, years, span),
     yAxis: moneyAxis(C, axisFmt),
     series: [
       ...ACCOUNTS.map(([n, get], i) => ({

@@ -15,12 +15,14 @@ import { McRunner } from './mc';
 import { Cloud, type CloudStatus } from './cloud';
 import { renderCheckInForm, renderTrack, trackClick } from './trackPanel';
 import { renderToday } from './today';
+import { Z, pointYear, rangeFromIndices, renderZoomBar, zoomControl } from './zoom';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts, c4: echarts.ECharts;
 function initCharts(): void {
   c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3')); c4 = echarts.init(byId('chart4'));
+  c1.on('datazoom', onChartZoom);
   const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); });
   ['chart1', 'chart2', 'chart3', 'chart4'].forEach(id => ro.observe(byId(id)));
 }
@@ -59,6 +61,7 @@ function update(): void {
     pendingKey = key;
     if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
   }
+  renderZoomBar(...planYears(res));
   byId('keys1').innerHTML = netWorthKeys();
   byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
   renderNetWorth(c1, res, ms, v);
@@ -71,6 +74,31 @@ function update(): void {
   renderToday(S.inp, v);
   renderTrack(c4, v);
   renderMc();
+}
+
+// ---- zoom: one range of years for the timeline charts ----
+function planYears(res: E.RunResult): [number, number, number | null] {
+  const ret = res.events.find(e => e.kind === 'retire');
+  return [res.years[0].year, res.years[res.years.length - 1].year, ret ? +ret.date.slice(0, 4) : null];
+}
+const zoomTo = (t: HTMLElement) => {
+  if (!last) return;
+  const r = zoomControl(t, ...planYears(last.res));
+  if (r === undefined) return;
+  Z.r = r; update();
+};
+byId('zoombar').addEventListener('click', e => zoomTo(e.target as HTMLElement));
+byId('zoombar').addEventListener('change', e => zoomTo(e.target as HTMLElement));
+let zoomTimer: ReturnType<typeof setTimeout> | null = null;
+function onChartZoom(): void {
+  if (!last) return;
+  const dz = (c1.getOption() as { dataZoom?: { startValue?: number; endValue?: number }[] }).dataZoom?.[0];
+  if (!dz || dz.startValue === undefined || dz.endValue === undefined) return;
+  const r = rangeFromIndices(last.res.points.map(pointYear), dz.startValue, dz.endValue, true);
+  if (JSON.stringify(r) === JSON.stringify(Z.r)) return;
+  Z.r = r;
+  if (zoomTimer) clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(update, 250);
 }
 
 // ---- wiring ----

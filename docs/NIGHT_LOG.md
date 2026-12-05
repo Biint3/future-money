@@ -16,3 +16,5 @@ Order:
 - Cloud save and Plan vs. reality (v3.6): `cloud.ts`, `tracking.ts`, `trackPanel.ts`; artifact declares `db` and `user`. Checked with a stand-in host: saves to the account, a new browser picks the account copy up, no host falls back to the browser.
 - Net worth today card (user request): the form's balances added up, liquid, pension, home equity, a composition bar in the chart's colour order, and a breakdown table. `today.ts`, `balancesToday` in `tracking.ts`.
 - Work periods (user request): breaks and job changes with their own raise and pension rates; a job after a break starts from the projected salary. `engine/career.ts`, `ui/career.ts`, 15 hand-computed tests.
+- Home equity question (user): not a bug. Default price growth 2,5% equals inflation, so in today's money home values are flat; the card and caption now say so; tests pin the growth.
+- Zoom into years (user request): `zoom.ts`, presets, year boxes, slider, Ctrl+scroll, shared by the three timeline charts.
