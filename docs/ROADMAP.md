@@ -1,0 +1,41 @@
+# Roadmap
+
+## v1: done (this commit)
+- Monthly engine: salary, own and employer pension, spending, cash buffer, investing into ASK (aktiesparekonto, share savings account) up to its cap and then a free investment account, retirement phase with withdrawals, pension payouts, state pension.
+- Danish 2026 tax module (bund/mellem/top/top-top, AM-bidrag, employment deductions, negative capital income relief, aktieindkomst 27/42, ASK 17% with cap schedule, PAL 15.3%, ejendomsværdiskat, grundskyld, tinglysning) and a flat-rate template system.
+- Housing: purchase year, down payment, realkredit (mortgage credit) loan with bidragssats (lender margin) and interest-only years, bank loan, price growth, owner costs, property taxes, interest deduction via capital income.
+- UI: € / DKK, today's money vs. nominal, stacked net worth by account with milestones (financial independence, 1 M€, debt-free, retirement, purchase), income-use bars, year-by-year table, model check, rules list, undo/reset, inputs saved in the browser.
+- Spreadsheet replica proving the arithmetic.
+
+## Housekeeping (do first)
+1. Type `src/ui/main.ts` (remove `@ts-nocheck`), split it into `inputs.ts`, `charts/*.ts`, `format.ts`, `state.ts`.
+2. GitHub Actions: `npm ci && npm test && npm run typecheck` on push (workflow file already added).
+3. Move the field definitions (labels, units, groups) into one typed schema used by both the form and validation (min/max, warnings for impossible values).
+
+## v2: uncertainty, cash flow, housing detail
+1. **Monte Carlo** in a Web Worker: 1,000 seeded runs with `run(inputs, { seed })`. Fan chart of net worth with P10 / P25 / P50 / P75 / P90 bands (today's money by default). Headline figures: probability of reaching a target net worth by an age, probability that money lasts to the end age, P10 and P90 financial-independence ages. Correlate stock and pension returns (one shared shock plus noise) rather than independent draws.
+2. **Yearly cash flow Sankey** (ECharts sankey) with a year slider: gross income → AM-bidrag, income tax, pension contributions → housing (interest, bidrag, principal, property taxes, owner costs), living, investing (ASK, free account), cash. Retirement years show withdrawals and pension payouts as sources.
+3. **Housing breakdown**: mortgage schedule chart (interest vs. principal vs. bidrag per year), equity build-up, loan-to-value over time, the real cost of owning vs. renting the same home (rent-vs-buy comparison with the money not spent on a down payment invested instead).
+4. **Tax view**: stacked tax by type per year, marginal and average rates, how close salary sits to the mellemskat and topskat thresholds.
+5. **Fixed-rate vs. variable mortgage** options (F1/F3/F5 style rate paths), refinancing (omlægning) with costs, and selling the home at a chosen age (with costs).
+6. **Pension types**: split ratepension, livrente and aldersopsparing with their caps (68,700 kr ratepension, 9,900 kr aldersopsparing in 2026) and payout taxes; payout age linked to the state pension age.
+
+## v3: scenarios and insights
+1. **Scenarios**: save named input sets ("buy 2028", "retire at 55", "+2,000 kr/month to ASK"), overlay up to four on one chart, table of key differences. Shareable via a compact `#hash` (no personal data in URLs unless the user chooses).
+2. **Sensitivity (tornado) chart**: net worth at 60 (or FI age) for ±1 point on each key input: return, inflation, salary growth, savings, retirement age, mortgage rate, home price growth.
+3. **Wealth decomposition waterfall**: final net worth = own contributions + employer pension + market growth + home price growth − taxes (by type) − inflation erosion.
+4. **Insights panel** with generated sentences, each backed by a re-run of the engine:
+   - "Every extra 1,000 kr/month invested now adds X at 60 (today's money)."
+   - "Moving Y from the free account to ASK saves Z in tax over your life."
+   - "The home purchase moves financial independence by ±N years."
+   - "Retiring 2 years earlier costs X; the probability money lasts drops from A% to B%."
+   - Warnings: cash below buffer, ASK cap reached, money running out, loan-to-value above 80% after a price fall.
+5. **Import from the spreadsheet**: drop the Money_check .xlsx (SheetJS, client-side only) to prefill inputs from the "Future charts" sheet.
+6. **Actuals vs. plan**: enter real yearly balances and compare them with the projection.
+7. **More tax systems**: Spain as the second module (IRPF national + regional scale, savings income scale, pension plan limits), chosen per scenario.
+
+## Later ideas
+- Couples: two incomes, joint progression limits (aktieindkomst 158,800 kr for spouses), shared housing.
+- Children costs and børnepenge (child benefit).
+- Export: CSV of the yearly table, PNG of charts, PDF summary.
+- Installable PWA with offline support.

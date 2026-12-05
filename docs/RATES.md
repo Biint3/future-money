@@ -1,0 +1,29 @@
+# Danish rates used (income year 2026)
+
+Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold indexation" input until a new `rates-YYYY.ts` exists. Note: the government has proposed freezing thresholds from 2027; check before adding 2027 values.
+
+| Constant | Value | Source |
+|---|---|---|
+| Bundskat | 12.01% | skat.dk, "Bundskat, mellemskat, topskat og toptopskat" |
+| Mellemskat / topskat / top-topskat | 7.5% / 7.5% / 5% | skat.dk (same page) |
+| Personfradrag | 54,100 kr | themis.dk, "Oversigt over beløbsgrænser 2026" |
+| Mellemskat threshold (after AM) | 641,200 kr | themis.dk; Ældre Sagen |
+| Topskat threshold | 777,900 kr | themis.dk |
+| Top-topskat threshold | 2,592,700 kr | Nordea; themis.dk |
+| Capital income base for mellemskat | 55,000 kr | skat.dk |
+| Skatteloft (bund + mellem level) | 44.57% | themis.dk |
+| AM-bidrag | 8% | themis.dk |
+| Beskæftigelsesfradrag | 12.75%, max 63,300 kr | BDO; dinero.dk |
+| Jobfradrag | 4.5% above 235,200 kr, max 3,100 kr | dinero.dk; Ældre Sagen |
+| Negative capital income | municipal rate + 8% on the first 50,000 kr (≈33% / 25%) | themis.dk; dinero.dk |
+| Aktieindkomst | 27% up to 79,400 kr, 42% above | themis.dk; financer.dk |
+| Aktiesparekonto | 17% on yearly gains; cap 174,200 kr (2026) | skat.dk, "Aktiesparekonto" |
+| ASK cap 2027–2029 | 257,300 / 334,300 / 514,600 kr (2027 level); from 2028 measured on deposits | Dansk Erhverv and Nordnet, Nov 2026 agreement, **pending legislation** |
+| PAL-skat | 15.3% | skat.dk, "Skat af pensionsafkast" |
+| Ratepension cap | 68,700 kr | skat.dk, "Fradrag for indbetalinger til pension" (not yet enforced in the engine) |
+| Aldersopsparing cap | 9,900 kr (64,200 kr within 7 years of state pension age) | skat.dk (not yet modelled) |
+| Ejendomsværdiskat | 5.1‰ up to 10,018,000 kr, 14‰ above, on 80% of valuation | themis.dk; property-tax summaries of the 2024 reform |
+| Grundskyld | municipal promille of land value × 80% (user input) | skat.dk |
+| Tinglysning | deed 1,850 kr + 0.6%; mortgage 1,825 kr + 1.45% | standard tinglysningsafgift (verify) |
+
+Assumptions that are user inputs, not law: kommuneskat default 23.39% (Copenhagen, verify), state pension 7,000 kr/month from 70 (rough estimate of the basic amount), return and inflation assumptions.

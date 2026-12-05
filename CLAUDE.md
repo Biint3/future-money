@@ -1,0 +1,33 @@
+# future-money
+
+Net worth projection web app: a monthly simulation of salary, spending, investing, pension and a home purchase under Danish tax rules, with charts and insights. Started from the owner's Money_check spreadsheet ("Future calculation" sheet). Roadmap: `docs/ROADMAP.md`. Rates and sources: `docs/RATES.md`.
+
+## Commands
+- `npm run dev`: local dev server
+- `npm test`: Vitest (engine + spreadsheet replica). Must pass before every commit.
+- `npm run typecheck`
+- `npm run build:single`: one self-contained `dist/index.html`, used to publish the app as a claude.ai artifact
+
+## Layout
+- `src/engine/`: pure TypeScript, no DOM. Everything numeric lives here and is unit-tested.
+  - `simulate.ts`: monthly loop. Taxes withheld monthly on an estimate, trued up at year end.
+  - `tax/`: one folder or file per tax system, behind the `TaxSystem` interface in `types.ts`. Register new systems in `tax/index.ts`.
+  - `tax/dk/rates-YYYY.ts`: dated constants. A new income year gets a new file; don't edit old years.
+  - `replica.ts`: reproduces the original spreadsheet. Keep it unchanged; it proves the arithmetic.
+  - `defaults.ts`: example inputs only.
+- `src/ui/main.ts`: the page (ECharts). Still `@ts-nocheck` from the v1 port; typing it is on the roadmap.
+- `index.html`: markup and CSS.
+
+## Conventions
+- Engine amounts are **DKK, nominal**. Currency (€/DKK) and real vs. nominal are display concerns only. The UI converts at the input and output edges.
+- Rates are decimals (`0.075`), never percentages, inside the engine.
+- Every tax constant has a source line in `docs/RATES.md`. When a rule is pending legislation (e.g. ASK cap 2027+), say so in code and in the UI.
+- Formatting: European/metric. Thousands separator `.` for DKK inputs, `M €` / `M kr` for compact figures. No imperial units anywhere.
+- Danish terms in the UI get an English gloss on first use, e.g. "fællesudgifter (association charges)".
+- **Privacy: this repo is public.** Never commit real personal figures (salary, balances, addresses). Personal defaults go in `src/defaults.local.json` (gitignored); the browser keeps user inputs in localStorage only.
+- Charts: one y-axis per chart (no dual axes), validated colour order cash → ASK → free account → pension → home equity, direct end labels plus a legend, tooltip on hover. Light and dark themes both work.
+- Keep the engine fast: Monte Carlo targets 1,000 runs in well under a second; run it in a Web Worker.
+
+## Working style
+- Add or update tests with every engine change; prefer checks computed by hand from the rule's definition.
+- Small commits with clear messages. Run `npm test && npm run typecheck` before pushing.

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Net Worth Projection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool, graphics-desk calm
+   IDEA a survey map of your wealth: each account a land layer, age as distance travelled
+   PICTURE stacked net-worth terrain across a lifetime with milestones as route markers
+   COLOUR sea #bfe3ee band, land #fbfbf2 ground, ink #13242e, magenta route #d6127e
+   TYPE Overpass 800 display + Overpass text
+   LAYOUT band with finding + figures; inputs as the map legend on the left, charts right; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eef1);--mute:light-dark(#52626b,#9fb1b9);--sea:light-dark(#bfe3ee,#123341);--panel:light-dark(#ffffff,#112631);--rule:light-dark(#d9ddd2,#24414f);--route:light-dark(#d6127e,#ee3b96);--brown:light-dark(#a8551b,#d27a3c);
+--s1:light-dark(#1f86c0,#3aa0dc);--s2:light-dark(#d6127e,#ee3b96);--s3:light-dark(#a8551b,#d27a3c);--s4:light-dark(#6a4ce2,#9887ef);--s5:light-dark(#c08a00,#b88a1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:max(16px,3vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--sea);padding-block:22px 18px}
+.toprow{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(26px,3.4vw,40px);text-wrap:balance;max-width:28ch}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg button{font:600 15px Overpass,sans-serif;background:transparent;color:var(--ink);border:0;padding:9px 14px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:7px 8px;min-height:40px}
+:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin-top:18px}
+.kpi b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mute)}
+</style>
+<header class="top"><div class="wrap">
+  <div class="toprow">
+    <div><h1 id="headline">Projecting your net worth…</h1><p class="sub" id="subline">Monthly simulation with Danish tax, pension and housing rules.</p></div>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Currency"><button id="curEUR" aria-pressed="true">€</button><button id="curDKK" aria-pressed="false">DKK</button></div>
+      <div class="seg" role="group" aria-label="Value basis"><button id="basisReal" aria-pressed="true">Today's money</button><button id="basisNom" aria-pressed="false">Nominal</button></div>
+      <label><span class="sr">Tax system </span><select id="taxSystem" aria-label="Tax system"></select></label>
+    </div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<style>
+.main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;padding-block:22px 40px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.legend{order:2}}
+.legend{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:6px 14px 14px;align-self:start}
+@media(min-width:901px){.legend{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.legend details{border-bottom:1px solid var(--rule);padding:8px 0}
+.legend summary{font-weight:800;cursor:pointer;padding:6px 0;list-style-position:outside}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px;align-items:center;margin:6px 0}
+.f label{font-size:14px;line-height:1.25}
+.f input,.f select{width:100%;text-align:right}
+.f select{text-align:left}
+.f .u{font-size:13px;color:var(--mute)}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
+.chk input{min-height:20px;width:20px}
+.note{font-size:13px;color:var(--mute);margin:6px 0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{font:600 14px Overpass,sans-serif;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:6px;padding:9px 12px;min-height:40px;cursor:pointer}
+.btn:hover{background:var(--sea)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+<div class="wrap main">
+<aside class="legend" id="legend" aria-label="Assumptions">
+  <p class="note">All values are examples. Enter your own figures: they are saved in this browser only.</p>
+  <div id="fields"></div>
+  <div class="btns"><button class="btn" id="undo">Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
+</aside>
+
+<style>
+.charts{display:grid;gap:22px}
+.card h2{font-size:22px;margin-bottom:4px}
+.card p.cap{margin:0 0 8px;color:var(--mute);font-size:15px}
+.fig{position:relative;min-height:440px}
+.fig.small{min-height:300px}
+.fig>div{position:absolute;inset:0}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:4px 0 8px}
+.keys i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.warn{border-left:4px solid var(--route);background:var(--panel);padding:10px 14px;border-radius:6px;font-size:15px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.tabs button{font:600 15px Overpass,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:10px 12px;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--route)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{font-weight:600;color:var(--mute);position:sticky;top:0;background:var(--bg)}
+td:first-child,th:first-child{text-align:left}
+tr.ret td{border-top:2px solid var(--ink)}
+.tablebox{max-height:520px;overflow:auto}
+.check li{margin:4px 0}
+.ok{color:light-dark(#0b6b3a,#5fd08f);font-weight:600}
+@media(max-width:600px){.fig{min-height:340px}table{font-size:13px}th,td{padding:5px 4px}}
+</style>
+<section class="charts" aria-label="Results">
+  <div id="alerts"></div>
+  <div class="card">
+    <h2 id="c1title">Net worth by account</h2>
+    <p class="cap" id="c1cap">Stacked by where the money sits. Home equity is value minus mortgage and bank loan.</p>
+    <div class="keys" id="keys1"></div>
+    <div class="fig"><div id="chart1" role="img" aria-label="Stacked area chart of net worth by account and age"></div></div>
+  </div>
+  <div class="card">
+    <h2 id="c2title">Where each year's income goes</h2>
+    <p class="cap">Bars: taxes, housing, living costs and what is left to save. The line is total income before tax (salary incl. employer pension, pension payouts, state pension).</p>
+    <div class="keys" id="keys2"></div>
+    <div class="fig small"><div id="chart2" role="img" aria-label="Stacked bar chart of yearly income use"></div></div>
+  </div>
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabT" aria-selected="true">Year by year</button>
+      <button role="tab" id="tabC" aria-selected="false">Model check</button>
+      <button role="tab" id="tabA" aria-selected="false">Rules used</button>
+    </div>
+    <div id="panelT" class="tablebox"></div>
+    <div id="panelC" hidden></div>
+    <div id="panelA" hidden></div>
+  </div>
+</section>
+</div>
+
+<script type="module" src="./src/ui/main.ts"></script>
+</body>
+</html>

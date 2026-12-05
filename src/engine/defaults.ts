@@ -1,0 +1,28 @@
+import type { Inputs } from './types';
+
+/**
+ * Example inputs (DKK). These are round sample figures, not anyone's real finances:
+ * the repo is public. Personal figures belong in src/defaults.local.json (gitignored),
+ * which overrides these keys when present, or in the browser (saved in localStorage).
+ */
+export const EXAMPLE_DEFAULTS: Inputs = {
+  taxSystem: 'dk', eurDkk: 7.46,
+  startYear: 2027, startAge: 30, retireAge: 65, endAge: 90,
+  salary: 600000, salaryGrowth: 0.03,
+  pensionOwn: 0.04, pensionEmployer: 0.08,
+  payoutAge: 67, payoutYears: 25, statePension: 7000, statePensionAge: 70,
+  living: 7000, yearly: 40000, rent: 9000, retireSpend: 0.85,
+  cash: 150000, ask: 100000, depot: 0, pension: 50000,
+  invest: 5000, investGrowth: 0.02, bufferMonths: 6, sweep: true, depotMode: 'lager',
+  inflation: 0.025, eqReturn: 0.07, eqVol: 0.16, penReturn: 0.055, penVol: 0.11, cashRate: 0.01, swr: 0.035,
+  kommune: 0.2339, kirke: 0, thresholdIndex: 0.025,
+  flatIncome: 0.37, flatGains: 0.17,
+  buy: true, buyYear: 2028, price: 3500000, downPct: 0.05, mortgagePct: 0.8,
+  mortgageRate: 0.04, bidrag: 0.008, mortgageTerm: 30, ioYears: 0,
+  bankRate: 0.06, bankTerm: 15, appreciation: 0.025,
+  ownerCosts: 3500, maintenance: 0.005, utilities: 1200, landShare: 0.2, grundPromille: 5.1, otherClosing: 40000,
+};
+
+// Optional local override, never committed.
+const local = import.meta.glob('../defaults.local.json', { eager: true, import: 'default' }) as Record<string, Partial<Inputs>>;
+export const DEFAULTS: Inputs = { ...EXAMPLE_DEFAULTS, ...(Object.values(local)[0] ?? {}) };
