@@ -26,13 +26,20 @@ export const MAX_PLANS = 10;
 
 export const checkInNetWorth = (c: CheckIn): number => c.cash + c.ask + c.depot + c.pension + c.home - c.debt;
 
-/** A check-in from the balances in the inputs, which are today's balances. */
-export function checkInFromInputs(I: Inputs, id: string): CheckIn {
+export type Balances = Pick<CheckIn, 'cash' | 'ask' | 'depot' | 'pension' | 'home' | 'debt'>;
+
+/** Today's balances from the inputs: the accounts, homes owned today at today's value, and their loans. */
+export function balancesToday(I: Inputs): Balances {
   const owned = I.homes.filter(h => h.ownedNow);
   return {
-    id, date: I.startDate, cash: I.cash, ask: I.ask, depot: I.depot, pension: I.pension,
-    home: owned.reduce((s, h) => s + h.price, 0), debt: owned.reduce((s, h) => s + h.mortgageDebt + h.bankDebt, 0), note: '',
+    cash: I.cash, ask: I.ask, depot: I.depot, pension: I.pension,
+    home: owned.reduce((s, h) => s + h.price, 0), debt: owned.reduce((s, h) => s + h.mortgageDebt + h.bankDebt, 0),
   };
+}
+
+/** A check-in from the balances in the inputs, which are today's balances. */
+export function checkInFromInputs(I: Inputs, id: string): CheckIn {
+  return { id, date: I.startDate, ...balancesToday(I), note: '' };
 }
 
 /** Saves a run's month-end net worth with its inputs. Amounts rounded to whole kroner. */

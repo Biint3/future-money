@@ -128,10 +128,19 @@ tr.ret td{border-top:2px solid var(--ink)}
 td .btn.small{min-height:32px;padding:4px 8px}
 .savenote{display:flex;gap:6px;align-items:flex-start}.savenote .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--mute)}
 .savenote[data-s=synced] .dot{background:light-dark(#0b6b3a,#5fd08f)}.savenote[data-s=error] .dot{background:var(--route)}
+.todaytop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin:6px 0 14px}
+.nwbar{display:flex;gap:2px;height:14px;margin:0 0 12px}.nwbar i{min-width:2px}.nwbar i:first-child{border-radius:4px 0 0 4px}.nwbar i:last-child{border-radius:0 4px 4px 0}.nwbar i:only-child{border-radius:4px}
+table.today{max-width:560px}table.today td:first-child{text-align:left;white-space:normal}table.today td:last-child{text-align:right;font-variant-numeric:tabular-nums}table.today tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 @media(max-width:600px){.fig{min-height:340px}table{font-size:13px}th,td{padding:5px 4px}}
 </style>
 <section class="charts" aria-label="Results">
   <div id="alerts"></div>
+  <div class="card" id="todayCard">
+    <h2>Where you stand today</h2>
+    <p class="cap">The balances in the form, added up before any projection. Homes at today's value.</p>
+    <div id="todayBody"></div>
+  </div>
   <div class="card">
     <h2 id="c1title">Net worth by account</h2>
     <p class="cap" id="c1cap">Stacked by where the money sits. Home equity is value minus mortgage and bank loan.</p>

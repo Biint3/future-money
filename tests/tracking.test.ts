@@ -3,7 +3,7 @@ import { DEFAULTS, run, type Inputs } from '../src/engine';
 import { sanitizeInputs } from '../src/ui/schema';
 import { sanitizeSaved } from '../src/ui/state';
 import {
-  MAX_PLANS, addPlan, checkInFromInputs, checkInNetWorth, emptyTrack, newerCopy, planFromRun,
+  MAX_PLANS, addPlan, balancesToday, checkInFromInputs, checkInNetWorth, emptyTrack, newerCopy, planFromRun,
   planPointDay, planValueAt, sanitizeTrack, upsertCheckIn, type CheckIn, type SavedPlan,
 } from '../src/ui/tracking';
 import { dayOf } from '../src/engine';
@@ -65,6 +65,15 @@ describe('check-ins', () => {
     const c = checkInFromInputs(I, 'x');
     expect(c).toMatchObject({ date: '2027-03-15', cash: 1, ask: 2, depot: 3, pension: 4, home: 2_000_000, debt: 1_300_000 });
     expect(checkInNetWorth(c)).toBe(700_010);
+  });
+
+  it('today\'s balances count only homes owned today, with all their loans', () => {
+    const I: Inputs = { ...base(), cash: 5, homes: [
+      { ...DEFAULTS.homes[0], ownedNow: true, price: 3_000_000, mortgageDebt: 2_000_000, bankDebt: 0 },
+      { ...DEFAULTS.homes[0], ownedNow: true, price: 1_000_000, mortgageDebt: 600_000, bankDebt: 50_000 },
+      { ...DEFAULTS.homes[0], ownedNow: false, price: 9_000_000, mortgageDebt: 9, bankDebt: 9 },
+    ] };
+    expect(balancesToday(I)).toMatchObject({ cash: 5, home: 4_000_000, debt: 2_650_000 });
   });
 
   it('upsert keeps date order and replaces a check-in on the same date', () => {

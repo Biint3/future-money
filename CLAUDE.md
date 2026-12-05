@@ -21,7 +21,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 - `src/ui/`: the page (ECharts), fully typed.
   - `schema.ts`: every input field (label, unit kind, group, min/max) plus cross-field checks and sanitizing of saved inputs. Pure and unit-tested; add new inputs here.
   - `format.ts`: money/percent formatting, European number parsing, the `View` (currency, real vs. nominal). Pure.
-  - `state.ts`: app state, localStorage, undo. `cloud.ts`: private copy in the signed-in Claude account (artifact `db` + `user`; docs `data/users/<id>/state` and `/track`), newer copy wins. `tracking.ts`: check-ins and saved plans (pure, tested). `trackPanel.ts`: the Plan vs. reality card. `inputs.ts`: the form. `homes.ts`: the home cards (any number of homes). `summary.ts`: headline, KPIs, alerts. `panels.ts`: table and static tabs.
+  - `state.ts`: app state, localStorage, undo. `cloud.ts`: private copy in the signed-in Claude account (artifact `db` + `user`; docs `data/users/<id>/state` and `/track`), newer copy wins. `tracking.ts`: check-ins and saved plans (pure, tested). `trackPanel.ts`: the Plan vs. reality card. `today.ts`: the "Where you stand today" card. `inputs.ts`: the form. `homes.ts`: the home cards (any number of homes). `summary.ts`: headline, KPIs, alerts. `panels.ts`: table and static tabs.
   - `charts/*.ts`: one file per chart; `charts/theme.ts` resolves CSS colours so both themes work.
   - `mc.ts` + `mc.worker.ts`: Monte Carlo in an inline Web Worker (`?worker&inline`, so `build:single` stays one file), falling back to main-thread chunks if workers are blocked.
   - `main.ts`: wiring only.

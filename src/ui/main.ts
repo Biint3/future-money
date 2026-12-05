@@ -13,6 +13,7 @@ import { fanCaption, fanKeys, renderFan } from './charts/fan';
 import { McRunner } from './mc';
 import { Cloud, type CloudStatus } from './cloud';
 import { renderCheckInForm, renderTrack, trackClick } from './trackPanel';
+import { renderToday } from './today';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -64,6 +65,7 @@ function update(): void {
   renderHomeReadouts(res, v);
   byId('keys3').innerHTML = fanKeys();
   byId('c3cap').textContent = fanCaption(S.inp, E.MC_RUNS);
+  renderToday(S.inp, v);
   renderTrack(c4, v);
   renderMc();
 }
