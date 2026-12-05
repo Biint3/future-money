@@ -20,3 +20,4 @@ Order:
 - Zoom into years (user request): `zoom.ts`, presets, year boxes, slider, Ctrl+scroll, shared by the three timeline charts.
 - Countries, step 1 (user request): residence timeline from moves and jobs abroad, part-year income tax per country, wrapper closed on leaving, homes by country, generic country with plain inputs. Spain, US and Switzerland rates being researched.
 - UX review P1 batch: verdict headline + four KPIs, chart 1 (no hover fading, horizontal event labels, milestone pills, tooltip in stack order), form opens Timeline/Income/Spending/Savings, first-visit banner, Undo disabled when empty, phone bar with Edit inputs / Results, 'Plan to age', 14 px notes, wider selects.
+- v2.5 mortgages: fixed or variable (reset every 1/3/5 years to a later rate, drawn in Monte Carlo), refinancing on a date with its cost. 6 hand-computed tests. Monte Carlo 1.000 runs ≈ 0,4–0,5 s warm.

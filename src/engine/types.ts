@@ -31,6 +31,8 @@ export interface Inputs {
   retCorr: number;
   /** Yearly volatility of home prices and their correlation with stocks (Monte Carlo only). */
   homeVol: number; homeCorr: number;
+  /** Spread (standard deviation) of a variable mortgage rate at each reset (Monte Carlo only). */
+  rateVol: number;
   // tax settings
   kommune: number; kirke: number; thresholdIndex: number;
   /** The generic country's plain rates. */
@@ -90,6 +92,14 @@ export interface Home {
   mortgageDebt: number; bankDebt: number;
   /** Realkredit loan: rate, bidragssats (lender margin), term in years (years left when owned now), interest-only years (left). */
   mortgageRate: number; bidrag: number; mortgageTerm: number; ioYears: number;
+  /**
+   * fixed: the rate holds for the whole term. variable: it resets every `resetYears` (F1, F3, F5) from
+   * the loan's start (today for a home owned now) to `rateLater`; in Monte Carlo the reset rate is
+   * drawn around `rateLater` with the spread `rateVol` (Markets).
+   */
+  rateType: 'fixed' | 'variable'; resetYears: number; rateLater: number;
+  /** Refinancing (omlægning): on `refiDate` the realkredit loan moves to a fixed `refiRate` for the rest of its term, costing `refiCost` (today's money). */
+  refi: boolean; refiDate: string; refiRate: number; refiCost: number;
   /** Bank loan: rate and term in years (years left when owned now). */
   bankRate: number; bankTerm: number;
   /** Nominal home price growth per year. */
@@ -204,7 +214,7 @@ export interface Point {
   cash: number; ask: number; depot: number; pension: number; home: number; debt: number; netWorth: number;
 }
 
-export interface PlanEvent { date: string; age: number; kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move'; name: string }
+export interface PlanEvent { date: string; age: number; kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi'; name: string }
 
 export interface RunResult {
   years: YearRow[];

@@ -58,14 +58,25 @@ interface HomeState {
   h: Home; buyDay: number; sellDay: number; growth: { mu: number; g1: number; l12: number; v12: number };
   owned: boolean; value: number; mort: number; bank: number;
   mortPay: number; bankPay: number; ioLeft: number; basis: number;
+  /** Current realkredit rate, months of the term left, and the days its rate resets or it is refinanced. */
+  rate: number; mLeft: number; resets: Set<number>; refiDay: number;
   evs: number; grund: number; running: number; rent: number;
 }
 
 /** Starts the loans on a home: monthly annuity payments after any interest-only months. */
-function startLoans(s: HomeState, mortMonths: number, ioMonths: number, bankMonths: number): void {
-  s.ioLeft = ioMonths;
-  s.mortPay = annuity(s.mort, s.h.mortgageRate, mortMonths - ioMonths);
+function startLoans(s: HomeState, mortMonths: number, ioMonths: number, bankMonths: number, day: number, end: number): void {
+  s.ioLeft = ioMonths; s.rate = s.h.mortgageRate; s.mLeft = mortMonths;
+  s.mortPay = annuity(s.mort, s.rate, mortMonths - ioMonths);
+  s.resets = new Set(s.mort > 0 ? resetDays(s.h, day, mortMonths, end) : []);
   s.bankPay = annuity(s.bank, s.h.bankRate, bankMonths);
+}
+
+/** A variable rate resets on each anniversary of the loan's start, every resetYears, within the term and the plan. */
+function resetDays(h: Home, day: number, mortMonths: number, end: number): number[] {
+  if (h.rateType !== 'variable' || !Number.isFinite(day)) return [];
+  const d = ymd(day), step = Math.max(1, Math.round(h.resetYears)), out: number[] = [];
+  for (let k = step; k * 12 < mortMonths; k += step) { const r = dayFrom(d.y + k, d.m, d.d); if (r >= end) break; out.push(r); }
+  return out;
 }
 
 const emptyHomeYear = (): HomeYear => ({
@@ -97,6 +108,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const sys = (id: TaxSystemId) => { let t = systems.get(id); if (!t) { t = getTaxSystem(I, id); systems.set(id, t); } return t; };
   const T = sys(I.taxSystem);
   const shocks = opts.seed != null ? correlatedShocks(rngNormal(opts.seed), I.retCorr, I.homeCorr) : null;
+  // variable mortgage rates at their resets: a separate stream, so the market draws stay the same
+  const rateRand = opts.seed != null ? rngNormal(opts.seed + 0x5bd1e995) : null;
   // Return over `fm` months. Without a shock: the median path, (1+μ)^(fm/12) − 1. With a shock z:
   // lognormal with the same median, exp(ln(1+μ)·fm/12 + σ·√(fm/12)·z) − 1. Constants per asset.
   interface Rate { mu: number; g1: number; l12: number; v12: number }
@@ -125,10 +138,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const s: HomeState = {
       h, buyDay: h.ownedNow ? NaN : dayOf(h.buyDate), sellDay: h.sell ? dayOf(h.sellDate) : NaN, growth: rate(h.appreciation, I.homeVol),
       owned: false, value: 0, mort: 0, bank: 0, mortPay: 0, bankPay: 0, ioLeft: 0, basis: 0, evs: 0, grund: 0, running: 0, rent: 0,
+      rate: h.mortgageRate, mLeft: 0, resets: new Set(), refiDay: h.refi ? dayOf(h.refiDate) : NaN,
     };
     if (h.ownedNow) {
       Object.assign(s, { owned: true, value: h.price, mort: h.mortgageDebt, bank: h.bankDebt, basis: h.basis > 0 ? h.basis : h.price });
-      startLoans(s, h.mortgageTerm * 12, h.ioYears * 12, h.bankTerm * 12);
+      startLoans(s, h.mortgageTerm * 12, h.ioYears * 12, h.bankTerm * 12, dayOf(I.startDate), planEnd(I));
     }
     return s;
   });
@@ -139,7 +153,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   let R = T;  // that country's rules
   let si = 0, segYear = -1, segSalary = 0;
   // days on which something changes, inside the plan
-  const eventDays = [...new Set([retireDay, payoutDay, stateDay, ...homes.flatMap(s => [s.buyDay, s.sellDay]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
+  const eventDays = [...new Set([retireDay, payoutDay, stateDay, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
     .filter(d => Number.isFinite(d) && d > start && d < end).sort((a, b) => a - b);
   const years: YearRow[] = [], points: Point[] = [], events: PlanEvent[] = [];
   let ei = 0; // next entry of eventDays
@@ -191,7 +205,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     let months = 0, salaryT = 0, ownT = 0, empT = 0, penDepT = 0, penPayT = 0, statePenT = 0, livingT = 0, rentPaidT = 0;
     let housingFixedT = 0, propTaxT = 0, rentalT = 0, rentalSurplusT = 0, withheld = 0;
     let interestPaid = 0, cashInterest = 0, principalPaid = 0, investedYear = 0, withdrawnYear = 0, realisedGain = 0;
-    let purchaseCash = 0, saleNet = 0, saleGain = 0;
+    let purchaseCash = 0, saleNet = 0, saleGain = 0, refiCostYear = 0;
     const y0 = { ask, depot, pen, askDep: 0, depotDep: 0 };
     // room left in the tax-advantaged account under the rules of the country you live in
     const room = () => {
@@ -254,7 +268,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         s.owned = true; s.value = price;
         s.mort = price * h.mortgagePct;
         s.bank = Math.max(0, price * (1 - h.downPct) - s.mort);
-        startLoans(s, h.mortgageTerm * 12, h.ioYears * 12, h.bankTerm * 12);
+        startLoans(s, h.mortgageTerm * 12, h.ioYears * 12, h.bankTerm * 12, day, end);
         const costs = sys(h.country).closingCosts(price, s.mort + s.bank) + h.otherClosing * (day === yearStart ? pi : priceAt(day));
         const r = hy[i];
         r.liquidBefore = liquid(); r.purchaseCash = price * h.downPct + costs; r.purchasePrice = price; r.bought = true;
@@ -262,6 +276,21 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         purchaseCash += r.purchaseCash; cash -= r.purchaseCash;
         setCosts(s);
         events.push({ date: isoOf(day), age: ageAt(day), kind: 'buy', name: h.name });
+      });
+      // realkredit rate changes: a variable rate's reset, or refinancing to a new fixed rate
+      homes.forEach(s => {
+        if (!s.owned || s.mort <= 0) return;
+        const reset = s.resets.has(day), refi = s.refiDay === day;
+        if (!reset && !refi) return;
+        if (refi) {
+          s.rate = s.h.refiRate; s.resets.clear();
+          const cost = s.h.refiCost * priceAt(day);
+          cash -= cost; refiCostYear += cost;
+          events.push({ date: isoOf(day), age: ageAt(day), kind: 'refi', name: s.h.name });
+        } else {
+          s.rate = rateRand ? Math.max(-0.005, s.h.rateLater + I.rateVol * rateRand()) : s.h.rateLater;
+        }
+        s.mortPay = annuity(s.mort, s.rate, Math.max(1, s.mLeft - s.ioLeft));
       });
       if (day === payoutDay && pen > 0) penPayR = pen / Math.max(1, yearsBetween(day, payoutEnd));
     };
@@ -327,7 +356,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           const h = s.h, r = hy[i];
           s.value *= 1 + ret(s.growth, z ? z[2] : null, fm); // one national price shock for all homes
           if (s.mort > 0) {
-            const full = s.mort * h.mortgageRate / 12, int = full * fm, bid = s.mort * h.bidrag / 12 * fm;
+            const full = s.mort * s.rate / 12, int = full * fm, bid = s.mort * h.bidrag / 12 * fm;
+            s.mLeft -= fm;
             const prin = s.ioLeft > 1e-9 ? 0 : Math.min(s.mort, Math.max(0, s.mortPay - full) * fm);
             if (s.ioLeft > 1e-9) s.ioLeft -= fm;
             s.mort -= prin; cash -= int + bid + prin;
@@ -402,7 +432,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       year, age, working: yearStart < retireDay, country: R.id, months, priceIndex: pi, deflator,
       gross: salaryT + empT, salary: salaryT, pensionContrib: ownT + empT, penPay: penPayT, statePen: statePenT,
       incomeTax: act.total, am: act.am, shareTax, askTax, palTax, propTax: propTaxT,
-      housing: housingFixedT + interestPaid + principalPaid, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
+      housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
       cash, ask, depot, pension: pen, home, mortgage: mort, bankLoan: bank, debt, equity,
       netWorth: cash + ask + depot + pen + equity, liquid: cash + ask + depot, homes: hy,

@@ -20,7 +20,7 @@
 2. **Yearly cash flow Sankey** (next) (ECharts sankey) with a year slider: gross income → AM-bidrag, income tax, pension contributions → housing (interest, bidrag, principal, property taxes, owner costs), living, investing (ASK, free account), cash. Retirement years show withdrawals and pension payouts as sources.
 3. **Housing breakdown** (after the Sankey; still planned): per home, mortgage schedule chart (interest vs. principal vs. bidrag per year), equity build-up, loan-to-value over time, home value with its Monte Carlo band, the real cost of owning vs. renting the same home (rent-vs-buy comparison with the money not spent on a down payment invested instead).
 4. **Tax view**: stacked tax by type per year, marginal and average rates, how close salary sits to the mellemskat and topskat thresholds.
-5. **Fixed-rate vs. variable mortgage** options (F1/F3/F5 style rate paths), refinancing (omlægning) with costs. (Selling is done, see the housing timeline above.)
+5. ✅ Done (2026-12-05): **Fixed-rate vs. variable mortgage** options (F1/F3/F5 style rate paths), refinancing (omlægning) with costs. (Selling is done, see the housing timeline above.)
 6. **Pension types**: split ratepension, livrente and aldersopsparing with their caps (68,700 kr ratepension, 9,900 kr aldersopsparing in 2026) and payout taxes; payout age linked to the state pension age.
 
 ## v2.7: work periods (done)

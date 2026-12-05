@@ -27,6 +27,8 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
       if (h.mortgagePct > 0) parts.push(`Realkredit ${pct(h.mortgagePct, 0)} at ${pct(h.mortgageRate)} + ${pct(h.bidrag)} bidrag, ${h.mortgageTerm} yrs`);
       if (bankShare(h) > 0) parts.push(`bank loan ${pct(bankShare(h), 0)} at ${pct(h.bankRate)}, ${h.bankTerm} yrs`);
     }
+    if (h.rateType === 'variable' && parts.length) parts[0] += `, resets every ${h.resetYears} yr to ≈${pct(h.rateLater)}`;
+    if (h.refi) parts.push(`refinanced ${fmtDate(h.refiDate)} to ${pct(h.refiRate)}`);
     return parts.length ? parts.join(' · ') : 'No loans';
   }
   if (id === 'running') {
@@ -87,7 +89,7 @@ function refreshSummaries(i: number): void {
 }
 
 /** These change which fields a card shows, so the card is redrawn. */
-const RESHAPE: ReadonlySet<keyof Home> = new Set(['ownedNow', 'use', 'sell']);
+const RESHAPE: ReadonlySet<keyof Home> = new Set(['ownedNow', 'use', 'sell', 'rateType', 'refi']);
 
 /** A home's control changed. Returns true when the inputs changed. */
 export function homeChanged(i: number, key: keyof Home, el: HTMLInputElement | HTMLSelectElement): boolean {

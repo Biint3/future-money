@@ -10,7 +10,8 @@ export const CAREER_DEFAULTS: CareerStep = {
 export const HOME_DEFAULTS: Home = {
   name: 'Home 1', country: 'dk', use: 'home', ownedNow: false, buyDate: '2028-01-01',
   price: 3500000, basis: 0, downPct: 0.05, mortgagePct: 0.8, mortgageDebt: 0, bankDebt: 0,
-  mortgageRate: 0.04, bidrag: 0.008, mortgageTerm: 30, ioYears: 0, bankRate: 0.06, bankTerm: 15,
+  mortgageRate: 0.04, bidrag: 0.008, mortgageTerm: 30, ioYears: 0,
+  rateType: 'fixed', resetYears: 5, rateLater: 0.035, refi: false, refiDate: '2032-01-01', refiRate: 0.03, refiCost: 15000, bankRate: 0.06, bankTerm: 15,
   appreciation: 0.025, ownerCosts: 3500, utilities: 1200, maintenance: 0.005, landShare: 0.2, grundPromille: 5.1,
   otherClosing: 40000, sell: false, sellDate: '2060-01-01', sellCostPct: 0.02, rentIncome: 0,
 };
@@ -30,7 +31,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   living: 7000, yearly: 40000, rent: 9000, retireSpend: 0.85,
   cash: 150000, ask: 100000, depot: 0, pension: 50000,
   invest: 5000, investGrowth: 0.02, bufferMonths: 6, sweep: true, depotMode: 'lager',
-  inflation: 0.025, eqReturn: 0.07, eqVol: 0.16, penReturn: 0.055, penVol: 0.11, cashRate: 0.01, swr: 0.035, retCorr: 0.8, homeVol: 0.08, homeCorr: 0.3,
+  inflation: 0.025, eqReturn: 0.07, eqVol: 0.16, penReturn: 0.055, penVol: 0.11, cashRate: 0.01, swr: 0.035, retCorr: 0.8, homeVol: 0.08, homeCorr: 0.3, rateVol: 0.01,
   kommune: 0.2339, kirke: 0, thresholdIndex: 0.025,
   flatIncome: 0.37, flatGains: 0.17, flatProperty: 0.005, flatBuyCost: 0.03,
   homes: [{ ...HOME_DEFAULTS }],

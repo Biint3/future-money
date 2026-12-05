@@ -50,6 +50,11 @@ Not modelled: the 10,000 kr per year allowance and improvements in the taxable g
 - Raises land on 1 January, as for today's job. A job change on "projected salary" takes the salary in force that year on the previous path (as if you had kept working), then applies its own raise from the next 1 January.
 - During a break nothing is paid into pension and monthly investing pauses; tax is withheld on the lower income and trued up at year end like any other year. No unemployment benefit (dagpenge), parental benefit (barselsdagpenge) or SU is modelled: enter a job change with a lower salary if you expect one.
 
+### Mortgage rates (assumptions, not tax constants)
+- Fixed rate: one rate for the life of the loan. Variable (F1/F3/F5 style): the rate in force until the first reset, then each reset (every 1, 3 or 5 years from the purchase day) moves to the "later rate" you enter. Payments are recomputed at each reset over the months left (annuity), so the loan still ends on its last month.
+- Monte Carlo: each reset draws the new rate around the later rate with the standard deviation you enter ("mortgage rate uncertainty"), floored at 0%. Draws use their own random stream, so adding a variable loan does not change the stock and home draws.
+- Refinancing (omlægning) on a date: the remaining balance moves to a new fixed rate; the cost you enter is paid in cash that day and counted as housing cost. No kursgevinst (buying the old bond back below par) is modelled: enter it as a lower cost if you expect one. Bidragssats is folded into the rate.
+
 ### Moving country (assumptions)
 - Income (salary, pension payouts, state pension, rent) is taxed by the country you live in when it is earned. A year split by a move is taxed by each country on its months, each part as if it ran all year and then cut to its months (the same method as a short first year). Double-tax treaties and split-year reliefs are not modelled beyond this.
 - Investments (the tax-advantaged account, the free account, pension returns) are taxed by the country you live in at the end of the year. A country that taxes the free account only when you sell taxes it that way whatever the setting for Denmark.
