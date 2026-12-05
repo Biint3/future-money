@@ -123,3 +123,20 @@ describe('migrating saved inputs', () => {
     expect(migrateInputs(fresh)).toEqual(fresh);
   });
 });
+
+describe('home value growth', () => {
+  it('a home grows by its price growth each year; with no loans equity is the value', () => {
+    const I: Inputs = { ...BASE, startDate: '2027-01-01', homes: [{ ...HOME_DEFAULTS, ownedNow: true, price: 3_000_000, mortgageDebt: 0, bankDebt: 0, appreciation: 0.04 }] };
+    const Y = run(I).years;
+    expect(Y[0].home).toBeCloseTo(3_000_000 * 1.04, 4);
+    expect(Y[3].home).toBeCloseTo(3_000_000 * 1.04 ** 4, 4);
+    expect(Y[3].equity).toBeCloseTo(Y[3].home, 4);
+  });
+  it('in today\'s money a home growing at the inflation rate keeps its value', () => {
+    const I: Inputs = { ...BASE, startDate: '2027-01-01', inflation: 0.025, homes: [{ ...HOME_DEFAULTS, ownedNow: true, price: 3_000_000, mortgageDebt: 0, bankDebt: 0, appreciation: 0.025 }] };
+    const Y = run(I).years;
+    const last = Y.at(-1)!;
+    expect(Y.length).toBeGreaterThan(3);
+    expect(last.home / last.deflator).toBeCloseTo(3_000_000, 4);
+  });
+});

@@ -163,6 +163,9 @@ export function renderHomeReadouts(res: RunResult, v: View): void {
     const parts = [['interest', y0.interest], ['bidrag', y0.bidrag], ['repayment', y0.principal], ['property taxes', y0.evs + y0.grund], ['running costs', y0.running]] as const;
     const mo = Math.max(y0.months, 1e-9), whole = mo > 12 - 1e-6;
     lines.push(`<b>${r0.year}${whole ? '' : ` (${fmtDecimal(mo, 1)} months owned)`}, per month:</b> ${e(cost / mo)} (${parts.filter(([, x]) => x > 0).map(([n, x]) => `${n} ${e(x / mo)}`).join(', ')})${y0.rentIncome ? `; rent received ${e(y0.rentIncome / mo)}` : ''}.`);
+    // value growth, and what it is after inflation (the charts default to today's money)
+    const realG = (1 + h.appreciation) / (1 + I.inflation) - 1;
+    lines.push(`Value grows ${pct(h.appreciation)} a year${v.real ? `; after ${pct(I.inflation)} inflation that is ${realG >= 0 ? '' : '−'}${pct(Math.abs(realG))} a year in today's money${Math.abs(realG) < 0.0005 ? ', so in the charts only loan repayments raise this home\'s equity' : ''}` : ''}.`);
     const sold = Y.find(r => r.homes[i]?.sold);
     if (sold) lines.push(`<b>Sold on ${fmtDate(h.sellDate)}:</b> you receive ${v.money(v.flow(sold, sold.homes[i].saleNet))} after selling costs and loans.`);
     box.innerHTML = lines.map(l => `<p>${l}</p>`).join('') + `<p class="note">Amounts in ${v.basisLabel}.</p>`;

@@ -60,6 +60,7 @@ function update(): void {
     if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
   }
   byId('keys1').innerHTML = netWorthKeys();
+  byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
   renderNetWorth(c1, res, ms, v);
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
