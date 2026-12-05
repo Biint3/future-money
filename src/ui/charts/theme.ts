@@ -1,0 +1,49 @@
+// Colours and shared chart pieces, resolved from the page's CSS variables so light and dark themes both work.
+import type { EChartsOption } from 'echarts';
+import type { View } from '../format';
+
+export interface Palette { ink: string; mute: string; rule: string; bg: string; panel: string; route: string; s: string[] }
+
+/** Resolves a CSS colour expression (including light-dark()) to an rgb() string. */
+export function resolve(v: string): string {
+  const d = document.createElement('i');
+  d.style.color = v; document.body.appendChild(d);
+  const c = getComputedStyle(d).color; d.remove();
+  return c;
+}
+
+export function palette(): Palette {
+  return {
+    ink: resolve('var(--ink)'), mute: resolve('var(--mute)'), rule: resolve('var(--rule)'), bg: resolve('var(--bg)'),
+    panel: resolve('var(--panel)'), route: resolve('var(--route)'),
+    // validated series order: cash → ASK → free account → pension → home equity
+    s: [1, 2, 3, 4, 5].map(i => resolve(`var(--s${i})`)),
+  };
+}
+
+export const FONT = 'Overpass, system-ui, sans-serif';
+
+/** The parts of an axis-trigger tooltip item the formatters read. */
+export interface TipItem { dataIndex: number; marker: string; seriesName: string; value: number }
+export const tipItems = (ps: unknown): TipItem[] => (Array.isArray(ps) ? ps : [ps]) as TipItem[];
+
+export function tooltipBase(C: Palette, v: View) {
+  return {
+    trigger: 'axis' as const, backgroundColor: C.panel, borderColor: C.rule,
+    textStyle: { color: C.ink, fontFamily: 'Overpass' },
+    valueFormatter: (x: unknown) => v.money(Number(x) * v.rate),
+  };
+}
+
+export function ageAxis(C: Palette, ages: number[], narrow: boolean, boundaryGap: boolean) {
+  return {
+    type: 'category' as const, data: ages.map(String), boundaryGap,
+    axisLine: { lineStyle: { color: C.rule } }, axisLabel: { color: C.mute, interval: narrow ? 9 : 4 }, axisTick: { show: false },
+  };
+}
+
+export function moneyAxis(C: Palette, axisFmt: (v: number) => string | number) {
+  return { type: 'value' as const, axisLabel: { color: C.mute, formatter: axisFmt }, splitLine: { lineStyle: { color: C.rule, opacity: 0.6 } } };
+}
+
+export type Option = EChartsOption;

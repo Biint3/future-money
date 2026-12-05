@@ -1,0 +1,43 @@
+// The tabbed panels: year-by-year table, model check and rules used.
+import type { RunResult, YearRow } from '../engine';
+import { esc, type View } from './format';
+
+const byId = (id: string) => document.getElementById(id) as HTMLElement;
+
+export function renderTable(res: RunResult, v: View): void {
+  const Y = res.years, I = res.inputs;
+  const m = (r: YearRow, x: number) => v.money(v.basis(r, x));
+  const cols: [string, (r: YearRow) => string | number][] = [
+    ['Age', r => r.age], ['Year', r => r.year], ['Income', r => m(r, r.gross + r.penPay + r.statePen)],
+    ['Taxes', r => m(r, r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax)], ['Housing', r => m(r, r.housing)], ['Living', r => m(r, r.living)],
+    ['Invested', r => m(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], ['ASK', r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
+    ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)], ['Net worth', r => m(r, r.netWorth)],
+  ];
+  byId('panelT').innerHTML = `<p class="cap note">All figures in ${v.basisLabel}, ${v.cur === 'EUR' ? '€' : 'DKK'}. Invested is net of withdrawals.</p><div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${Y.map(r => `<tr class="${r.age === I.retireAge ? 'ret' : ''}">${cols.map(c => `<td>${esc(c[1](r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+const RULES: [string, string][] = [
+  ['AM-bidrag', '8% of salary and of employer-scheme pension contributions'], ['Bundskat (bottom-bracket tax)', '12.01% above personfradrag 54,100 kr'],
+  ['Mellemskat (middle bracket)', '7.5% above 641,200 kr'], ['Topskat', '7.5% above 777,900 kr'], ['Top-topskat', '5% above 2,592,700 kr'],
+  ['Beskæftigelsesfradrag (employment deduction)', '12.75%, max 63,300 kr; jobfradrag 4.5% above 235,200 kr, max 3,100 kr'],
+  ['Negative capital income', 'Deducted at the municipal rate, plus 8% extra on the first 50,000 kr'],
+  ['Aktieindkomst (share income)', '27% up to 79,400 kr, 42% above'], ['ASK', '17% on yearly gains; cap 174,200 kr (2026), 257,300 kr (2027), 334,300 kr (2028), 514,600 kr from 2029 per the Nov 2026 agreement'],
+  ['PAL-skat', '15.3% on yearly pension returns'], ['Ejendomsværdiskat (home value tax)', '5.1‰ of 80% of value up to 10,018,000 kr, 14‰ above'],
+  ['Grundskyld', 'Your promille × land value × 80%'], ['Tinglysning (registration fees)', 'Deed 1,850 kr + 0.6%; mortgage 1,825 kr + 1.45%'],
+];
+
+/** Model check and rules: static per page load. */
+export function renderStaticPanels(): void {
+  byId('panelC').innerHTML = `<p>The engine was checked against the original spreadsheet (Money_check_v4, sheet <i>Future calculation</i>): a replica of the sheet's own logic reproduced its totals to within 0.001% at every checked age. Differences in this projection therefore come from the corrected rules below, not from arithmetic. The check runs as a test in <code>tests/replica.test.ts</code>.</p>
+  <ul class="check">
+   <li>Home purchase is now in the cash flow and in net worth (the old Asset block was disconnected).</li>
+   <li>Starting balances are inputs, not hard-coded cells.</li>
+   <li>Pension contributions are a share of each year's salary, paid before income tax with 8% AM-bidrag (labour market contribution), and returns pay 15.3% PAL-skat (pension return tax).</li>
+   <li>Income tax uses the 2026 brackets instead of a flat 37%.</li>
+   <li>Retirement is modelled: salary stops, spending changes, pensions pay out, investments are drawn down.</li>
+   <li>Results can be shown in today's money.</li>
+  </ul>`;
+  byId('panelA').innerHTML = `<p>Denmark, 2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group; other countries can be added as new tax modules.</p>
+  <div class="scroll"><table><thead><tr><th>Rule</th><th>Value used</th></tr></thead><tbody>${RULES.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, selling the home. State pension is an estimate you can edit.</p>`;
+}

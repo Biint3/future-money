@@ -64,6 +64,8 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .f input,.f select{width:100%;text-align:right}
 .f select{text-align:left}
 .f .u{font-size:13px;color:var(--mute)}
+.f input[aria-invalid=true]{border-color:var(--route);border-width:2px}
+.ferr{grid-column:1/-1;font-size:13px;color:var(--route);margin-top:-2px}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
 .chk input{min-height:20px;width:20px}
 .note{font-size:13px;color:var(--mute);margin:6px 0}

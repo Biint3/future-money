@@ -1,6 +1,6 @@
 export * from './types';
 export { run, annuity, rngNormal } from './simulate';
-export { milestones } from './milestones';
+export { milestones, type Milestones } from './milestones';
 export { sheetReplica } from './replica';
 export { DEFAULTS, EXAMPLE_DEFAULTS } from './defaults';
 export { getTaxSystem, TAX_SYSTEM_NAMES } from './tax';

@@ -8,9 +8,9 @@
 - Spreadsheet replica proving the arithmetic.
 
 ## Housekeeping (do first)
-1. Type `src/ui/main.ts` (remove `@ts-nocheck`), split it into `inputs.ts`, `charts/*.ts`, `format.ts`, `state.ts`.
+1. ~~Type `src/ui/main.ts` (remove `@ts-nocheck`), split it into `inputs.ts`, `charts/*.ts`, `format.ts`, `state.ts`.~~ Done.
 2. GitHub Actions: `npm ci && npm test && npm run typecheck` on push (workflow file already added).
-3. Move the field definitions (labels, units, groups) into one typed schema used by both the form and validation (min/max, warnings for impossible values).
+3. ~~Move the field definitions (labels, units, groups) into one typed schema used by both the form and validation (min/max, warnings for impossible values).~~ Done: `src/ui/schema.ts`. Also fixed decimal inputs (typing 2.6 in a % field used to store 26%).
 
 ## v2: uncertainty, cash flow, housing detail
 1. **Monte Carlo** in a Web Worker: 1,000 seeded runs with `run(inputs, { seed })`. Fan chart of net worth with P10 / P25 / P50 / P75 / P90 bands (today's money by default). Headline figures: probability of reaching a target net worth by an age, probability that money lasts to the end age, P10 and P90 financial-independence ages. Correlate stock and pension returns (one shared shock plus noise) rather than independent draws.

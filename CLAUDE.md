@@ -15,7 +15,12 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
   - `tax/dk/rates-YYYY.ts`: dated constants. A new income year gets a new file; don't edit old years.
   - `replica.ts`: reproduces the original spreadsheet. Keep it unchanged; it proves the arithmetic.
   - `defaults.ts`: example inputs only.
-- `src/ui/main.ts`: the page (ECharts). Still `@ts-nocheck` from the v1 port; typing it is on the roadmap.
+- `src/ui/`: the page (ECharts), fully typed.
+  - `schema.ts`: every input field (label, unit kind, group, min/max) plus cross-field checks and sanitizing of saved inputs. Pure and unit-tested; add new inputs here.
+  - `format.ts`: money/percent formatting, European number parsing, the `View` (currency, real vs. nominal). Pure.
+  - `state.ts`: app state, localStorage, undo. `inputs.ts`: the form. `summary.ts`: headline, KPIs, alerts. `panels.ts`: table and static tabs.
+  - `charts/*.ts`: one file per chart; `charts/theme.ts` resolves CSS colours so both themes work.
+  - `main.ts`: wiring only.
 - `index.html`: markup and CSS.
 
 ## Conventions
