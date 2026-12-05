@@ -1,8 +1,8 @@
 // Home cards in the Housing group: one card per home, the main choices always visible, the
 // details (loans, running costs, buying & selling costs) folded behind a one-line summary.
-import { getTaxSystem, type Home, type Inputs } from '../engine';
-import { esc, fmtDecimal, fmtMoney } from './format';
-import { HOME_FIELD_BY_KEY, HOME_SECTIONS, HOME_USES, homeKey, newHome, shown, type HomeSection } from './schema';
+import { getTaxSystem, type Home, type Inputs, type RunResult } from '../engine';
+import { esc, fmtDecimal, fmtMoney, fmtMoneyExact, type View } from './format';
+import { HOME_FIELD_BY_KEY, HOME_PRESETS, HOME_SECTIONS, homeKey, newHome, shown, type HomeSection } from './schema';
 import { S, pushHistory, save } from './state';
 import { byId, commit, fieldHtml, fillControl, readControl, setError } from './inputs';
 
@@ -32,7 +32,7 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
   if (id === 'running') {
     const pt = T.propertyTax(h.price, h.price * h.landShare, h.grundPromille, 1, h.use);
     const monthly = h.ownerCosts + h.utilities + (h.price * h.maintenance + pt.evs + pt.grund) / 12;
-    return `≈ ${money(monthly)} a month incl. property taxes, at today's prices`;
+    return `≈ ${fmtMoneyExact(monthly, S.cur, S.inp.eurDkk)} a month incl. property taxes, at today's prices`;
   }
   if (id === 'costs') {
     const parts: string[] = [];
@@ -62,6 +62,7 @@ function card(h: Home, i: number): string {
   return `<section class="hcard" aria-label="${esc(h.name)}">
     <div class="hhead">${fieldHtml(nameF, h, hid(i, 'name'))}<button type="button" class="btn small" data-act="remove" data-i="${i}" aria-label="Remove ${esc(h.name)}">Remove</button></div>
     ${fieldHtml(useF, h, hid(i, 'use'))}
+    <div class="presets"><span>Typical costs for:</span>${HOME_PRESETS.map(p => `<button type="button" class="btn small" data-act="preset" data-i="${i}" data-p="${p.id}">${esc(p.label)}</button>`).join('')}</div>
     ${sectionBody(main, h, i)}
     <div class="hread" id="${hid(i, 'read')}"></div>
     ${rest.map(s => `<details data-sec="${i}:${s.id}" ${openSections.has(`${i}:${s.id}`) ? 'open' : ''}><summary><b>${esc(s.title)}</b><span class="hsum" id="${hid(i, 'sum_' + s.id)}">${esc(sectionSummary(s.id, h, S.inp))}</span></summary>${sectionBody(s, h, i)}</details>`).join('')}
@@ -109,6 +110,15 @@ export function homeClick(t: HTMLElement): boolean {
     byId(hid(S.inp.homes.length - 1, 'name'))?.focus();
     return true;
   }
+  const pre = t.closest<HTMLElement>('[data-act=preset]');
+  if (pre) {
+    const i = +pre.dataset.i!, p = HOME_PRESETS.find(x => x.id === pre.dataset.p);
+    if (!p || !S.inp.homes[i]) return false;
+    pushHistory();
+    S.inp = { ...S.inp, homes: S.inp.homes.map((h, j) => (j === i ? { ...h, ...p.set } : h)) }; save();
+    renderHomes();
+    return true;
+  }
   const b = t.closest<HTMLElement>('[data-act=remove]');
   if (b) {
     const i = +b.dataset.i!;
@@ -124,4 +134,37 @@ export function homeClick(t: HTMLElement): boolean {
 export function homeToggle(t: HTMLElement): void {
   const sec = t.getAttribute?.('data-sec');
   if (sec && t instanceof HTMLDetailsElement) { if (t.open) openSections.add(sec); else openSections.delete(sec); }
+}
+
+/**
+ * The live read-out on each card, from the latest run: cash needed at purchase against what you
+ * will have, loan-to-value, the first year's monthly cost and what a sale brings in.
+ */
+export function renderHomeReadouts(res: RunResult, v: View): void {
+  const Y = res.years, I = res.inputs;
+  I.homes.forEach((h, i) => {
+    const box = byId(hid(i, 'read'));
+    if (!box) return;
+    const first = Y.findIndex(r => r.homes[i]?.owned);
+    if (first < 0) { box.innerHTML = '<p>⚠ Not owned at any time in the plan: check the purchase year.</p>'; return; }
+    const lines: string[] = [];
+    const r0 = Y[first], y0 = r0.homes[i], m = (x: number) => v.money(v.basis(r0, x)), e = (x: number) => v.exact(v.basis(r0, x));
+    if (y0.bought) {
+      const down = y0.purchasePrice * h.downPct, fees = y0.purchaseCash - down;
+      const before = first > 0 ? Y[first - 1].liquid : I.cash + I.ask + I.depot;
+      const have = before + r0.saleNet;
+      const ok = have >= y0.purchaseCash;
+      lines.push(`<b>Cash needed in ${r0.year}:</b> ${m(y0.purchaseCash)} (down payment ${m(down)} + buying costs ${m(fees)}).`);
+      lines.push(`${ok ? '✓' : '⚠'} You will have about ${m(have)} in cash and investments${r0.saleNet ? ', including the sale that year' : ''}${ok ? '.' : ': not enough, the plan goes into overdraft.'}`);
+      lines.push(`Loan-to-value at purchase: ${pct(1 - h.downPct, 0)}.`);
+    } else if (h.price > 0) {
+      lines.push(`Loan-to-value today: ${pct((h.mortgageDebt + h.bankDebt) / h.price, 0)}.`);
+    }
+    const cost = y0.interest + y0.bidrag + y0.principal + y0.evs + y0.grund + y0.running;
+    const parts = [['interest', y0.interest], ['bidrag', y0.bidrag], ['repayment', y0.principal], ['property taxes', y0.evs + y0.grund], ['running costs', y0.running]] as const;
+    lines.push(`<b>${r0.year}, per month:</b> ${e(cost / 12)} (${parts.filter(([, x]) => x > 0).map(([n, x]) => `${n} ${e(x / 12)}`).join(', ')})${y0.rentIncome ? `; rent received ${e(y0.rentIncome / 12)}` : ''}.`);
+    const sold = Y.find(r => r.homes[i]?.sold);
+    if (sold) lines.push(`<b>Sold in ${sold.year}:</b> you receive ${v.money(v.basis(sold, sold.homes[i].saleNet))} after selling costs and loans.`);
+    box.innerHTML = lines.map(l => `<p>${l}</p>`).join('') + `<p class="note">Amounts in ${v.basisLabel}.</p>`;
+  });
 }

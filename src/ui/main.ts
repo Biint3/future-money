@@ -3,7 +3,7 @@ import * as echarts from 'echarts';
 import * as E from '../engine';
 import { esc } from './format';
 import { fillFields, readField, renderFields } from './inputs';
-import { homeClick, homeToggle } from './homes';
+import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { S, resetInputs, save, undo, view, pushHistory } from './state';
 import { renderSummary, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
@@ -59,6 +59,7 @@ function update(): void {
   renderNetWorth(c1, res, ms, v);
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
+  renderHomeReadouts(res, v);
   byId('keys3').innerHTML = fanKeys();
   byId('c3cap').textContent = fanCaption(S.inp, E.MC_RUNS);
   renderMc();

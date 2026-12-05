@@ -79,12 +79,15 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .hhead .f{grid-template-columns:minmax(0,1fr)}.hhead .f label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .hhead .f input{text-align:left;font-weight:800;font-size:17px}
 .legend .hcard details{border-bottom:0;border-top:1px solid var(--rule);padding:4px 0}
-.hcard summary{font-weight:600;font-size:15px}
+.hcard summary{font-weight:600;font-size:15px;list-style-position:inside;cursor:pointer}
+.hcard .hsum{padding-left:1.1em}
 .hcard .f:has(select){grid-template-columns:minmax(0,1fr) 172px}
 .hsum{display:block;font-weight:400;font-size:13px;color:var(--mute);margin:2px 0 0 0}
 .btn.small{min-height:36px;padding:6px 10px;font-size:13px}
 .hread:empty{display:none}
 .hread{font-size:13px;margin:6px 0;padding:8px 10px;border-radius:6px;background:var(--panel);border:1px solid var(--rule)}
+.hread p{margin:0 0 4px}.hread p.note{margin:0}
+.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute);margin:4px 0 6px}
 </style>
 <div class="wrap main">
 <aside class="legend" id="legend" aria-label="Assumptions">

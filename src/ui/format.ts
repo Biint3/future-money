@@ -18,6 +18,13 @@ export function fmtMoney(dkk: number, cur: Currency, eurDkk: number, digits?: nu
   return cur === 'EUR' ? s.replace(/ $/, '') + ' ' + u : s + ' ' + u;
 }
 
+/** Money rounded to 100 kr / 10 € with dot thousands: "9.300 kr", "1.250 €". For monthly amounts. */
+export function fmtMoneyExact(dkk: number, cur: Currency, eurDkk: number): string {
+  const step = cur === 'EUR' ? 10 : 100;
+  const v = Math.round(dkk / unitRate(cur, eurDkk) / step) * step;
+  return (v === 0 ? 0 : v).toLocaleString('da-DK') + ' ' + unitSymbol(cur);
+}
+
 /** Axis tick labels in display units: 2000000 → "2M", 500000 → "500k". */
 export const axisFmt = (v: number): string | number => {
   const a = Math.abs(v);
@@ -66,6 +73,8 @@ export interface View {
   rate: number;
   /** Compact money label for a DKK amount already in the chosen basis. */
   money: (dkk: number, digits?: number) => string;
+  /** Money rounded to 100 kr / 10 €, for monthly amounts. */
+  exact: (dkk: number) => string;
   /** A row's DKK amount in the chosen basis (deflated when real), still DKK. */
   basis: (r: YearRow, dkk: number) => number;
   /** A row's DKK amount in the chosen basis and display currency (for chart data). */
@@ -79,6 +88,7 @@ export function makeView(cur: Currency, real: boolean, eurDkk: number): View {
   return {
     cur, real, eurDkk, rate,
     money: (dkk, digits) => fmtMoney(dkk, cur, eurDkk, digits),
+    exact: dkk => fmtMoneyExact(dkk, cur, eurDkk),
     basis,
     disp: (r, x) => basis(r, x) / rate,
     basisLabel: real ? "today's money" : 'nominal',

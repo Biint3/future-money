@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EXAMPLE_DEFAULTS, HOME_DEFAULTS, type Home, type Inputs } from '../src/engine';
 import { FIELDS, FIELD_BY_KEY, HOME_FIELDS, HOME_FIELD_BY_KEY, crossChecks, fieldError, sanitizeInputs, type Field, type NumField } from '../src/ui/schema';
-import { fmtMoney, formatInput, inputToEngine, parseNumber } from '../src/ui/format';
+import { fmtMoney, fmtMoneyExact, formatInput, inputToEngine, parseNumber } from '../src/ui/format';
 
 const D = EXAMPLE_DEFAULTS;
 const numField = (k: keyof Inputs) => FIELD_BY_KEY.get(k) as NumField;
@@ -125,6 +125,12 @@ describe('European number parsing and display', () => {
   it('round-trips a typed value to the engine', () => {
     expect(inputToEngine(parseNumber('2,6', 'pct'), 'pct', 'DKK', 7.46)).toBeCloseTo(0.026, 12);
     expect(inputToEngine(parseNumber('100.000', 'money'), 'money', 'EUR', 7.46)).toBeCloseTo(746000, 6);
+  });
+  it('formats monthly money to the nearest 100 kr or 10 €', () => {
+    expect(fmtMoneyExact(9_349, 'DKK', 7.46)).toBe('9.300 kr');
+    expect(fmtMoneyExact(9_350, 'DKK', 7.46)).toBe('9.400 kr');
+    expect(fmtMoneyExact(1_254 * 7.46, 'EUR', 7.46)).toBe('1.250 €');
+    expect(fmtMoneyExact(-20, 'DKK', 7.46)).toBe('0 kr');
   });
   it('formats compact money', () => {
     expect(fmtMoney(1.49e6 * 7.46, 'EUR', 7.46)).toBe('1.49 M €');

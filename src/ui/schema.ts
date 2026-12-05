@@ -228,3 +228,13 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
 export function newHome(I: Inputs): Home {
   return { ...HOME_DEFAULTS, name: `Home ${I.homes.length + 1}`, buyYear: I.startYear + 1, sellYear: I.startYear + 30 };
 }
+
+/**
+ * Starting points for a home's running costs and loan, by kind. Rough typical values to edit,
+ * not sourced figures; they leave name, use (except summer house), price and years alone.
+ */
+export const HOME_PRESETS: ReadonlyArray<{ id: string; label: string; set: Partial<Home> }> = [
+  { id: 'apartment', label: 'Apartment', set: { landShare: 0.15, ownerCosts: 3500, utilities: 1200, maintenance: 0.005, mortgagePct: 0.8 } },
+  { id: 'house', label: 'House', set: { landShare: 0.35, ownerCosts: 1500, utilities: 2500, maintenance: 0.01, mortgagePct: 0.8 } },
+  { id: 'summer', label: 'Summer house', set: { use: 'holiday', landShare: 0.4, ownerCosts: 1000, utilities: 1000, maintenance: 0.01, mortgagePct: 0.6 } },
+];
