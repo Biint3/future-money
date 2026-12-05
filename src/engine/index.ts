@@ -1,6 +1,6 @@
 export * from './types';
 export { run, annuity, rngNormal, correlatedShocks, planEnd } from './simulate';
-export { dayOf, isoOf, isIsoDate, ymd, birthday, ageOn, yearsBetween, todayIso } from './dates';
+export { dayOf, dayFrom, isoOf, isIsoDate, ymd, birthday, ageOn, yearsBetween, todayIso, monthPos } from './dates';
 export { milestones, type Milestones } from './milestones';
 export { sheetReplica } from './replica';
 export { DEFAULTS, EXAMPLE_DEFAULTS, HOME_DEFAULTS } from './defaults';

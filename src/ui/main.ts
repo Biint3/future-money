@@ -11,14 +11,16 @@ import { netWorthKeys, renderNetWorth } from './charts/netWorth';
 import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
 import { fanCaption, fanKeys, renderFan } from './charts/fan';
 import { McRunner } from './mc';
+import { Cloud, type CloudStatus } from './cloud';
+import { renderCheckInForm, renderTrack, trackClick } from './trackPanel';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts;
+let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts, c4: echarts.ECharts;
 function initCharts(): void {
-  c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3'));
-  const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); });
-  ['chart1', 'chart2', 'chart3'].forEach(id => ro.observe(byId(id)));
+  c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3')); c4 = echarts.init(byId('chart4'));
+  const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); });
+  ['chart1', 'chart2', 'chart3', 'chart4'].forEach(id => ro.observe(byId(id)));
 }
 
 // ---- Monte Carlo: runs in a worker after each change; the deterministic view never waits for it ----
@@ -62,6 +64,7 @@ function update(): void {
   renderHomeReadouts(res, v);
   byId('keys3').innerHTML = fanKeys();
   byId('c3cap').textContent = fanCaption(S.inp, E.MC_RUNS);
+  renderTrack(c4, v);
   renderMc();
 }
 
@@ -75,8 +78,8 @@ const setSeg = () => {
   byId('curEUR').setAttribute('aria-pressed', String(S.cur === 'EUR')); byId('curDKK').setAttribute('aria-pressed', String(S.cur === 'DKK'));
   byId('basisReal').setAttribute('aria-pressed', String(S.real)); byId('basisNom').setAttribute('aria-pressed', String(!S.real));
 };
-byId('curEUR').onclick = () => { S.cur = 'EUR'; setSeg(); fillFields(); save(); update(); };
-byId('curDKK').onclick = () => { S.cur = 'DKK'; setSeg(); fillFields(); save(); update(); };
+byId('curEUR').onclick = () => { S.cur = 'EUR'; setSeg(); fillFields(); renderCheckInForm(); save(); update(); };
+byId('curDKK').onclick = () => { S.cur = 'DKK'; setSeg(); fillFields(); renderCheckInForm(); save(); update(); };
 byId('basisReal').onclick = () => { S.real = true; setSeg(); save(); update(); };
 byId('basisNom').onclick = () => { S.real = false; setSeg(); save(); update(); };
 byId('fields').addEventListener('change', e => {
@@ -87,6 +90,11 @@ byId('fields').addEventListener('click', e => { if (homeClick(e.target as HTMLEl
 byId('fields').addEventListener('toggle', e => homeToggle(e.target as HTMLElement), true);
 byId('undo').onclick = () => { if (undo()) { taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); } };
 byId('reset').onclick = () => { resetInputs(); taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); };
+byId('trackCard').addEventListener('click', e => {
+  const t = e.target as HTMLElement;
+  if (t.closest('[data-tr="loadplan"]')) pushHistory();
+  if (trackClick(t, last?.res ?? null, () => { taxSel.value = S.inp.taxSystem; fillFields(); })) update();
+});
 const tabs: [string, string][] = [['tabT', 'panelT'], ['tabC', 'panelC'], ['tabA', 'panelA']];
 tabs.forEach(([t, p]) => {
   byId(t).onclick = () => tabs.forEach(([t2, p2]) => { byId(t2).setAttribute('aria-selected', String(t2 === t)); byId(p2).hidden = p2 !== p; });
@@ -94,5 +102,25 @@ tabs.forEach(([t, p]) => {
 new MutationObserver(() => update()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => update()); } catch { /* old browsers */ }
 
-setSeg(); renderFields(); renderStaticPanels();
+// ---- save status and the cloud copy ----
+const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+function showSave(st: CloudStatus): void {
+  const who = st.email ? esc(st.email) : 'your Claude account';
+  const text: Record<CloudStatus['state'], string> = {
+    local: 'Saved in this browser only. Open the app in Claude, signed in, to keep a private copy in your account.',
+    connecting: 'Saved in this browser. Connecting to your account…',
+    synced: `Saved privately to ${who} and this browser${st.at ? `, ${fmtTime(st.at)}` : ''}.`,
+    saving: `Saving to ${who}…`,
+    error: 'Saved in this browser. Could not reach your account just now; it will try again on your next change.',
+    signedOut: 'Saved in this browser only. Sign in to Claude to keep a private copy in your account.',
+  };
+  byId('saveNote').dataset.s = st.state;
+  byId('saveText').innerHTML = text[st.state];
+}
+const cloud = new Cloud(showSave, () => {
+  taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
+});
+
+setSeg(); renderFields(); renderStaticPanels(); renderCheckInForm();
 initCharts(); update();
+void cloud.start();

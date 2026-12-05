@@ -21,7 +21,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 - `src/ui/`: the page (ECharts), fully typed.
   - `schema.ts`: every input field (label, unit kind, group, min/max) plus cross-field checks and sanitizing of saved inputs. Pure and unit-tested; add new inputs here.
   - `format.ts`: money/percent formatting, European number parsing, the `View` (currency, real vs. nominal). Pure.
-  - `state.ts`: app state, localStorage, undo. `inputs.ts`: the form. `homes.ts`: the home cards (any number of homes). `summary.ts`: headline, KPIs, alerts. `panels.ts`: table and static tabs.
+  - `state.ts`: app state, localStorage, undo. `cloud.ts`: private copy in the signed-in Claude account (artifact `db` + `user`; docs `data/users/<id>/state` and `/track`), newer copy wins. `tracking.ts`: check-ins and saved plans (pure, tested). `trackPanel.ts`: the Plan vs. reality card. `inputs.ts`: the form. `homes.ts`: the home cards (any number of homes). `summary.ts`: headline, KPIs, alerts. `panels.ts`: table and static tabs.
   - `charts/*.ts`: one file per chart; `charts/theme.ts` resolves CSS colours so both themes work.
   - `mc.ts` + `mc.worker.ts`: Monte Carlo in an inline Web Worker (`?worker&inline`, so `build:single` stays one file), falling back to main-thread chunks if workers are blocked.
   - `main.ts`: wiring only.
@@ -34,7 +34,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 - Every tax constant has a source line in `docs/RATES.md`. When a rule is pending legislation (e.g. ASK cap 2027+), say so in code and in the UI.
 - Formatting: European/metric. Thousands separator `.` for DKK inputs, `M €` / `M kr` for compact figures. No imperial units anywhere.
 - Danish terms in the UI get an English gloss on first use, e.g. "fællesudgifter (association charges)".
-- **Privacy: this repo is public.** Never commit real personal figures (salary, balances, addresses). Personal defaults go in `src/defaults.local.json` (gitignored); the browser keeps user inputs in localStorage only.
+- **Privacy: this repo is public.** Never commit real personal figures (salary, balances, addresses). Personal defaults go in `src/defaults.local.json` (gitignored); the browser keeps user inputs in localStorage, and in Claude a private per-account copy (never in the repo).
 - Charts: one y-axis per chart (no dual axes), validated colour order cash → ASK → free account → pension → home equity, direct end labels plus a legend, tooltip on hover. Light and dark themes both work.
 - Keep the engine fast: Monte Carlo targets 1,000 runs in well under a second; run it in a Web Worker.
 

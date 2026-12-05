@@ -9,7 +9,7 @@
 
 ## Housekeeping (do first)
 1. ~~Type `src/ui/main.ts` (remove `@ts-nocheck`), split it into `inputs.ts`, `charts/*.ts`, `format.ts`, `state.ts`.~~ Done.
-2. GitHub Actions: `npm ci && npm test && npm run typecheck` on push (workflow file already added).
+2. ~~GitHub Actions: `npm ci && npm test && npm run typecheck` on push.~~ Done: `.github/workflows/ci.yml`.
 3. ~~Move the field definitions (labels, units, groups) into one typed schema used by both the form and validation (min/max, warnings for impossible values).~~ Done: `src/ui/schema.ts`. Also fixed decimal inputs (typing 2.6 in a % field used to store 26%).
 
 ## v2: uncertainty, cash flow, housing detail
@@ -34,7 +34,8 @@
    - "Retiring 2 years earlier costs X; the probability money lasts drops from A% to B%."
    - Warnings: cash below buffer, ASK cap reached, money running out, loan-to-value above 80% after a price fall.
 5. **Import from the spreadsheet**: drop the Money_check .xlsx (SheetJS, client-side only) to prefill inputs from the "Future charts" sheet.
-6. **Actuals vs. plan**: enter real yearly balances and compare them with the projection.
+6. ~~**Actuals vs. plan**~~ Done: check-ins (real balances on any date, from the form in one click or entered for another date) and saved plans (up to 10, each keeping its inputs and its month-by-month median net worth). A chart and a table compare each check-in with what each plan projected for that day.
+   - ~~**Cloud save**~~ Done: in Claude, the inputs, settings, check-ins and plans are kept privately in the signed-in account (the artifact's per-user storage), and the newer of the browser and account copies wins when the page opens. Elsewhere the browser copy alone is used.
 7. **More tax systems**: Spain as the second module (IRPF national + regional scale, savings income scale, pension plan limits), chosen per scenario.
 
 ## Later ideas

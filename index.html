@@ -91,7 +91,8 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 </style>
 <div class="wrap main">
 <aside class="legend" id="legend" aria-label="Assumptions">
-  <p class="note">All values are examples. Enter your own figures: they are saved in this browser only.</p>
+  <p class="note">All values are examples. Enter your own figures.</p>
+  <p class="note savenote" id="saveNote" data-s="connecting" aria-live="polite"><span class="dot"></span><span id="saveText">Saved in this browser.</span></p>
   <div id="fields"></div>
   <div class="btns"><button class="btn" id="undo">Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
 </aside>
@@ -119,6 +120,14 @@ tr.ret td{border-top:2px solid var(--ink)}
 .tablebox{max-height:520px;overflow:auto}
 .check li{margin:4px 0}
 .ok{color:light-dark(#0b6b3a,#5fd08f);font-weight:600}
+.plansave{display:inline-flex;gap:6px;flex-wrap:wrap}.plansave input{min-width:12em}
+.ckadd{margin:10px 0}.ckadd summary{cursor:pointer;font-weight:600}
+.ckgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;margin-top:8px}
+.ckgrid label{display:grid;gap:3px;font-size:13px;color:var(--mute)}.ckgrid input{text-align:right}.ckgrid input[type=date]{text-align:left}
+.pos{color:light-dark(#0b6b3a,#5fd08f)}.neg{color:var(--route)}
+td .btn.small{min-height:32px;padding:4px 8px}
+.savenote{display:flex;gap:6px;align-items:flex-start}.savenote .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--mute)}
+.savenote[data-s=synced] .dot{background:light-dark(#0b6b3a,#5fd08f)}.savenote[data-s=error] .dot{background:var(--route)}
 @media(max-width:600px){.fig{min-height:340px}table{font-size:13px}th,td{padding:5px 4px}}
 </style>
 <section class="charts" aria-label="Results">
@@ -141,6 +150,19 @@ tr.ret td{border-top:2px solid var(--ink)}
     <p class="cap">Bars: taxes, housing, living costs and what is left to save. The line is total income before tax (salary incl. employer pension, pension payouts, state pension).</p>
     <div class="keys" id="keys2"></div>
     <div class="fig small"><div id="chart2" role="img" aria-label="Stacked bar chart of yearly income use"></div></div>
+  </div>
+  <div class="card" id="trackCard">
+    <h2>Plan vs. reality</h2>
+    <p class="cap">Record your real balances now and then, and save a plan to check later how it turned out. Amounts here are nominal: the money of each date.</p>
+    <div class="btns">
+      <button type="button" class="btn" id="ckToday">Record today's balances</button>
+      <span class="plansave"><input id="planName" maxlength="80" placeholder="Name, e.g. Buy 2028" aria-label="Name for the saved plan"><button type="button" class="btn" id="planSave">Save this plan</button></span>
+    </div>
+    <details class="ckadd"><summary>Add a check-in for another date</summary><div id="ckForm"></div></details>
+    <p class="note" id="trackMsg" aria-live="polite"></p>
+    <div class="keys" id="keys4"></div>
+    <div class="fig small" id="fig4" hidden><div id="chart4" role="img" aria-label="Line chart: saved plans' projected net worth over time, with real check-ins as dots"></div></div>
+    <div id="trackTable"></div>
   </div>
   <div class="card">
     <div class="tabs" role="tablist">

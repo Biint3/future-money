@@ -1,0 +1,16 @@
+# Overnight work log (5–6 December 2026)
+
+Requested: cloud save tied to the user's email, historical check-ins to compare plans with real life,
+a UI/UX review, then every remaining roadmap item. One item per commit; `npm test && npm run typecheck`
+green before each; `npm run build:single` and the artifact republished after each.
+
+Order:
+1. Cloud save (artifact `db`, private per signed-in Claude account) with browser fallback.
+2. Check-ins and saved plans: actual balances on dates vs. what saved plans projected (roadmap v3.6).
+3. UI/UX review findings (P1 and quick wins).
+4. v2.2 Sankey, v2.3 housing breakdown, v2.4 tax view, v2.5 fixed/variable mortgages and refinancing,
+   v2.6 pension types, v3.1 scenarios, v3.2 tornado, v3.3 waterfall, v3.4 insights, v3.5 spreadsheet
+   import, v3.7 Spain tax module, later ideas (couples, children, export, PWA).
+
+## Progress
+- Cloud save and Plan vs. reality (v3.6): `cloud.ts`, `tracking.ts`, `trackPanel.ts`; artifact declares `db` and `user`. Checked with a stand-in host: saves to the account, a new browser picks the account copy up, no host falls back to the browser.
