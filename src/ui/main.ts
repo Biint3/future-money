@@ -47,7 +47,7 @@ function renderMc(): void {
 }
 
 function update(): void {
-  const res = E.run(S.inp), v = view();
+  const res = E.run(S.inp, { points: true }), v = view();
   const ms = E.milestones(res, S.real);
   last = { res, ms };
   const key = JSON.stringify(S.inp);

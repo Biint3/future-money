@@ -10,7 +10,8 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 
 ## Layout
 - `src/engine/`: pure TypeScript, no DOM. Everything numeric lives here and is unit-tested.
-  - `simulate.ts`: monthly loop. Taxes withheld monthly on an estimate, trued up at year end.
+  - `simulate.ts`: from the start date (today in the app) by calendar month, split on the day of any event (purchase, sale, birthdays); flows prorated by days. Taxes withheld on an estimate, trued up each 31 December.
+  - `dates.ts`: integer day numbers and calendar maths (no `Date` objects in the loop). Dates are ISO strings in inputs.
   - `tax/`: one folder or file per tax system, behind the `TaxSystem` interface in `types.ts`. Register new systems in `tax/index.ts`.
   - `tax/dk/rates-YYYY.ts`: dated constants. A new income year gets a new file; don't edit old years.
   - `montecarlo.ts`: seeded runs → percentile bands, probability money lasts, FI-age percentiles. `run(inputs, { seed })` draws correlated stock, pension and home price shocks (`retCorr`, `homeCorr`).
@@ -29,6 +30,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 ## Conventions
 - Engine amounts are **DKK, nominal**. Currency (€/DKK) and real vs. nominal are display concerns only. The UI converts at the input and output edges.
 - Rates are decimals (`0.075`), never percentages, inside the engine.
+- Dates are ISO `YYYY-MM-DD` inside the engine and `dd.mm.yyyy` in the UI. Ages are birthdays of `birthDate`. Year rows carry `priceIndex` for flows and `deflator` for balances.
 - Every tax constant has a source line in `docs/RATES.md`. When a rule is pending legislation (e.g. ASK cap 2027+), say so in code and in the UI.
 - Formatting: European/metric. Thousands separator `.` for DKK inputs, `M €` / `M kr` for compact figures. No imperial units anywhere.
 - Danish terms in the UI get an English gloss on first use, e.g. "fællesudgifter (association charges)".

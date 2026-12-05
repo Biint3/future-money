@@ -1,39 +1,48 @@
-// Chart 1: net worth stacked by account, with milestone markers.
+// Chart 1: net worth stacked by account, month by month from today, with milestone markers and
+// lines on the exact dates of purchases, sales and retirement.
 import type { ECharts } from 'echarts';
-import type { Milestones, RunResult, YearRow } from '../../engine';
-import { axisFmt, type View } from '../format';
-import { FONT, ageAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
+import { dayOf, isoOf, type Milestones, type Point, type RunResult } from '../../engine';
+import { axisFmt, fmtDate, type View } from '../format';
+import { FONT, monthAgeAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
-export const ACCOUNTS: [string, keyof YearRow][] = [['Cash', 'cash'], ['ASK', 'ask'], ['Free account', 'depot'], ['Pension', 'pension'], ['Home equity', 'equity']];
+type Acc = (p: Point) => number;
+export const ACCOUNTS: [string, Acc][] = [
+  ['Cash', p => p.cash], ['ASK', p => p.ask], ['Free account', p => p.depot], ['Pension', p => p.pension], ['Home equity', p => p.home - p.debt],
+];
 
 export function netWorthKeys(): string {
   return ACCOUNTS.map(([n], i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Total</span>`;
 }
 
-/** Vertical lines for retirement and each home bought or sold in the plan, one line per age. */
-export function eventLines(res: RunResult): { xAxis: string; label: { formatter: string } }[] {
-  const I = res.inputs, at = new Map<number, string[]>();
-  const add = (age: number, text: string) => { if (age >= I.startAge && age <= I.endAge) at.set(age, [...(at.get(age) ?? []), text]); };
-  add(I.retireAge, 'Retire');
-  I.homes.forEach((h, i) => {
-    res.years.forEach(r => {
-      const y = r.homes[i];
-      if (y.sold) add(r.age, `Sell ${h.name}`);
-      if (y.bought) add(r.age, `Buy ${h.name}`);
-    });
-  });
-  return [...at].map(([age, t]) => ({ xAxis: String(age), label: { formatter: t.join(' · ') } }));
+/** Index of the first point on or after a date: the month end that first shows an event. */
+const pointAt = (P: Point[], date: string) => { const i = P.findIndex(p => p.date >= date); return i < 0 ? P.length - 1 : i; };
+
+/** Vertical lines for retirement and each home bought or sold, labelled with the date, one line per month. */
+export function eventLines(res: RunResult): { xAxis: number; label: { formatter: string } }[] {
+  const at = new Map<number, string[]>();
+  for (const e of res.events) {
+    const t = `${e.kind === 'retire' ? 'Retire' : `${e.kind === 'buy' ? 'Buy' : 'Sell'} ${e.name}`} ${fmtDate(e.date)}`;
+    const i = pointAt(res.points, e.date);
+    at.set(i, [...(at.get(i) ?? []), t]);
+  }
+  return [...at].map(([i, text]) => ({ xAxis: i, label: { formatter: text.join(' · ') } }));
 }
 
+/** "today", or the last day of the month a month-end point closes. */
+const pointLabel = (p: Point, i: number) => (i === 0 ? `today, ${fmtDate(p.date)}` : fmtDate(isoOf(dayOf(p.date) - 1)));
+
 export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v: View): void {
-  const Y = res.years, I = res.inputs, C = palette();
-  const val = (r: YearRow, k: keyof YearRow) => v.disp(r, r[k] as number);
-  const total = Y.map(r => val(r, 'netWorth')); const maxT = Math.max(...total);
-  const mk: { name: string; coord: [string, number] }[] = [];
-  if (ms.fiAge) mk.push({ name: 'Financial independence', coord: [String(ms.fiAge), total[ms.fiAge - I.startAge]] });
-  if (ms.millionEur) mk.push({ name: '1 M€', coord: [String(ms.millionEur), total[ms.millionEur - I.startAge]] });
-  if (ms.debtFree) mk.push({ name: 'Debt-free', coord: [String(ms.debtFree), total[ms.debtFree - I.startAge]] });
-  const vlines = eventLines(res);
+  const P = res.points, C = palette();
+  const total = P.map(p => v.disp(p, p.netWorth)); const maxT = Math.max(...total);
+  // milestones are ages of a year's end: mark them on that 31 December
+  const yearEnd = (age: number) => {
+    const r = res.years.find(y => y.age === age);
+    const i = r ? P.findIndex(p => p.date === `${r.year + 1}-01-01`) : -1;
+    return i < 0 ? null : ([i, total[i]] as [number, number]);
+  };
+  const mk: { name: string; coord: [number, number] }[] = [];
+  const mark = (name: string, age: number | null) => { const c = age === null ? null : yearEnd(age); if (c) mk.push({ name, coord: c }); };
+  mark('Financial independence', ms.fiAge); mark('1 M€', ms.millionEur); mark('Debt-free', ms.debtFree);
   const narrow = chart.getDom().clientWidth < 520;
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
@@ -41,22 +50,22 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
     tooltip: {
       ...tooltipBase(C, v),
       formatter: (ps: unknown) => {
-        const items = tipItems(ps), r = Y[items[0].dataIndex];
-        return `<b>Age ${r.age} · ${r.year}</b><br>` + items.map(p => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`).join('<br>') + `<br>Debt: ${v.money(val(r, 'debt') * v.rate)}`;
+        const items = tipItems(ps), i = items[0].dataIndex, p = P[i];
+        return `<b>Age ${Math.floor(p.age + 1e-9)}, ${pointLabel(p, i)}</b><br>` + items.map(it => `${it.marker}${it.seriesName}: <b>${v.money(it.value * v.rate)}</b>`).join('<br>') + `<br>Debt: ${v.money(v.disp(p, p.debt) * v.rate)}`;
       },
     },
-    xAxis: ageAxis(C, Y.map(r => r.age), narrow, false),
+    xAxis: monthAgeAxis(C, P.map(p => p.age), narrow),
     yAxis: moneyAxis(C, axisFmt),
     series: [
-      ...ACCOUNTS.map(([n, k], i) => ({
+      ...ACCOUNTS.map(([n, get], i) => ({
         name: n, type: 'line' as const, stack: 'nw', symbol: 'none', lineStyle: { width: 1, color: C.bg }, areaStyle: { color: C.s[i], opacity: 0.92 }, itemStyle: { color: C.s[i] },
-        emphasis: { focus: 'series' as const }, data: Y.map(r => Math.max(0, val(r, k))),
-        endLabel: narrow ? undefined : { show: true, formatter: (p: { value: unknown; seriesName?: string }) => (Number(p.value) < maxT * 0.05 ? '' : p.seriesName ?? ''), color: C.ink, fontSize: 12 },
+        emphasis: { focus: 'series' as const }, data: P.map(p => Math.max(0, v.disp(p, get(p)))),
+        endLabel: narrow ? undefined : { show: true, formatter: (q: { value: unknown; seriesName?: string }) => (Number(q.value) < maxT * 0.05 ? '' : q.seriesName ?? ''), color: C.ink, fontSize: 12 },
       })),
       {
         name: 'Total', type: 'line', symbol: 'none', lineStyle: { width: 2.5, color: C.ink }, itemStyle: { color: C.ink }, data: total,
-        markPoint: { symbol: 'circle', symbolSize: 10, itemStyle: { color: C.route, borderColor: C.bg, borderWidth: 2 }, label: { position: 'left', distance: 8, color: C.ink, fontSize: 12, formatter: (p: { name: string }) => p.name }, data: mk },
-        markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.mute, fontSize: 12, position: 'insideEndTop' }, data: vlines },
+        markPoint: { symbol: 'circle', symbolSize: 10, itemStyle: { color: C.route, borderColor: C.bg, borderWidth: 2 }, label: { position: 'left', distance: 8, color: C.ink, fontSize: 12, formatter: (q: { name: string }) => q.name }, data: mk },
+        markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.mute, fontSize: 12, position: 'insideEndTop' }, data: eventLines(res) },
       },
     ],
   };

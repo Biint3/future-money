@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EXAMPLE_DEFAULTS, HOME_DEFAULTS, type Home, type Inputs } from '../src/engine';
 import { FIELDS, FIELD_BY_KEY, HOME_FIELDS, HOME_FIELD_BY_KEY, crossChecks, fieldError, sanitizeInputs, type Field, type NumField } from '../src/ui/schema';
-import { fmtMoney, fmtMoneyExact, formatInput, inputToEngine, parseNumber } from '../src/ui/format';
+import { fmtDate, fmtMoney, fmtMoneyExact, formatInput, inputToEngine, parseDate, parseNumber } from '../src/ui/format';
 
 const D = EXAMPLE_DEFAULTS;
 const numField = (k: keyof Inputs) => FIELD_BY_KEY.get(k) as NumField;
@@ -10,9 +10,9 @@ const withHome = (over: Partial<Home>, I: Partial<Inputs> = {}): Inputs => ({ ..
 const keysOf = (I: Inputs) => crossChecks(I).map(i => i.keys);
 
 describe('field schema', () => {
-  it('covers every input exactly once (tax system in the header, homes in their cards)', () => {
+  it('covers every input exactly once (tax system in the header, homes in their cards, the start date is today)', () => {
     const keys = FIELDS.map(f => f.key).sort();
-    const expected = (Object.keys(D) as (keyof Inputs)[]).filter(k => k !== 'taxSystem' && k !== 'homes').sort();
+    const expected = (Object.keys(D) as (keyof Inputs)[]).filter(k => k !== 'taxSystem' && k !== 'homes' && k !== 'startDate').sort();
     expect(keys).toEqual(expected);
     expect(HOME_FIELDS.map(f => f.key).sort()).toEqual(Object.keys(HOME_DEFAULTS).sort());
   });
@@ -22,7 +22,7 @@ describe('field schema', () => {
     expect(crossChecks(D)).toEqual([]);
   });
   it('has min below max on every numeric field', () => {
-    for (const f of [...FIELDS, ...HOME_FIELDS]) if ('min' in f) expect(f.min).toBeLessThan(f.max);
+    for (const f of [...FIELDS, ...HOME_FIELDS]) if ('min' in f) expect(f.min < f.max).toBe(true);
   });
   it('rejects out-of-bounds, non-integer and wrongly typed values', () => {
     expect(fieldError(homeField('downPct'), 1.01)).toBe('max');
@@ -35,6 +35,9 @@ describe('field schema', () => {
     expect(fieldError(FIELD_BY_KEY.get('sweep')!, 'yes')).toBe('type');
     expect(fieldError(FIELD_BY_KEY.get('depotMode')!, 'realisation')).toBeNull();
     expect(fieldError(FIELD_BY_KEY.get('depotMode')!, 'other')).toBe('type');
+    expect(fieldError(FIELD_BY_KEY.get('birthDate')!, '1990-02-30')).toBe('type');
+    expect(fieldError(FIELD_BY_KEY.get('birthDate')!, '1850-01-01')).toBe('min');
+    expect(fieldError(HOME_FIELD_BY_KEY.get('buyDate')!, '2028-03-01')).toBeNull();
   });
   it('tolerates float noise from the % conversion at a bound', () => {
     // 7 / 100 = 0.07000000000000001 in floating point
@@ -43,17 +46,22 @@ describe('field schema', () => {
 });
 
 describe('cross-field checks', () => {
-  it('refuses a plan that ends before it starts', () => {
-    expect(crossChecks({ ...D, endAge: 30, startAge: 30 })[0]).toMatchObject({ level: 'error', keys: ['endAge', 'startAge'] });
+  it('refuses a plan that ends before it starts, or a birth after today', () => {
+    // born 1 January 1997, plan starts 1 January 2027: 30 today
+    expect(crossChecks({ ...D, endAge: 30 })[0]).toMatchObject({ level: 'error', keys: ['endAge', 'birthDate'] });
+    expect(crossChecks({ ...D, endAge: 31 }).filter(i => i.level === 'error')).toEqual([]);
+    expect(crossChecks({ ...D, birthDate: '2027-01-02' })[0]).toMatchObject({ level: 'error', keys: ['birthDate'] });
   });
-  it('warns about a purchase or sale outside the plan years', () => {
-    // plan runs 2027 + (90 − 30) = 2087
-    expect(keysOf(withHome({ buyYear: 2026 }))).toEqual([['homes.0.buyYear']]);
-    expect(keysOf(withHome({ buyYear: 2087 }))).toEqual([]);
-    expect(keysOf(withHome({ buyYear: 2088 }))).toEqual([['homes.0.buyYear']]);
-    expect(keysOf(withHome({ buyYear: 2026, ownedNow: true }))).toEqual([]);
-    expect(keysOf(withHome({ sell: true, sellYear: 2028, buyYear: 2028 }))).toEqual([['homes.0.sellYear']]);
-    expect(keysOf(withHome({ sell: true, sellYear: 2090 }))).toEqual([['homes.0.sellYear']]);
+  it('warns about a purchase or sale outside the plan dates', () => {
+    // the plan runs from 1 January 2027 to 31 December 2087, the year you turn 90
+    expect(keysOf(withHome({ buyDate: '2026-12-31' }))).toEqual([['homes.0.buyDate']]);
+    expect(keysOf(withHome({ buyDate: '2027-01-01' }))).toEqual([]);
+    expect(keysOf(withHome({ buyDate: '2087-12-31' }))).toEqual([]);
+    expect(keysOf(withHome({ buyDate: '2088-01-01' }))).toEqual([['homes.0.buyDate']]);
+    expect(keysOf(withHome({ buyDate: '2026-01-01', ownedNow: true }))).toEqual([]);
+    expect(keysOf(withHome({ sell: true, sellDate: '2028-03-01', buyDate: '2028-03-01' }))).toEqual([['homes.0.sellDate']]);
+    expect(keysOf(withHome({ sell: true, sellDate: '2028-03-02', buyDate: '2028-03-01' }))).toEqual([]);
+    expect(keysOf(withHome({ sell: true, sellDate: '2090-01-01' }))).toEqual([['homes.0.sellDate']]);
   });
   it('warns when down payment and loan exceed the price, and on the 5% / 80% / 60% rules', () => {
     expect(keysOf(withHome({ downPct: 0.25 }))).toEqual([['homes.0.downPct', 'homes.0.mortgagePct']]);
@@ -67,7 +75,7 @@ describe('cross-field checks', () => {
     expect(keysOf(withHome({ ownedNow: true, price: 1e6, mortgageDebt: 9e5, bankDebt: 2e5 }))).toEqual([['homes.0.mortgageDebt', 'homes.0.bankDebt']]);
   });
   it('names the home in its messages', () => {
-    expect(crossChecks(withHome({ name: 'Cabin', buyYear: 2000 }))[0].msg).toMatch(/^Cabin: /);
+    expect(crossChecks(withHome({ name: 'Cabin', buyDate: '2000-01-01' }))[0].msg).toMatch(/^Cabin: /);
   });
 });
 
@@ -82,18 +90,41 @@ describe('sanitizing saved inputs', () => {
     expect(s.taxSystem).toBe('flat');
     expect('bogus' in s).toBe(false);
   });
-  it('falls back to default ages when the saved ones cannot run', () => {
-    const s = sanitizeInputs({ startAge: 95, endAge: 90 }, D);
-    expect([s.startAge, s.endAge]).toEqual([D.startAge, D.endAge]);
+  it('falls back to the default birth date and end age when the saved ones cannot run', () => {
+    const s = sanitizeInputs({ birthDate: '1920-01-01', endAge: 90 }, D);
+    expect([s.birthDate, s.endAge]).toEqual([D.birthDate, D.endAge]);
+  });
+  it('takes the start date given and migrates the old start year and age', () => {
+    const s = sanitizeInputs({ startDate: '2026-12-05', startYear: 2027, startAge: 30 }, D);
+    expect([s.startDate, s.birthDate]).toEqual(['2026-12-05', '1997-01-01']);
   });
   it('migrates the old single purchase', () => {
     const s = sanitizeInputs({ buy: true, buyYear: 2027, startYear: 2027, price: 2e6, downPct: 0.1 }, D);
-    expect(s.homes).toEqual([{ ...HOME_DEFAULTS, name: 'Home 1', buyYear: 2027, price: 2e6, downPct: 0.1 }]);
+    expect(s.homes).toEqual([{ ...HOME_DEFAULTS, name: 'Home 1', buyDate: '2027-01-01', price: 2e6, downPct: 0.1 }]);
     expect(sanitizeInputs({ buy: false }, D).homes).toEqual([]);
   });
   it('returns defaults for garbage', () => {
     expect(sanitizeInputs(null, D)).toEqual(D);
     expect(sanitizeInputs('x', D)).toEqual(D);
+  });
+});
+
+describe('dates', () => {
+  it('read day first, with dots, dashes or slashes, or as ISO', () => {
+    expect(parseDate('1.3.2028')).toBe('2028-03-01');
+    expect(parseDate(' 01-03-2028 ')).toBe('2028-03-01');
+    expect(parseDate('01/03/2028')).toBe('2028-03-01');
+    expect(parseDate('2028-03-01')).toBe('2028-03-01');
+    expect(parseDate('29.02.2028')).toBe('2028-02-29');
+  });
+  it('refuse impossible or ambiguous dates', () => {
+    expect(parseDate('29.02.2027')).toBeNull();
+    expect(parseDate('31.04.2028')).toBeNull();
+    expect(parseDate('1.3.28')).toBeNull();
+    expect(parseDate('March 2028')).toBeNull();
+  });
+  it('show as dd.mm.yyyy', () => {
+    expect(fmtDate('2028-03-01')).toBe('01.03.2028');
   });
 });
 

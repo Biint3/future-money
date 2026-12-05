@@ -23,7 +23,7 @@ export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
   const ucol = COLOUR_INDEX.map(i => C.s[i]);
   const inc = Y.map(r => r.gross + r.penPay + r.statePen + r.rentalIncome);
   const spent = (r: YearRow) => USES.slice(0, 4).reduce((s, [, g]) => s + g!(r), 0);
-  const data = USES.map(([, fn]) => Y.map((r, i) => v.disp(r, fn ? fn(r) : inc[i] - spent(r))));
+  const data = USES.map(([, fn]) => Y.map((r, i) => v.dispFlow(r, fn ? fn(r) : inc[i] - spent(r))));
   const narrow = chart.getDom().clientWidth < 520;
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
@@ -32,14 +32,14 @@ export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
       ...tooltipBase(C, v), axisPointer: { type: 'shadow' },
       formatter: (ps: unknown) => {
         const items = tipItems(ps), r = Y[items[0].dataIndex];
-        return `<b>Age ${r.age} · ${r.year}</b><br>` + items.map(p => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`).join('<br>');
+        return `<b>Age ${r.age} · ${r.year}${r.months < 12 - 1e-9 ? ' (from today)' : ''}</b><br>` + items.map(p => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`).join('<br>');
       },
     },
     xAxis: ageAxis(C, Y.map(r => r.age), narrow, true),
     yAxis: moneyAxis(C, axisFmt),
     series: [
       ...USES.map(([n], i) => ({ name: n, type: 'bar' as const, stack: 'u', barCategoryGap: '18%', itemStyle: { color: ucol[i], borderColor: C.bg, borderWidth: narrow ? 0 : 1 }, data: data[i] })),
-      { name: 'Income before tax', type: 'line', symbol: 'none', step: false, lineStyle: { width: 2, color: C.ink }, itemStyle: { color: C.ink }, data: Y.map((r, i) => v.disp(r, inc[i])) },
+      { name: 'Income before tax', type: 'line', symbol: 'none', step: false, lineStyle: { width: 2, color: C.ink }, itemStyle: { color: C.ink }, data: Y.map((r, i) => v.dispFlow(r, inc[i])) },
     ],
   };
   chart.setOption(opt, true);

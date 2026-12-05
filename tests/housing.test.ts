@@ -5,7 +5,7 @@ import { run, annuity, migrateInputs, EXAMPLE_DEFAULTS, HOME_DEFAULTS, DK_2026 a
 // so every change in cash comes from housing and the taxes on it.
 const BASE: Inputs = {
   ...EXAMPLE_DEFAULTS,
-  startYear: 2027, startAge: 60, retireAge: 60, endAge: 64,
+  startDate: '2027-01-01', birthDate: '1967-01-01', retireAge: 60, endAge: 64,
   salary: 0, living: 0, yearly: 0, rent: 0, invest: 0, sweep: false,
   cash: 1_000_000, ask: 0, depot: 0, pension: 0, statePension: 0, payoutAge: 100,
   inflation: 0, cashRate: 0, thresholdIndex: 0, kommune: 0.2339, kirke: 0, homes: [],
@@ -20,7 +20,7 @@ const evs = (value: number) => R.evsLow * R.assessFactor * value; // below the 1
 
 describe('selling a home', () => {
   it('turns its value minus selling costs into cash on 1 January of the sale year', () => {
-    const r = go([H({ sell: true, sellYear: 2028, sellCostPct: 0.02 })]).years;
+    const r = go([H({ sell: true, sellDate: '2028-01-01', sellCostPct: 0.02 })]).years;
     // 2027: ejendomsværdiskat 0.51% × 80% × 2,000,000 = 8,160 kr
     expect(r[0].propTax).toBeCloseTo(8160, 6);
     expect(r[0].cash).toBeCloseTo(1_000_000 - 8160, 6);
@@ -31,7 +31,7 @@ describe('selling a home', () => {
     expect([r[1].home, r[1].equity, r[1].propTax]).toEqual([0, 0, 0]);
   });
   it('taxes a rental’s gain as capital income', () => {
-    const r = go([H({ use: 'rental', basis: 1_500_000, sell: true, sellYear: 2028, sellCostPct: 0.02 })]).years;
+    const r = go([H({ use: 'rental', basis: 1_500_000, sell: true, sellDate: '2028-01-01', sellCostPct: 0.02 })]).years;
     expect(r[0].propTax).toBe(0); // no ejendomsværdiskat on a home let all year
     // gain 1,960,000 − 1,500,000 = 460,000 kr capital income, no personal income:
     // kommune 23.39% and bundskat 12.01% on 460,000 − 54,100 personfradrag; below the mellemskat threshold
@@ -42,15 +42,15 @@ describe('selling a home', () => {
   it('repays the loans out of the sale', () => {
     const L = 1_000_000, i = 0.04 / 12, pay = annuity(L, 0.04, 240);
     const owed = L * (1 + i) ** 12 - pay * ((1 + i) ** 12 - 1) / i; // balance after 12 payments
-    const r = go([H({ mortgageDebt: L, mortgageRate: 0.04, bidrag: 0, mortgageTerm: 20, sell: true, sellYear: 2028 })]).years;
+    const r = go([H({ mortgageDebt: L, mortgageRate: 0.04, bidrag: 0, mortgageTerm: 20, sell: true, sellDate: '2028-01-01' })]).years;
     expect(r[0].mortgage).toBeCloseTo(owed, 4);
     expect(r[0].homes[0].interest).toBeCloseTo(12 * pay - (L - owed), 4);
     expect(r[1].saleNet).toBeCloseTo(2_000_000 - owed, 4);
     expect(r[1].debt).toBe(0);
   });
   it('funds a purchase in the same year', () => {
-    const sellOld = H({ name: 'Old', price: 3_000_000, sell: true, sellYear: 2028 });
-    const buyNew = H({ name: 'New', ownedNow: false, buyYear: 2028, price: 4_000_000, downPct: 0.2, mortgagePct: 0.8 });
+    const sellOld = H({ name: 'Old', price: 3_000_000, sell: true, sellDate: '2028-01-01' });
+    const buyNew = H({ name: 'New', ownedNow: false, buyDate: '2028-01-01', price: 4_000_000, downPct: 0.2, mortgagePct: 0.8 });
     const withSale = go([sellOld, buyNew], { cash: 100_000 });
     expect(withSale.buyShortfall).toBe(0);
     const keepOld = go([{ ...sellOld, sell: false }, buyNew], { cash: 100_000 });
@@ -61,7 +61,7 @@ describe('selling a home', () => {
 
 describe('buying a home', () => {
   it('grows today’s price by home price growth to the purchase year', () => {
-    const r = go([H({ ownedNow: false, buyYear: 2030, price: 2_000_000, appreciation: 0.03, otherClosing: 40_000, downPct: 0.05, mortgagePct: 0.8 })],
+    const r = go([H({ ownedNow: false, buyDate: '2030-01-01', price: 2_000_000, appreciation: 0.03, otherClosing: 40_000, downPct: 0.05, mortgagePct: 0.8 })],
       { inflation: 0.02, cash: 5_000_000 }).years;
     const P = 2_000_000 * 1.03 ** 3;              // 2030 is three years after 2027
     const loans = P * 0.95;                       // 80% realkredit + 15% bank loan
@@ -75,7 +75,7 @@ describe('buying a home', () => {
 
 describe('several homes', () => {
   it('stops rent only while you live in a home you own', () => {
-    const r = go([H({ sell: true, sellYear: 2029 })], { rent: 9000 }).years;
+    const r = go([H({ sell: true, sellDate: '2029-01-01' })], { rent: 9000 }).years;
     expect(r.map(y => y.rentPaid)).toEqual([0, 0, 108_000, 108_000, 108_000]);
     const holiday = go([H({ use: 'holiday' })], { rent: 9000 }).years;
     expect(holiday[0].rentPaid).toBe(108_000);
@@ -108,10 +108,18 @@ describe('migrating saved inputs', () => {
     expect(m.homes[0].otherClosing * 1.02 ** 3).toBeCloseTo(40_000, 6);
     expect(m.homes[0].downPct).toBe(0.1);
     expect('buy' in m || 'price' in m).toBe(false);
+    expect(m.homes[0].buyDate).toBe('2030-01-01');
+  });
+  it('turns start year and age into a birth date, and purchase and sale years into 1 January', () => {
+    const v22 = { startYear: 2027, startAge: 30, homes: [{ name: 'Flat', buyYear: 2029, sellYear: 2050, price: 1 }] };
+    const m = migrateInputs(v22) as Record<string, unknown> & { homes: Record<string, unknown>[] };
+    expect(m.birthDate).toBe('1997-01-01');
+    expect('startYear' in m || 'startAge' in m).toBe(false);
+    expect(m.homes[0]).toEqual({ name: 'Flat', buyDate: '2029-01-01', sellDate: '2050-01-01', price: 1 });
   });
   it('drops the home when no purchase was planned and leaves new inputs alone', () => {
     expect((migrateInputs({ buy: false, price: 1 }) as { homes: Home[] }).homes).toEqual([]);
-    const fresh = { homes: [] };
-    expect(migrateInputs(fresh)).toBe(fresh);
+    const fresh = { birthDate: '1990-05-05', homes: [{ buyDate: '2030-04-01' }] };
+    expect(migrateInputs(fresh)).toEqual(fresh);
   });
 });

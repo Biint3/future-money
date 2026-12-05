@@ -44,7 +44,7 @@ export function renderFan(chart: ECharts, mc: McSummary, I: Inputs, v: View): vo
       formatter: (ps: unknown) => {
         const i = tipItems(ps)[0].dataIndex;
         const row = (n: string, x: number) => `${n}: <b>${v.money(x * v.rate)}</b>`;
-        return `<b>Age ${mc.ages[i]} · ${I.startYear + i}</b><br>` + [
+        return `<b>Age ${mc.ages[i]} · end of ${mc.years[i]}</b><br>` + [
           row('90th percentile', p90[i]), row('75th', p75[i]), row('Median', p50[i]), row('25th', p25[i]), row('10th percentile', p10[i]),
         ].join('<br>');
       },

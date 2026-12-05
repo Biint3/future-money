@@ -49,6 +49,21 @@ export function ageAxis(C: Palette, ages: number[], narrow: boolean, boundaryGap
   };
 }
 
+/**
+ * A month-by-month axis (one category per point) labelled at whole ages: the first point at or after
+ * every 5th birthday (10th on narrow screens) shows that age.
+ */
+export function monthAgeAxis(C: Palette, ages: number[], narrow: boolean) {
+  const step = narrow ? 10 : 5, label = new Map<number, string>();
+  let next = Math.ceil((ages[0] ?? 0) / step) * step;
+  ages.forEach((a, i) => { if (a >= next - 1e-9 && i > 0) { label.set(i, String(next)); next += step; } });
+  return {
+    type: 'category' as const, data: ages.map((_, i) => String(i)), boundaryGap: false,
+    axisLine: { lineStyle: { color: C.rule } }, axisTick: { show: false },
+    axisLabel: { color: C.mute, interval: (i: number) => label.has(i), formatter: (_: string, i: number) => label.get(i) ?? '' },
+  };
+}
+
 export function moneyAxis(C: Palette, axisFmt: (v: number) => string | number) {
   return { type: 'value' as const, axisLabel: { color: C.mute, formatter: axisFmt }, splitLine: { lineStyle: { color: C.rule, opacity: 0.6 } } };
 }

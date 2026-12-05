@@ -1,24 +1,25 @@
 // The tabbed panels: year-by-year table, model check and rules used.
 import type { McSummary, RunResult, YearRow } from '../engine';
-import { esc, type View } from './format';
+import { esc, fmtDate, type View } from './format';
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
 
 /** `mc` adds the 10th and 90th percentile net worth columns (the fan chart's table view). */
 export function renderTable(res: RunResult, v: View, mc: McSummary | null): void {
   const Y = res.years, I = res.inputs;
-  const m = (r: YearRow, x: number) => v.money(v.basis(r, x));
-  const cols: [string, (r: YearRow) => string | number][] = [
-    ['Age', r => r.age], ['Year', r => r.year], ['Income', r => m(r, r.gross + r.penPay + r.statePen + r.rentalIncome)],
-    ['Taxes', r => m(r, r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax)], ['Housing', r => m(r, r.housing)], ['Living', r => m(r, r.living)],
-    ['Invested', r => m(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], ['ASK', r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
+  const m = (r: YearRow, x: number) => v.money(v.basis(r, x)), fl = (r: YearRow, x: number) => v.money(v.flow(r, x));
+  const cols: [string, (r: YearRow, i: number) => string | number][] = [
+    ['Age', r => r.age], ['Year', r => (r.months < 12 - 1e-9 ? `${r.year}*` : r.year)], ['Income', r => fl(r, r.gross + r.penPay + r.statePen + r.rentalIncome)],
+    ['Taxes', r => fl(r, r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax)], ['Housing', r => fl(r, r.housing)], ['Living', r => fl(r, r.living)],
+    ['Invested', r => fl(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], ['ASK', r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
     ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)], ['Net worth', r => m(r, r.netWorth)],
   ];
   if (mc && mc.ages.length === Y.length) {
     const b = v.real ? mc.real : mc.nominal;
-    cols.push(['Net worth P10', r => v.money(b.p10[r.age - I.startAge])], ['P50', r => v.money(b.p50[r.age - I.startAge])], ['P90', r => v.money(b.p90[r.age - I.startAge])]);
+    cols.push(['Net worth P10', (_, i) => v.money(b.p10[i])], ['P50', (_, i) => v.money(b.p50[i])], ['P90', (_, i) => v.money(b.p90[i])]);
   }
-  byId('panelT').innerHTML = `<p class="cap note">All figures in ${v.basisLabel}, ${v.cur === 'EUR' ? '€' : 'DKK'}. Invested is net of withdrawals. Net worth follows the median market path; P10 / P50 / P90 are percentiles of the simulated markets.</p><div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${Y.map(r => `<tr class="${r.age === I.retireAge ? 'ret' : ''}">${cols.map(c => `<td>${esc(c[1](r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const part = Y[0] && Y[0].months < 12 - 1e-9 ? ` * ${Y[0].year} from today (${fmtDate(I.startDate)}).` : '';
+  byId('panelT').innerHTML = `<p class="cap note">All figures in ${v.basisLabel}, ${v.cur === 'EUR' ? '€' : 'DKK'}. Flows are totals for the year; balances are at 31 December.${part} Invested is net of withdrawals. Net worth follows the median market path; P10 / P50 / P90 are percentiles of the simulated markets.</p><div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${Y.map((r, i) => `<tr class="${r.age === I.retireAge ? 'ret' : ''}">${cols.map(c => `<td>${esc(c[1](r, i))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 const RULES: [string, string][] = [
@@ -44,7 +45,8 @@ export function renderStaticPanels(): void {
    <li>Retirement is modelled: salary stops, spending changes, pensions pay out, investments are drawn down.</li>
    <li>Results can be shown in today's money.</li>
   </ul>`;
-  byId('panelA').innerHTML = `<p>Denmark, 2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group; other countries can be added as new tax modules.</p>
+  byId('panelA').innerHTML = `<p>The plan runs from today to 31 December of the year you reach the last age, month by month. A month is split on the day of any event (a purchase, a sale, a birthday that starts retirement or a pension) and every amount is prorated by days. Prices, rents and salary move each 1 January; taxes are settled each 31 December, and the short first year is taxed as if its income had run all year, cut to the months covered.</p>
+  <p>Denmark, 2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group; other countries can be added as new tax modules.</p>
   <div class="scroll"><table><thead><tr><th>Rule</th><th>Value used</th></tr></thead><tbody>${RULES.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div>
   <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, the 10,000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>`;
 }

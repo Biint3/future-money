@@ -14,6 +14,8 @@ export interface Bands { p10: number[]; p25: number[]; p50: number[]; p75: numbe
 export interface McSummary {
   runs: number;
   ages: number[];
+  /** Calendar year of each entry. */
+  years: number[];
   /** Deflator per age (same in every run), to show bands in today's money or nominal. */
   deflator: number[];
   nominal: Bands;
@@ -50,11 +52,12 @@ export class McAccumulator {
   private fi: number[] = [];
   private lasts = 0;
   private ages: number[] = [];
+  private years: number[] = [];
   private deflator: number[] = [];
   count = 0;
 
   constructor(private inputs: Inputs, readonly runs: number = MC_RUNS) {
-    this.nYears = inputs.endAge - inputs.startAge + 1;
+    this.nYears = run(inputs).years.length;
     this.nw = new Float64Array(runs * this.nYears);
   }
 
@@ -63,7 +66,7 @@ export class McAccumulator {
     if (this.count >= this.runs) return;
     const res = run(this.inputs, { seed });
     const Y = res.years, off = this.count * this.nYears;
-    if (this.count === 0) { this.ages = Y.map(r => r.age); this.deflator = Y.map(r => r.deflator); }
+    if (this.count === 0) { this.ages = Y.map(r => r.age); this.years = Y.map(r => r.year); this.deflator = Y.map(r => r.deflator); }
     for (let i = 0; i < this.nYears; i++) this.nw[off + i] = Y[i].netWorth;
     this.fi.push(fiAgeOf(res) ?? Infinity);
     if (res.ranOut === null) this.lasts++;
@@ -87,7 +90,7 @@ export class McAccumulator {
     const fi = [...this.fi].sort((a, b) => a - b);
     const age = (p: number) => { const a = nearestRank(fi, p); return Number.isFinite(a) ? a : null; };
     return {
-      runs: n, ages: this.ages, deflator: this.deflator, nominal, real,
+      runs: n, ages: this.ages, years: this.years, deflator: this.deflator, nominal, real,
       pLasts: n ? this.lasts / n : NaN,
       pFi: n ? fi.filter(Number.isFinite).length / n : NaN,
       fiP10: age(0.1), fiP50: age(0.5), fiP90: age(0.9),

@@ -1,12 +1,12 @@
 import type { Home, Inputs } from './types';
 
-/** Template for a new home: an apartment bought in 2028 with 5% down, 80% realkredit and a bank loan for the rest. */
+/** Template for a new home: an apartment taken over on 1 January 2028 with 5% down, 80% realkredit and a bank loan for the rest. */
 export const HOME_DEFAULTS: Home = {
-  name: 'Home 1', use: 'home', ownedNow: false, buyYear: 2028,
+  name: 'Home 1', use: 'home', ownedNow: false, buyDate: '2028-01-01',
   price: 3500000, basis: 0, downPct: 0.05, mortgagePct: 0.8, mortgageDebt: 0, bankDebt: 0,
   mortgageRate: 0.04, bidrag: 0.008, mortgageTerm: 30, ioYears: 0, bankRate: 0.06, bankTerm: 15,
   appreciation: 0.025, ownerCosts: 3500, utilities: 1200, maintenance: 0.005, landShare: 0.2, grundPromille: 5.1,
-  otherClosing: 40000, sell: false, sellYear: 2060, sellCostPct: 0.02, rentIncome: 0,
+  otherClosing: 40000, sell: false, sellDate: '2060-01-01', sellCostPct: 0.02, rentIncome: 0,
 };
 
 /**
@@ -16,7 +16,8 @@ export const HOME_DEFAULTS: Home = {
  */
 export const EXAMPLE_DEFAULTS: Inputs = {
   taxSystem: 'dk', eurDkk: 7.46,
-  startYear: 2027, startAge: 30, retireAge: 65, endAge: 90,
+  // The app replaces startDate with today. Dates on 1 January keep the example's years whole.
+  startDate: '2027-01-01', birthDate: '1997-01-01', retireAge: 65, endAge: 90,
   salary: 600000, salaryGrowth: 0.03,
   pensionOwn: 0.04, pensionEmployer: 0.08,
   payoutAge: 67, payoutYears: 25, statePension: 7000, statePensionAge: 70,

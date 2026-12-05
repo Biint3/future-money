@@ -1,7 +1,8 @@
 // Field schema for the input form: labels, units, groups and validation bounds.
 // Pure (no DOM) so the bounds and cross-field checks are unit-tested.
 // Bounds are in engine units: DKK for money, decimals for percentages.
-import { DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, migrateInputs, type Home, type Inputs } from '../engine';
+import { DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, dayOf, isIsoDate, isoOf, migrateInputs, planEnd, ymd, type Home, type Inputs } from '../engine';
+import { fmtDate } from './format';
 
 type KeysOfType<T, V> = { [K in keyof T]-?: T[K] extends V ? K : never }[keyof T];
 
@@ -14,8 +15,14 @@ export interface NumField<T = Inputs> extends Base<T> { key: KeysOfType<T, numbe
 export interface BoolField<T = Inputs> extends Base<T> { key: KeysOfType<T, boolean>; kind: 'bool' }
 export interface SelField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'sel'; options: ReadonlyArray<readonly [string, string]> }
 export interface TextField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'text'; maxLength: number }
-export type Field<T = Inputs> = NumField<T> | BoolField<T> | SelField<T> | TextField<T>;
-export interface FieldGroup { title: string; open: boolean; fields: Field[]; /** render the homes list after the fields */ homes?: boolean }
+/** A calendar date, stored as ISO 'YYYY-MM-DD' and typed as dd.mm.yyyy. */
+export interface DateField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'date'; min: string; max: string }
+export type Field<T = Inputs> = NumField<T> | BoolField<T> | SelField<T> | TextField<T> | DateField<T>;
+export interface FieldGroup {
+  title: string; open: boolean; fields: Field[];
+  /** render the homes list after the fields */ homes?: boolean;
+  /** a line of text under the title */ note?: (I: Inputs) => string;
+}
 
 export const labelOf = <T>(f: Field<T>, o: T): string => (typeof f.label === 'function' ? f.label(o) : f.label);
 export const shown = <T>(f: Field<T>, o: T): boolean => !f.show || f.show(o);
@@ -23,11 +30,11 @@ export const shown = <T>(f: Field<T>, o: T): boolean => !f.show || f.show(o);
 const M = 1e6;
 const num = (key: KeysOfType<Inputs, number>, label: string, kind: NumKind, min: number, max: number): NumField => ({ key, label, kind, min, max });
 const bool = (key: KeysOfType<Inputs, boolean>, label: string): BoolField => ({ key, label, kind: 'bool' });
+const DATE_MIN = '1900-01-01', DATE_MAX = '2199-12-31';
 
 export const GROUPS: FieldGroup[] = [
-  { title: 'Timeline', open: true, fields: [
-    num('startYear', 'Start year', 'int', 2020, 2100),
-    num('startAge', 'Age at start', 'int', 16, 100),
+  { title: 'Timeline', open: true, note: I => `The plan starts today, ${fmtDate(I.startDate)}: enter balances as of today. It runs to 31 December of the year you reach the last age.`, fields: [
+    { key: 'birthDate', label: 'Date of birth', kind: 'date', min: DATE_MIN, max: DATE_MAX },
     num('retireAge', 'Retirement age', 'int', 16, 110),
     num('endAge', 'Plan until age', 'int', 17, 110),
   ] },
@@ -108,13 +115,13 @@ export const HOME_SECTIONS: HomeSection[] = [
     { key: 'name', label: 'Name', kind: 'text', maxLength: 40 },
     { key: 'use', label: 'Use', kind: 'sel', options: HOME_USES },
     { key: 'ownedNow', label: 'I own it today', kind: 'bool' },
-    hNum('buyYear', 'Purchase year', 'int', 2020, 2150, bought),
+    { key: 'buyDate', label: 'Purchase date (you take over the home)', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: bought },
     hNum('price', h => (h.ownedNow ? 'Value today' : "Price (today's money)"), 'money', 0, 1000 * M),
     hNum('downPct', 'Down payment (udbetaling)', 'pct', 0, 1, bought),
     hNum('appreciation', 'Home price growth per year', 'pct', -0.1, 0.2),
     hNum('rentIncome', 'Rent received per month', 'money', 0, M, h => h.use === 'rental'),
     { key: 'sell', label: 'Sell it', kind: 'bool' },
-    hNum('sellYear', 'Sale year', 'int', 2020, 2150, h => h.sell),
+    { key: 'sellDate', label: 'Sale date', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: h => h.sell },
   ] },
   { id: 'loans', title: 'Loans', fields: [
     hNum('mortgagePct', 'Realkredit loan (mortgage credit), share of price', 'pct', 0, 1, bought),
@@ -149,6 +156,7 @@ export function fieldError<T>(f: Field<T>, v: unknown): 'type' | 'int' | 'min' |
   if (f.kind === 'bool') return typeof v === 'boolean' ? null : 'type';
   if (f.kind === 'sel') return f.options.some(([o]) => o === v) ? null : 'type';
   if (f.kind === 'text') return typeof v === 'string' && v.trim().length > 0 && v.length <= f.maxLength ? null : 'type';
+  if (f.kind === 'date') return !isIsoDate(v) ? 'type' : v < f.min ? 'min' : v > f.max ? 'max' : null;
   if (typeof v !== 'number' || !Number.isFinite(v)) return 'type';
   if (f.kind === 'int' && !Number.isInteger(v)) return 'int';
   // tolerate float noise from the % conversion (e.g. 7 / 100)
@@ -165,9 +173,10 @@ export const homeKey = (i: number, k: keyof Home) => `homes.${i}.${k}`;
 function homeChecks(I: Inputs, h: Home, i: number): Issue[] {
   const out: Issue[] = [];
   const warn = (keys: (keyof Home)[], msg: string) => out.push({ level: 'warn', keys: keys.map(k => homeKey(i, k)), msg: `${h.name}: ${msg}` });
-  const first = I.startYear, last = I.startYear + I.endAge - I.startAge;
+  const first = I.startDate, last = isoOf(planEnd(I) - 1), span = `${fmtDate(first)}–${fmtDate(last)}`;
   if (!h.ownedNow) {
-    if (h.buyYear < first || h.buyYear > last) warn(['buyYear'], `the purchase year is outside ${first}–${last}, so it is never bought.`);
+    if (h.buyDate < first) warn(['buyDate'], `the purchase date is before today, so it is never bought. If you own it already, tick "I own it today".`);
+    else if (h.buyDate > last) warn(['buyDate'], `the purchase date is after the plan (${span}), so it is never bought.`);
     if (h.downPct + h.mortgagePct > 1 + 1e-9) warn(['downPct', 'mortgagePct'], 'down payment plus realkredit loan is more than 100% of the price: you pay for more than the home costs.');
     if (h.downPct < 0.05 - 1e-9) warn(['downPct'], 'Danish rules require at least 5% udbetaling (down payment) of your own money.');
     const cap = h.use === 'holiday' ? 0.6 : 0.8;
@@ -178,8 +187,8 @@ function homeChecks(I: Inputs, h: Home, i: number): Issue[] {
   if ((h.ownedNow ? h.mortgageDebt > 0 : h.mortgagePct > 0) && h.ioYears >= h.mortgageTerm)
     warn(['ioYears'], 'the interest-only period covers the whole realkredit term, so the loan is never repaid.');
   if (h.sell) {
-    if (!h.ownedNow && h.sellYear <= h.buyYear) warn(['sellYear'], 'the sale year must be after the purchase year, so it is never sold.');
-    else if (h.sellYear < first || h.sellYear > last) warn(['sellYear'], `the sale year is outside ${first}–${last}, so it is never sold.`);
+    if (!h.ownedNow && h.sellDate <= h.buyDate) warn(['sellDate'], 'the sale date must be after the purchase date, so it is never sold.');
+    else if (h.sellDate < first || h.sellDate > last) warn(['sellDate'], `the sale date is outside the plan (${span}), so it is never sold.`);
   }
   return out;
 }
@@ -190,7 +199,9 @@ function homeChecks(I: Inputs, h: Home, i: number): Issue[] {
  */
 export function crossChecks(I: Inputs): Issue[] {
   const out: Issue[] = [];
-  if (I.endAge <= I.startAge) out.push({ level: 'error', keys: ['endAge', 'startAge'], msg: '"Plan until age" must be later than "Age at start".' });
+  const born = dayOf(I.birthDate), today = dayOf(I.startDate);
+  if (born > today) out.push({ level: 'error', keys: ['birthDate'], msg: 'The date of birth is after today.' });
+  else if (I.endAge <= ageOn(born, today)) out.push({ level: 'error', keys: ['endAge', 'birthDate'], msg: `"Plan until age" must be later than your age today (${ageOn(born, today)}).` });
   if (I.retireAge > I.endAge) out.push({ level: 'warn', keys: ['retireAge'], msg: 'Retirement age is after the end of the plan, so retirement is never modelled.' });
   if (I.payoutAge > I.endAge) out.push({ level: 'warn', keys: ['payoutAge'], msg: 'Pension payouts start after the end of the plan, so the pension is never paid out.' });
   I.homes.forEach((h, i) => out.push(...homeChecks(I, h, i)));
@@ -222,13 +233,15 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
   const out = sanitizeObject(src, FIELDS, defaults);
   out.homes = Array.isArray(src.homes) ? src.homes.map((h, i) => sanitizeHome(h, `Home ${i + 1}`)) : defaults.homes.map(h => ({ ...h }));
   if (typeof src.taxSystem === 'string' && src.taxSystem in TAX_SYSTEM_NAMES) out.taxSystem = src.taxSystem as Inputs['taxSystem'];
-  if (crossChecks(out).some(i => i.level === 'error')) { out.startAge = defaults.startAge; out.endAge = defaults.endAge; }
+  if (isIsoDate(src.startDate)) out.startDate = src.startDate;
+  if (crossChecks(out).some(i => i.level === 'error')) { out.birthDate = defaults.birthDate; out.endAge = defaults.endAge; }
   return out;
 }
 
-/** A new home for the "Add a home" button: bought next year, named after its position. */
+/** A new home for the "Add a home" button: bought on 1 January next year, named after its position. */
 export function newHome(I: Inputs): Home {
-  return { ...HOME_DEFAULTS, name: `Home ${I.homes.length + 1}`, buyYear: I.startYear + 1, sellYear: I.startYear + 30 };
+  const y = ymd(dayOf(I.startDate)).y;
+  return { ...HOME_DEFAULTS, name: `Home ${I.homes.length + 1}`, buyDate: `${y + 1}-01-01`, sellDate: `${y + 30}-01-01` };
 }
 
 /**

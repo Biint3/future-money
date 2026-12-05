@@ -7,7 +7,11 @@ export interface Inputs {
   taxSystem: TaxSystemId;
   eurDkk: number;
   // timeline
-  startYear: number; startAge: number; retireAge: number; endAge: number;
+  /** The day the plan starts and the balances below are valid: today, in the app. ISO 'YYYY-MM-DD'. */
+  startDate: string;
+  /** Date of birth, ISO. Ages are birthdays: you retire, draw pensions and end the plan by them. */
+  birthDate: string;
+  retireAge: number; endAge: number;
   // income & pension
   salary: number; salaryGrowth: number;
   pensionOwn: number; pensionEmployer: number;
@@ -29,7 +33,7 @@ export interface Inputs {
   kommune: number; kirke: number; thresholdIndex: number;
   flatIncome: number; flatGains: number;
   // housing
-  /** Rent + utilities per month (today's money), paid in years when you live in no home you own. */
+  /** Rent + utilities per month (today's money), paid on the days you live in no home you own. */
   rent: number;
   /** Homes owned today or bought later, in any number, overlapping allowed. */
   homes: Home[];
@@ -47,9 +51,9 @@ export interface Home {
   name: string;
   use: HomeUse;
   ownedNow: boolean;
-  /** Bought later: purchase year. */
-  buyYear: number;
-  /** Owned now: current market value. Bought later: price in today's money, grown by `appreciation` to the purchase year. */
+  /** Bought later: date you take over the home (overtagelsesdag), ISO. */
+  buyDate: string;
+  /** Owned now: current market value. Bought later: price in today's money, grown by `appreciation` to the purchase date. */
   price: number;
   /** Owned now: what you paid incl. buying costs (taxable gain basis for a rental). */
   basis: number;
@@ -69,8 +73,8 @@ export interface Home {
   landShare: number; grundPromille: number;
   /** Buying costs besides tinglysning (lawyer, fees), today's money. */
   otherClosing: number;
-  /** Selling: at 1 January of sellYear, paying sellCostPct of the value (estate agent, fees). */
-  sell: boolean; sellYear: number; sellCostPct: number;
+  /** Selling: on sellDate (ISO), paying sellCostPct of the value (estate agent, fees). */
+  sell: boolean; sellDate: string; sellCostPct: number;
   /** Rental only: rent received per month, today's money. */
   rentIncome: number;
 }
@@ -114,15 +118,30 @@ export interface TaxSystem {
 /** One home's year. Flows are yearly; balances are at year end. */
 export interface HomeYear {
   owned: boolean; value: number; mortgage: number; bankLoan: number;
+  /** Months of the year it was owned. */
+  months: number;
   interest: number; bidrag: number; principal: number;
   evs: number; grund: number; running: number; rentIncome: number;
   purchaseCash: number; purchasePrice: number; saleNet: number;
-  /** Bought or sold on 1 January of this year. */
+  /** Cash and investments just before the purchase, after any sale the same day. */
+  liquidBefore: number;
+  /** Bought or sold during this year. */
   bought: boolean; sold: boolean;
 }
 
+/**
+ * One calendar year of the plan (the first one starts on the start date). Flows are totals for the
+ * days covered; balances are at the end of the year.
+ */
 export interface YearRow {
-  year: number; age: number; working: boolean; deflator: number;
+  /** Age reached during the year; working: still working on 1 January (or on the start date). */
+  year: number; age: number; working: boolean;
+  /** Months of the year inside the plan: 12, or less in the first year. */
+  months: number;
+  /** Price level of the year's flows (prices and salary move each 1 January), today = 1. */
+  priceIndex: number;
+  /** Price level at the end of the year, for its balances, today = 1. */
+  deflator: number;
   gross: number; salary: number; pensionContrib: number; penPay: number; statePen: number;
   incomeTax: number; am: number; shareTax: number; askTax: number; palTax: number; propTax: number;
   /** Rent + all owned homes' running costs, property taxes, interest, bidrag and repayments. */
@@ -137,8 +156,24 @@ export interface YearRow {
   homes: HomeYear[];
 }
 
+/** Balances at one date (the start, then each month end), for charts. */
+export interface Point {
+  date: string;
+  /** Age in years, with the fraction since the last birthday. */
+  age: number;
+  deflator: number;
+  cash: number; ask: number; depot: number; pension: number; home: number; debt: number; netWorth: number;
+}
+
+export interface PlanEvent { date: string; age: number; kind: 'buy' | 'sell' | 'retire'; name: string }
+
 export interface RunResult {
-  years: YearRow[]; ranOut: number | null;
+  years: YearRow[];
+  /** Age (completed years) when cash and investments first run out, or null. */
+  ranOut: number | null;
+  /** Month-end balances from the start date; only with `{ points: true }`. */
+  points: Point[];
+  events: PlanEvent[];
   /** Largest cash shortfall at the end of a purchase year, and that year (null if none). */
   buyShortfall: number; buyShortfallYear: number | null;
   inputs: Inputs;

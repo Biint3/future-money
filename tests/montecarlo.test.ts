@@ -74,7 +74,7 @@ describe('seeded run', () => {
   });
   it('moves pension with stocks when ρ = 1 and not when ρ = −1', () => {
     // Over 10 years with no contributions: log-growth of ASK vs. pension per seed
-    const base = { ...D, salary: 0, invest: 0, buy: false, cash: 1e7, ask: 1e5, pension: 1e5, endAge: D.startAge + 9, retireAge: 100, payoutAge: 100, sweep: false };
+    const base = { ...D, salary: 0, invest: 0, buy: false, cash: 1e7, ask: 1e5, pension: 1e5, endAge: 39, retireAge: 100, payoutAge: 100, sweep: false };
     const growth = (rho: number) => {
       const s: number[] = [], p: number[] = [];
       for (let seed = 1; seed <= 300; seed++) {
@@ -128,8 +128,8 @@ describe('Monte Carlo summary', () => {
     });
   });
   it("gives today's-money bands as nominal ÷ (1 + inflation)^years", () => {
-    mc.ages.forEach((age, i) => {
-      const defl = Math.pow(1 + D.inflation, age - D.startAge);
+    mc.ages.forEach((_, i) => {
+      const defl = Math.pow(1 + D.inflation, i + 1); // balances at the end of year i, starting 1 January
       expect(mc.real.p50[i] * defl / mc.nominal.p50[i]).toBeCloseTo(1, 12);
     });
   });
@@ -149,7 +149,7 @@ describe('Monte Carlo summary', () => {
   });
   it('varies only the homes when stocks and pension are fixed', () => {
     const m = monteCarlo({ ...D, eqVol: 0, penVol: 0, homeVol: 0.1 }, 100);
-    const i = D.homes[0].buyYear - D.startYear;          // purchase year: the price is fixed then
+    const i = 2028 - 2027;          // purchase year: the price is fixed then
     expect(m.nominal.p90[i - 1] - m.nominal.p10[i - 1]).toBeCloseTo(0, 6);
     expect(m.nominal.p90.at(-1)!).toBeGreaterThan(m.nominal.p10.at(-1)!);
   });

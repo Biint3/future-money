@@ -1,6 +1,6 @@
 // Headline, KPI row and alerts above the charts.
 import { TAX_SYSTEM_NAMES, type McSummary, type Milestones, type RunResult } from '../engine';
-import { esc, fmtPct, type View } from './format';
+import { esc, fmtDate, fmtPct, type View } from './format';
 import { crossChecks } from './schema';
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
@@ -23,7 +23,7 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
   const Y = res.years, I = res.inputs;
   const ret = Y.find(r => r.age === I.retireAge) || Y[Y.length - 1];
   byId('headline').textContent = `${v.money(v.basis(ret, ret.netWorth))} by ${ret.age}${ms.fiAge && ms.fiAge < I.retireAge ? `, work optional from ${ms.fiAge}` : ''}`;
-  byId('subline').textContent = `Net worth at retirement (${v.basisLabel}), ${TAX_SYSTEM_NAMES[I.taxSystem]}. Median market path; the range chart shows 1,000 simulated markets.`;
+  byId('subline').textContent = `Net worth at the end of the year you retire (${v.basisLabel}), ${TAX_SYSTEM_NAMES[I.taxSystem]}, from today (${fmtDate(I.startDate)}). Median market path; the range chart shows 1,000 simulated markets.`;
   const kp: [string, string, string][] = [
     [v.money(ms.atRetire), `Net worth at ${I.retireAge}`, 'kpi'],
     [ms.fiAge ? (ms.fiAge < I.retireAge ? `Age ${ms.fiAge}` : `Age ${ms.fiAge}, after retiring`) : 'Not reached', `Financial independence (${(I.swr * 100).toFixed(1)}% rule)`, 'kpi'],

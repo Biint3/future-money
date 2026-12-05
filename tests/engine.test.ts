@@ -47,7 +47,7 @@ describe('mortgage maths', () => {
 describe('projection', () => {
   const res = run({});
   it('covers start age to end age', () => {
-    expect(res.years[0].age).toBe(EXAMPLE_DEFAULTS.startAge);
+    expect(res.years[0].age).toBe(30); // born 1 January 1997, plan starts 1 January 2027
     expect(res.years.at(-1)!.age).toBe(EXAMPLE_DEFAULTS.endAge);
   });
   it('net worth adds up', () => {
@@ -55,7 +55,7 @@ describe('projection', () => {
   });
   it('pays off the mortgage by the end of its term', () => {
     const h = EXAMPLE_DEFAULTS.homes[0];
-    const end = res.years.find(r => r.year === h.buyYear + h.mortgageTerm);
+    const end = res.years.find(r => r.year === +h.buyDate.slice(0, 4) + h.mortgageTerm);
     expect(end!.mortgage).toBeLessThan(1);
   });
   it('is deterministic without a seed and varies with one', () => {
@@ -65,7 +65,7 @@ describe('projection', () => {
   it('reports milestones', () => {
     const m = milestones(res, true);
     expect(m.peak).toBeGreaterThan(0);
-    expect(m.debtFree).toBeGreaterThan(EXAMPLE_DEFAULTS.startAge);
+    expect(m.debtFree).toBeGreaterThan(30);
   });
   it('flags running out of money when spending is impossible', () => {
     const bad = run({ living: 80000, homes: [] });

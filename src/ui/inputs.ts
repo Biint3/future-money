@@ -1,6 +1,6 @@
 // The input form, rendered from the schema. Values out of bounds are refused with an inline message.
 import type { Home, Inputs } from '../engine';
-import { esc, fmtMoney, formatInput, inputToEngine, parseNumber, unitSymbol } from './format';
+import { esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate, parseNumber, unitSymbol } from './format';
 import { FIELD_BY_KEY, GROUPS, crossChecks, fieldError, labelOf, type Field, type NumField } from './schema';
 import { S, pushHistory, save } from './state';
 import { renderHomes, homeChanged } from './homes';
@@ -14,6 +14,7 @@ export function fieldHtml<T>(f: Field<T>, o: T, id: string): string {
   if (f.kind === 'bool') return `<div class="chk"><input type="checkbox" id="${id}"><label for="${id}">${label}</label></div>`;
   if (f.kind === 'sel') return `<div class="f"><label for="${id}">${label}</label><select id="${id}">${f.options.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select></div>`;
   if (f.kind === 'text') return `<div class="f"><label for="${id}">${label}</label><input id="${id}" maxlength="${f.maxLength}" aria-describedby="e_${id}">${err}</div>`;
+  if (f.kind === 'date') return `<div class="f"><label for="${id}">${label} <span class="u">dd.mm.yyyy</span></label><input id="${id}" placeholder="dd.mm.yyyy" autocomplete="off" aria-describedby="e_${id}">${err}</div>`;
   const unit = unitOf(f);
   return `<div class="f"><label for="${id}">${label}${unit ? ` <span class="u" data-k="${f.kind}">${unit}</span>` : ''}</label><input id="${id}" inputmode="decimal" data-t="${f.kind}" aria-describedby="e_${id}">${err}</div>`;
 }
@@ -24,6 +25,7 @@ export function fillControl<T>(f: Field<T>, v: unknown, id: string): void {
   if (!el) return;
   if (f.kind === 'bool') el.checked = !!v;
   else if (f.kind === 'sel' || f.kind === 'text') { el.value = String(v); setError(id, null); }
+  else if (f.kind === 'date') { el.value = fmtDate(String(v)); setError(id, null); }
   else { el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk); setError(id, null); }
 }
 
@@ -45,6 +47,11 @@ export function readControl<T>(f: Field<T>, el: HTMLInputElement | HTMLSelectEle
   if (f.kind === 'bool') return { v: (el as HTMLInputElement).checked };
   if (f.kind === 'sel') return { v: el.value };
   if (f.kind === 'text') { const t = el.value.trim(); return fieldError(f, t) ? { msg: 'Enter a name.' } : { v: t }; }
+  if (f.kind === 'date') {
+    const d = parseDate(el.value);
+    if (!d) return { msg: 'Enter a date as dd.mm.yyyy, e.g. 01.03.2028.' };
+    return fieldError(f, d) ? { msg: `Enter a date from ${fmtDate(f.min)} to ${fmtDate(f.max)}.` } : { v: d };
+  }
   const n = parseNumber(el.value, f.kind);
   if (!Number.isFinite(n)) return { msg: 'Enter a number.' };
   const v = inputToEngine(n, f.kind, S.cur, S.inp.eurDkk);
@@ -61,17 +68,19 @@ export function commit<T>(next: Inputs, issueKey: string, f: Field<T>, el: HTMLI
   setError(el.id, null);
   pushHistory();
   S.inp = next; save();
-  if (f.kind !== 'bool' && f.kind !== 'sel' && f.kind !== 'text') el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk);
+  if (f.kind === 'date') el.value = fmtDate(v as string);
+  else if (f.kind !== 'bool' && f.kind !== 'sel' && f.kind !== 'text') el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk);
   return true;
 }
 
 export function renderFields(): void {
-  byId('fields').innerHTML = GROUPS.map(g => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.fields.map(f => fieldHtml(f, S.inp, 'f_' + f.key)).join('')}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
+  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.fields.map(f => fieldHtml(f, S.inp, 'f_' + f.key)).join('')}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
   fillFields();
 }
 
 /** Writes the stored values into the form (after load, undo, reset or a currency switch). */
 export function fillFields(): void {
+  GROUPS.forEach((g, gi) => { const n = byId(`gnote${gi}`); if (n && g.note) n.textContent = g.note(S.inp); });
   for (const g of GROUPS) for (const f of g.fields) fillControl(f, S.inp[f.key], 'f_' + f.key);
   document.querySelectorAll<HTMLElement>('.u[data-k=money]').forEach(u => { u.textContent = unitSymbol(S.cur); });
   renderHomes();

@@ -39,6 +39,28 @@ export function fmtDecimal(v: number, max = 2): string {
   return String(+v.toFixed(max)).replace('.', ',');
 }
 
+/** An ISO date shown the Danish way: '2028-03-01' → "01.03.2028". */
+export function fmtDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+}
+
+/**
+ * Reads a typed date, day first: "1.3.2028", "01-03-2028", "01/03/2028", or ISO "2028-03-01".
+ * Returns the ISO date, or null when it is not a real calendar date.
+ */
+export function parseDate(text: string): string | null {
+  const t = String(text).trim();
+  let y: number, mo: number, d: number;
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = /^(\d{1,2})[.\-/ ](\d{1,2})[.\-/ ](\d{4})$/.exec(t))) { d = +m[1]; mo = +m[2]; y = +m[3]; }
+  else return null;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
 /**
  * Parses a typed number, European style. For money and whole numbers a dot is a thousands
  * separator ("700.000"); for percentages and plain decimals a lone dot is a decimal point
@@ -75,22 +97,29 @@ export interface View {
   money: (dkk: number, digits?: number) => string;
   /** Money rounded to 100 kr / 10 €, for monthly amounts. */
   exact: (dkk: number) => string;
-  /** A row's DKK amount in the chosen basis (deflated when real), still DKK. */
-  basis: (r: YearRow, dkk: number) => number;
-  /** A row's DKK amount in the chosen basis and display currency (for chart data). */
-  disp: (r: YearRow, dkk: number) => number;
+  /** A balance in the chosen basis (deflated by the price level on its date when real), still DKK. */
+  basis: (r: { deflator: number }, dkk: number) => number;
+  /** A balance in the chosen basis and display currency (for chart data). */
+  disp: (r: { deflator: number }, dkk: number) => number;
+  /** A year's flow (income, costs, taxes) in the chosen basis: deflated by that year's price level. */
+  flow: (r: YearRow, dkk: number) => number;
+  /** A year's flow in the chosen basis and display currency. */
+  dispFlow: (r: YearRow, dkk: number) => number;
   basisLabel: string;
 }
 
 export function makeView(cur: Currency, real: boolean, eurDkk: number): View {
   const rate = unitRate(cur, eurDkk);
-  const basis = (r: YearRow, x: number) => (real ? x / r.deflator : x);
+  const basis = (r: { deflator: number }, x: number) => (real ? x / r.deflator : x);
+  const flow = (r: YearRow, x: number) => (real ? x / r.priceIndex : x);
   return {
     cur, real, eurDkk, rate,
     money: (dkk, digits) => fmtMoney(dkk, cur, eurDkk, digits),
     exact: dkk => fmtMoneyExact(dkk, cur, eurDkk),
     basis,
     disp: (r, x) => basis(r, x) / rate,
+    flow,
+    dispFlow: (r, x) => flow(r, x) / rate,
     basisLabel: real ? "today's money" : 'nominal',
   };
 }
