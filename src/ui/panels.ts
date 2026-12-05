@@ -9,7 +9,7 @@ export function renderTable(res: RunResult, v: View, mc: McSummary | null): void
   const Y = res.years, I = res.inputs;
   const m = (r: YearRow, x: number) => v.money(v.basis(r, x));
   const cols: [string, (r: YearRow) => string | number][] = [
-    ['Age', r => r.age], ['Year', r => r.year], ['Income', r => m(r, r.gross + r.penPay + r.statePen)],
+    ['Age', r => r.age], ['Year', r => r.year], ['Income', r => m(r, r.gross + r.penPay + r.statePen + r.rentalIncome)],
     ['Taxes', r => m(r, r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax)], ['Housing', r => m(r, r.housing)], ['Living', r => m(r, r.living)],
     ['Invested', r => m(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], ['ASK', r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
     ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)], ['Net worth', r => m(r, r.netWorth)],
@@ -29,6 +29,8 @@ const RULES: [string, string][] = [
   ['Aktieindkomst (share income)', '27% up to 79,400 kr, 42% above'], ['ASK', '17% on yearly gains; cap 174,200 kr (2026), 257,300 kr (2027), 334,300 kr (2028), 514,600 kr from 2029 per the Nov 2026 agreement'],
   ['PAL-skat', '15.3% on yearly pension returns'], ['Ejendomsværdiskat (home value tax)', '5.1‰ of 80% of value up to 10,018,000 kr, 14‰ above'],
   ['Grundskyld', 'Your promille × land value × 80%'], ['Tinglysning (registration fees)', 'Deed 1,850 kr + 0.6%; mortgage 1,825 kr + 1.45%'],
+  ['Selling your home or summer house', 'Gain tax-free (parcelhusreglen / sommerhusreglen) if you have used it yourself and the plot is under 1,400 m²'],
+  ['Letting a home all year', 'Rent minus running costs and grundskyld is personal income with AM-bidrag; loan interest is negative capital income; no ejendomsværdiskat; a sale gain is capital income'],
 ];
 
 /** Model check and rules: static per page load. */
@@ -44,5 +46,5 @@ export function renderStaticPanels(): void {
   </ul>`;
   byId('panelA').innerHTML = `<p>Denmark, 2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group; other countries can be added as new tax modules.</p>
   <div class="scroll"><table><thead><tr><th>Rule</th><th>Value used</th></tr></thead><tbody>${RULES.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, selling the home. State pension is an estimate you can edit.</p>`;
+  <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, the 10,000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>`;
 }

@@ -137,6 +137,6 @@ describe('Monte Carlo summary', () => {
     for (const p of [mc.pLasts, mc.pFi]) { expect(p).toBeGreaterThanOrEqual(0); expect(p).toBeLessThanOrEqual(1); }
   });
   it('reports 0% when spending is impossible in every market', () => {
-    expect(monteCarlo({ ...D, living: 80000, buy: false }, 50).pLasts).toBe(0);
+    expect(monteCarlo({ ...D, living: 80000, homes: [] }, 50).pLasts).toBe(0);
   });
 });

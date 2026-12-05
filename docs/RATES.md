@@ -29,3 +29,17 @@ Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold
 Assumptions that are user inputs, not law: kommuneskat default 23.39% (Copenhagen, verify), state pension 7,000 kr/month from 70 (rough estimate of the basic amount), return and inflation assumptions.
 
 Monte Carlo assumptions (also user inputs, not law): monthly stock and pension returns are lognormal with the median equal to the expected-return input and yearly volatility 16% (stocks) and 11% (pension). The two share one market shock: pension shock = ρ·stock shock + √(1−ρ²)·own noise, with ρ = 0.8 by default, a judgement for a typical Danish markedsrente pension holding mostly equities. No new tax constants.
+
+## Homes other than the one you live in (checked 2026-12-05)
+
+| Rule | Used in the model | Source |
+|---|---|---|
+| Sale of own home | Gain tax-free (parcelhusreglen) | skat.dk, "Salg af ejerbolig" |
+| Sale of a summer house | Gain tax-free if you have used it yourself and the plot is under 1,400 m² (sommerhusreglen) | skat.dk, "Salg af sommerhus/feriebolig"; Juridisk Vejledning C.H.2.1.15.2 |
+| Letting a home you don't live in | Rent minus costs is personal income, with AM-bidrag, as if it were salary; a deficit is deductible. Interest stays negative capital income | skat.dk, "Du udlejer en bolig, som du ikke selv bor i" |
+| Ejendomsværdiskat on a let home | None while let under regnskabsmetoden (the accounting method); a home let all year is modelled with none | tax.dk, Juridisk Vejledning C.H.4.2.5.3 |
+| Ejendomsværdiskat on a summer house | Same rates as a home (assumption, verify) | — |
+| Sale gain on a let home | Capital income (PSL § 4, stk. 1, nr. 14); gain = sale price − selling costs − (price + buying costs) | tax.dk, Juridisk Vejledning C.H.2.1.9.1 |
+| Realkredit lending limit | 80% of value for homes, 60% for summer houses (form warning only; verify) | realkreditlovgivningen (verify) |
+
+Not modelled: the 10,000 kr per year allowance and improvements in the taxable gain, the bundfradragsmetode for short-term letting, ejendomsværdiskat for part-year letting.

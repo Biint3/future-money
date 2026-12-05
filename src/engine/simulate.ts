@@ -1,5 +1,5 @@
-import type { Inputs, RunResult, YearRow } from './types';
-import { DEFAULTS } from './defaults';
+import type { Home, HomeYear, Inputs, RunResult, YearRow } from './types';
+import { DEFAULTS, HOME_DEFAULTS } from './defaults';
 import { getTaxSystem } from './tax';
 
 export function annuity(principal: number, rateY: number, months: number): number {
@@ -44,12 +44,31 @@ export function correlatedShocks(randn: () => number, rho: number): () => [numbe
 
 export interface RunOptions { seed?: number }
 
+/** A home's state during the run. */
+interface HomeState {
+  h: Home; owned: boolean; value: number; mort: number; bank: number;
+  mortPay: number; bankPay: number; ioLeft: number; basis: number;
+}
+
+/** Starts the loans on a home: monthly annuity payments after any interest-only months. */
+function startLoans(s: HomeState, mortMonths: number, ioMonths: number, bankMonths: number): void {
+  s.ioLeft = ioMonths;
+  s.mortPay = annuity(s.mort, s.h.mortgageRate, mortMonths - ioMonths);
+  s.bankPay = annuity(s.bank, s.h.bankRate, bankMonths);
+}
+
+const emptyHomeYear = (): HomeYear => ({
+  owned: false, value: 0, mortgage: 0, bankLoan: 0, interest: 0, bidrag: 0, principal: 0,
+  evs: 0, grund: 0, running: 0, rentIncome: 0, purchaseCash: 0, purchasePrice: 0, saleNet: 0, bought: false, sold: false,
+});
+
 /**
  * Monthly simulation. Without a seed it follows the median market path;
  * with a seed it draws lognormal monthly returns with correlated stock/pension shocks (for Monte Carlo).
  */
 export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const I: Inputs = { ...DEFAULTS, ...inp };
+  I.homes = (I.homes ?? []).map(h => ({ ...HOME_DEFAULTS, ...h }));
   const T = getTaxSystem(I);
   const shocks = opts.seed != null ? correlatedShocks(rngNormal(opts.seed), I.retCorr) : null;
   // Monthly return. Without shocks: the median path. With a shock z: lognormal with the same median.
@@ -61,8 +80,15 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   let cash = I.cash, ask = I.ask, depot = I.depot, pen = I.pension;
   let depotBasis = I.depot, askDepCum = I.ask;
   let askLoss = 0, depotLoss = 0, palLoss = 0;
-  let home = 0, mort = 0, bank = 0, mortPay = 0, bankPay = 0, mortMonthsLeft = 0;
-  let lastNki = 0, ranOut: number | null = null, buyShortfall = 0;
+  let lastNki = 0, ranOut: number | null = null, buyShortfall = 0, buyShortfallYear: number | null = null;
+  const homes: HomeState[] = I.homes.map(h => {
+    const s: HomeState = { h, owned: false, value: 0, mort: 0, bank: 0, mortPay: 0, bankPay: 0, ioLeft: 0, basis: 0 };
+    if (h.ownedNow) {
+      Object.assign(s, { owned: true, value: h.price, mort: h.mortgageDebt, bank: h.bankDebt, basis: h.basis > 0 ? h.basis : h.price });
+      startLoans(s, h.mortgageTerm * 12, h.ioYears * 12, h.bankTerm * 12);
+    }
+    return s;
+  });
   const years: YearRow[] = [];
   const nYears = I.endAge - I.startAge + 1;
 
@@ -84,26 +110,53 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     let penPay = 0;
     if (age >= I.payoutAge && pen > 0) penPay = pen / Math.max(1, I.payoutAge + I.payoutYears - age);
 
-    let purchaseCash = 0;
-    if (I.buy && year === I.buyYear) {
-      home = I.price;
-      mort = I.price * I.mortgagePct;
-      bank = Math.max(0, I.price * (1 - I.downPct) - mort);
-      mortMonthsLeft = I.mortgageTerm * 12;
-      mortPay = annuity(mort, I.mortgageRate, mortMonthsLeft - I.ioYears * 12);
-      bankPay = annuity(bank, I.bankRate, I.bankTerm * 12);
-      purchaseCash = I.price * I.downPct + T.closingCosts(I.price, mort + bank) + I.otherClosing;
-      cash -= purchaseCash;
-    }
-    const owns = home > 0;
-    const ptax = owns ? T.propertyTax(home, home * I.landShare, I.grundPromille, f) : { evs: 0, grund: 0 };
-    const housingFixed = owns
-      ? (I.ownerCosts * 12 + I.utilities * 12) * pi + home * I.maintenance + ptax.evs + ptax.grund
-      : I.rent * 12 * pi;
+    // housing events on 1 January: sales first (their cash can fund a purchase the same year), then purchases
+    const hy = homes.map(emptyHomeYear);
+    let purchaseCash = 0, saleNet = 0, saleGain = 0;
+    homes.forEach((s, i) => {
+      const h = s.h;
+      if (!s.owned || !h.sell || year !== h.sellYear) return;
+      const net = s.value * (1 - h.sellCostPct);
+      hy[i].saleNet = net - s.mort - s.bank; hy[i].sold = true;
+      saleNet += hy[i].saleNet; cash += hy[i].saleNet;
+      if (T.saleGainTaxable(h.use)) saleGain += net - s.basis;
+      Object.assign(s, { owned: false, value: 0, mort: 0, bank: 0, mortPay: 0, bankPay: 0, ioLeft: 0 });
+    });
+    homes.forEach((s, i) => {
+      const h = s.h;
+      if (h.ownedNow || s.owned || year !== h.buyYear) return;
+      const price = h.price * Math.pow(1 + h.appreciation, year - I.startYear);
+      s.owned = true; s.value = price;
+      s.mort = price * h.mortgagePct;
+      s.bank = Math.max(0, price * (1 - h.downPct) - s.mort);
+      startLoans(s, h.mortgageTerm * 12, h.ioYears * 12, h.bankTerm * 12);
+      const costs = T.closingCosts(price, s.mort + s.bank) + h.otherClosing * pi;
+      hy[i].purchaseCash = price * h.downPct + costs; hy[i].purchasePrice = price; hy[i].bought = true;
+      s.basis = price + costs;
+      purchaseCash += hy[i].purchaseCash; cash -= hy[i].purchaseCash;
+    });
+
+    // yearly costs at the start-of-year value; rent only while you live in no home you own
+    const livesInOwnHome = homes.some(s => s.owned && s.h.use === 'home');
+    const rentPaid = livesInOwnHome ? 0 : I.rent * 12 * pi;
+    let housingFixed = rentPaid, propTax = 0, rentalIncome = 0, rentalSurplus = 0;
+    homes.forEach((s, i) => {
+      if (!s.owned) return;
+      const h = s.h;
+      const pt = T.propertyTax(s.value, s.value * h.landShare, h.grundPromille, f, h.use);
+      const running = (h.ownerCosts * 12 + h.utilities * 12) * pi + s.value * h.maintenance;
+      Object.assign(hy[i], { owned: true, evs: pt.evs, grund: pt.grund, running });
+      housingFixed += running + pt.evs + pt.grund; propTax += pt.evs + pt.grund;
+      if (h.use === 'rental') {
+        const inc = h.rentIncome * 12 * pi;
+        hy[i].rentIncome = inc; rentalIncome += inc;
+        rentalSurplus += inc - running - pt.grund; // letting costs are deductible; interest goes to capital income
+      }
+    });
 
     // withhold monthly on an estimate (last year's capital income); true up at year end
-    const taxCtx = (nki: number) => ({ salary: cashSalary, pensionContrib: own + emp, pensionPay: penPay, statePension: statePen, nki, kommune: I.kommune, kirke: I.kirke, f });
-    const est = T.incomeTax(taxCtx(lastNki));
+    const taxCtx = (nki: number) => ({ salary: cashSalary, pensionContrib: own + emp, pensionPay: penPay, statePension: statePen, nki, rentalIncome: rentalSurplus, kommune: I.kommune, kirke: I.kirke, f });
+    const est = T.incomeTax(taxCtx(lastNki + saleGain));
     const netMonthly = (cashSalary + penPay + statePen - est.total) / 12;
 
     const y0 = { ask, depot, pen, askDep: 0, depotDep: 0 };
@@ -133,20 +186,27 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       const re = mRet(I.eqReturn, I.eqVol, z ? z[0] : null), rp = mRet(I.penReturn, I.penVol, z ? z[1] : null);
       ask *= 1 + re; depot *= 1 + re; pen *= 1 + rp;
       if (cash > 0) { const ci = cash * I.cashRate / 12; cash += ci; cashInterest += ci; }
-      if (owns) home *= Math.pow(1 + I.appreciation, 1 / 12);
-
-      cash += netMonthly - living / 12 - housingFixed / 12;
+      cash += netMonthly - living / 12 - housingFixed / 12 + rentalIncome / 12;
       pen += penDeposit / 12 - penPay / 12;
-      if (mort > 0) {
-        const int = mort * I.mortgageRate / 12, bid = mort * I.bidrag / 12;
-        const inIO = (I.mortgageTerm * 12 - mortMonthsLeft) < I.ioYears * 12;
-        const prin = inIO ? 0 : Math.min(mort, Math.max(0, mortPay - int));
-        mort -= prin; mortMonthsLeft--; cash -= int + bid + prin; interestPaid += int + bid; principalPaid += prin;
-      }
-      if (bank > 0) {
-        const int = bank * I.bankRate / 12, prin = Math.min(bank, Math.max(0, bankPay - int));
-        bank -= prin; cash -= int + prin; interestPaid += int; principalPaid += prin;
-      }
+      homes.forEach((s, i) => {
+        if (!s.owned) return;
+        const h = s.h, r = hy[i];
+        s.value *= Math.pow(1 + h.appreciation, 1 / 12);
+        if (s.mort > 0) {
+          const int = s.mort * h.mortgageRate / 12, bid = s.mort * h.bidrag / 12;
+          const prin = s.ioLeft > 0 ? 0 : Math.min(s.mort, Math.max(0, s.mortPay - int));
+          if (s.ioLeft > 0) s.ioLeft--;
+          s.mort -= prin; cash -= int + bid + prin;
+          r.interest += int; r.bidrag += bid; r.principal += prin;
+          interestPaid += int + bid; principalPaid += prin;
+        }
+        if (s.bank > 0) {
+          const int = s.bank * h.bankRate / 12, prin = Math.min(s.bank, Math.max(0, s.bankPay - int));
+          s.bank -= prin; cash -= int + prin;
+          r.interest += int; r.principal += prin;
+          interestPaid += int; principalPaid += prin;
+        }
+      });
       const buffer = I.bufferMonths * (living + housingFixed) / 12;
       if (investPlan > 0) { const amt = Math.min(investPlan / 12, Math.max(0, cash - buffer)); cash -= amt; putInvest(amt); }
       if (cash < 0) cash += takeInvest(-cash);
@@ -162,23 +222,28 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const shareTax = T.shareIncomeTax(sNet, f);
     const pNet = (pen - y0.pen - penDeposit + penPay) - palLoss; palLoss = Math.max(0, -pNet);
     const palTax = T.pensionReturnTax(pNet); pen -= palTax;
-    const nki = cashInterest - interestPaid;
-    const act = T.incomeTax(taxCtx(nki));
+    const nki = cashInterest - interestPaid; // recurring part; a sale gain is one-off
+    const act = T.incomeTax(taxCtx(nki + saleGain));
     cash -= shareTax + (act.total - est.total); lastNki = nki;
     if (cash < 0) cash += takeInvest(-cash);
-    if (I.buy && year === I.buyYear && cash < 0) buyShortfall = -cash;
+    if (purchaseCash > 0 && cash < 0 && -cash > buyShortfall) { buyShortfall = -cash; buyShortfallYear = year; }
     if (pen < 0) pen = 0;
 
+    let home = 0, mort = 0, bank = 0;
+    homes.forEach((s, i) => {
+      Object.assign(hy[i], { value: s.value, mortgage: s.mort, bankLoan: s.bank });
+      home += s.value; mort += s.mort; bank += s.bank;
+    });
     const debt = mort + bank, equity = home - debt;
     years.push({
       year, age, working, deflator: pi,
       gross: salary + emp, salary, pensionContrib: own + emp, penPay, statePen,
-      incomeTax: act.total, am: act.am, shareTax, askTax, palTax, propTax: ptax.evs + ptax.grund,
-      housing: housingFixed + interestPaid + principalPaid, interestPaid, principalPaid,
-      living, invested: investedYear, withdrawn: withdrawnYear, purchaseCash,
+      incomeTax: act.total, am: act.am, shareTax, askTax, palTax, propTax,
+      housing: housingFixed + interestPaid + principalPaid, interestPaid, principalPaid, rentPaid, rentalIncome,
+      living, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
       cash, ask, depot, pension: pen, home, mortgage: mort, bankLoan: bank, debt, equity,
-      netWorth: cash + ask + depot + pen + equity, liquid: cash + ask + depot,
+      netWorth: cash + ask + depot + pen + equity, liquid: cash + ask + depot, homes: hy,
     });
   }
-  return { years, ranOut, buyShortfall, inputs: I };
+  return { years, ranOut, buyShortfall, buyShortfallYear, inputs: I };
 }

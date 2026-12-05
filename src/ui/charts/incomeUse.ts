@@ -21,7 +21,7 @@ export function incomeUseKeys(): string {
 export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
   const Y = res.years, C = palette();
   const ucol = COLOUR_INDEX.map(i => C.s[i]);
-  const inc = Y.map(r => r.gross + r.penPay + r.statePen);
+  const inc = Y.map(r => r.gross + r.penPay + r.statePen + r.rentalIncome);
   const spent = (r: YearRow) => USES.slice(0, 4).reduce((s, [, g]) => s + g!(r), 0);
   const data = USES.map(([, fn]) => Y.map((r, i) => v.disp(r, fn ? fn(r) : inc[i] - spent(r))));
   const narrow = chart.getDom().clientWidth < 520;

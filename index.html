@@ -74,6 +74,17 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .btn{font:600 14px Overpass,sans-serif;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:6px;padding:9px 12px;min-height:40px;cursor:pointer}
 .btn:hover{background:var(--sea)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hcard{border:1px solid var(--rule);border-radius:8px;padding:4px 10px 8px;margin:10px 0;background:var(--bg)}
+.hhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.hhead .f{grid-template-columns:minmax(0,1fr)}.hhead .f label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hhead .f input{text-align:left;font-weight:800;font-size:17px}
+.legend .hcard details{border-bottom:0;border-top:1px solid var(--rule);padding:4px 0}
+.hcard summary{font-weight:600;font-size:15px}
+.hcard .f:has(select){grid-template-columns:minmax(0,1fr) 172px}
+.hsum{display:block;font-weight:400;font-size:13px;color:var(--mute);margin:2px 0 0 0}
+.btn.small{min-height:36px;padding:6px 10px;font-size:13px}
+.hread:empty{display:none}
+.hread{font-size:13px;margin:6px 0;padding:8px 10px;border-radius:6px;background:var(--panel);border:1px solid var(--rule)}
 </style>
 <div class="wrap main">
 <aside class="legend" id="legend" aria-label="Assumptions">

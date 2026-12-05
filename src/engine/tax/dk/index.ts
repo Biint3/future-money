@@ -8,8 +8,10 @@ export const DK: TaxSystem = {
 
   incomeTax(c: IncomeTaxContext) {
     const f = c.f, k = c.kommune + c.kirke;
-    const am = R.am * c.salary;
-    const pi = c.salary - am + c.pensionPay + c.statePension; // personlig indkomst
+    // Letting surplus is personal income and pays AM-bidrag like salary; a deficit is deductible (skat.dk).
+    const rental = c.rentalIncome ?? 0;
+    const am = R.am * (c.salary + Math.max(0, rental));
+    const pi = c.salary + rental - am + c.pensionPay + c.statePension; // personlig indkomst
     const workBase = c.salary + c.pensionContrib;
     const ligning = c.salary > 0
       ? Math.min(R.bfPct * workBase, R.bfMax * f) + Math.min(R.jobPct * Math.max(0, workBase - R.jobFloor * f), R.jobMax * f)
@@ -42,12 +44,16 @@ export const DK: TaxSystem = {
   },
   pensionReturnTax: gain => Math.max(0, gain) * R.pal,
   pensionDepositFactor: () => 1 - R.am, // AM-bidrag is withheld on employer-scheme contributions
-  propertyTax(value, landValue, grundPromille, f) {
+  propertyTax(value, landValue, grundPromille, f, use = 'home') {
     const a = value * R.assessFactor, g = R.evsGr * f;
-    const evs = R.evsLow * Math.min(a, g) + R.evsHigh * Math.max(0, a - g);
+    // No ejendomsværdiskat while a home is let out (regnskabsmetoden); summer houses pay it like homes.
+    const evs = use === 'rental' ? 0 : R.evsLow * Math.min(a, g) + R.evsHigh * Math.max(0, a - g);
     const grund = landValue * R.assessFactor * grundPromille / 1000;
     return { evs, grund };
   },
+  // Parcelhusreglen / sommerhusreglen: own home and own-use summer house sell tax-free
+  // (plot under 1,400 m²). A rental's gain is capital income.
+  saleGainTaxable: use => use === 'rental',
   closingCosts(price, loan) {
     return R.tinglysSkoede[0] + R.tinglysSkoede[1] * price + (loan > 0 ? R.tinglysPant[0] + R.tinglysPant[1] * loan : 0);
   },

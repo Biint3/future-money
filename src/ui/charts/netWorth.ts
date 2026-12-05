@@ -10,6 +10,21 @@ export function netWorthKeys(): string {
   return ACCOUNTS.map(([n], i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Total</span>`;
 }
 
+/** Vertical lines for retirement and each home bought or sold in the plan, one line per age. */
+export function eventLines(res: RunResult): { xAxis: string; label: { formatter: string } }[] {
+  const I = res.inputs, at = new Map<number, string[]>();
+  const add = (age: number, text: string) => { if (age >= I.startAge && age <= I.endAge) at.set(age, [...(at.get(age) ?? []), text]); };
+  add(I.retireAge, 'Retire');
+  I.homes.forEach((h, i) => {
+    res.years.forEach(r => {
+      const y = r.homes[i];
+      if (y.sold) add(r.age, `Sell ${h.name}`);
+      if (y.bought) add(r.age, `Buy ${h.name}`);
+    });
+  });
+  return [...at].map(([age, t]) => ({ xAxis: String(age), label: { formatter: t.join(' · ') } }));
+}
+
 export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v: View): void {
   const Y = res.years, I = res.inputs, C = palette();
   const val = (r: YearRow, k: keyof YearRow) => v.disp(r, r[k] as number);
@@ -18,8 +33,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   if (ms.fiAge) mk.push({ name: 'Financial independence', coord: [String(ms.fiAge), total[ms.fiAge - I.startAge]] });
   if (ms.millionEur) mk.push({ name: '1 M€', coord: [String(ms.millionEur), total[ms.millionEur - I.startAge]] });
   if (ms.debtFree) mk.push({ name: 'Debt-free', coord: [String(ms.debtFree), total[ms.debtFree - I.startAge]] });
-  const vlines: { xAxis: string; label: { formatter: string } }[] = [{ xAxis: String(I.retireAge), label: { formatter: 'Retire' } }];
-  if (I.buy && I.buyYear >= I.startYear) vlines.push({ xAxis: String(I.startAge + I.buyYear - I.startYear), label: { formatter: 'Buy home' } });
+  const vlines = eventLines(res);
   const narrow = chart.getDom().clientWidth < 520;
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
@@ -42,7 +56,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
       {
         name: 'Total', type: 'line', symbol: 'none', lineStyle: { width: 2.5, color: C.ink }, itemStyle: { color: C.ink }, data: total,
         markPoint: { symbol: 'circle', symbolSize: 10, itemStyle: { color: C.route, borderColor: C.bg, borderWidth: 2 }, label: { position: 'left', distance: 8, color: C.ink, fontSize: 12, formatter: (p: { name: string }) => p.name }, data: mk },
-        markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.mute, fontSize: 12, position: 'end' }, data: vlines },
+        markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.mute, fontSize: 12, position: 'insideEndTop' }, data: vlines },
       },
     ],
   };

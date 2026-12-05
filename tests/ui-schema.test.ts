@@ -1,28 +1,35 @@
 import { describe, it, expect } from 'vitest';
-import { EXAMPLE_DEFAULTS, type Inputs } from '../src/engine';
-import { FIELDS, FIELD_BY_KEY, crossChecks, fieldError, sanitizeInputs, type NumField } from '../src/ui/schema';
+import { EXAMPLE_DEFAULTS, HOME_DEFAULTS, type Home, type Inputs } from '../src/engine';
+import { FIELDS, FIELD_BY_KEY, HOME_FIELDS, HOME_FIELD_BY_KEY, crossChecks, fieldError, sanitizeInputs, type Field, type NumField } from '../src/ui/schema';
 import { fmtMoney, formatInput, inputToEngine, parseNumber } from '../src/ui/format';
 
 const D = EXAMPLE_DEFAULTS;
 const numField = (k: keyof Inputs) => FIELD_BY_KEY.get(k) as NumField;
+const homeField = (k: keyof Home) => HOME_FIELD_BY_KEY.get(k) as NumField<Home>;
+const withHome = (over: Partial<Home>, I: Partial<Inputs> = {}): Inputs => ({ ...D, ...I, homes: [{ ...HOME_DEFAULTS, ...over }] });
+const keysOf = (I: Inputs) => crossChecks(I).map(i => i.keys);
 
 describe('field schema', () => {
-  it('covers every input except the tax system (chosen in the header) exactly once', () => {
+  it('covers every input exactly once (tax system in the header, homes in their cards)', () => {
     const keys = FIELDS.map(f => f.key).sort();
-    const expected = (Object.keys(D) as (keyof Inputs)[]).filter(k => k !== 'taxSystem').sort();
+    const expected = (Object.keys(D) as (keyof Inputs)[]).filter(k => k !== 'taxSystem' && k !== 'homes').sort();
     expect(keys).toEqual(expected);
+    expect(HOME_FIELDS.map(f => f.key).sort()).toEqual(Object.keys(HOME_DEFAULTS).sort());
   });
   it('accepts every example default', () => {
     for (const f of FIELDS) expect([f.key, fieldError(f, D[f.key])]).toEqual([f.key, null]);
+    for (const f of HOME_FIELDS) expect([f.key, fieldError(f as Field<Home>, HOME_DEFAULTS[f.key])]).toEqual([f.key, null]);
     expect(crossChecks(D)).toEqual([]);
   });
   it('has min below max on every numeric field', () => {
-    for (const f of FIELDS) if ('min' in f) expect(f.min).toBeLessThan(f.max);
+    for (const f of [...FIELDS, ...HOME_FIELDS]) if ('min' in f) expect(f.min).toBeLessThan(f.max);
   });
   it('rejects out-of-bounds, non-integer and wrongly typed values', () => {
-    expect(fieldError(numField('downPct'), 1.01)).toBe('max');
-    expect(fieldError(numField('downPct'), -0.01)).toBe('min');
-    expect(fieldError(numField('downPct'), 1)).toBeNull();
+    expect(fieldError(homeField('downPct'), 1.01)).toBe('max');
+    expect(fieldError(homeField('downPct'), -0.01)).toBe('min');
+    expect(fieldError(homeField('downPct'), 1)).toBeNull();
+    expect(fieldError(HOME_FIELD_BY_KEY.get('name')!, '  ')).toBe('type');
+    expect(fieldError(HOME_FIELD_BY_KEY.get('use')!, 'rental')).toBeNull();
     expect(fieldError(numField('retireAge'), 64.5)).toBe('int');
     expect(fieldError(numField('salary'), NaN)).toBe('type');
     expect(fieldError(FIELD_BY_KEY.get('sweep')!, 'yes')).toBe('type');
@@ -39,29 +46,38 @@ describe('cross-field checks', () => {
   it('refuses a plan that ends before it starts', () => {
     expect(crossChecks({ ...D, endAge: 30, startAge: 30 })[0]).toMatchObject({ level: 'error', keys: ['endAge', 'startAge'] });
   });
-  it('warns about a purchase outside the plan years', () => {
+  it('warns about a purchase or sale outside the plan years', () => {
     // plan runs 2027 + (90 − 30) = 2087
-    expect(crossChecks({ ...D, buyYear: 2026 }).map(i => i.keys)).toEqual([['buyYear']]);
-    expect(crossChecks({ ...D, buyYear: 2087 })).toEqual([]);
-    expect(crossChecks({ ...D, buyYear: 2088 }).map(i => i.keys)).toEqual([['buyYear']]);
-    expect(crossChecks({ ...D, buyYear: 2026, buy: false })).toEqual([]);
+    expect(keysOf(withHome({ buyYear: 2026 }))).toEqual([['homes.0.buyYear']]);
+    expect(keysOf(withHome({ buyYear: 2087 }))).toEqual([]);
+    expect(keysOf(withHome({ buyYear: 2088 }))).toEqual([['homes.0.buyYear']]);
+    expect(keysOf(withHome({ buyYear: 2026, ownedNow: true }))).toEqual([]);
+    expect(keysOf(withHome({ sell: true, sellYear: 2028, buyYear: 2028 }))).toEqual([['homes.0.sellYear']]);
+    expect(keysOf(withHome({ sell: true, sellYear: 2090 }))).toEqual([['homes.0.sellYear']]);
   });
-  it('warns when down payment and loan exceed the price, and on the 5% / 80% rules', () => {
-    expect(crossChecks({ ...D, downPct: 0.25 }).map(i => i.keys)).toEqual([['downPct', 'mortgagePct']]);
-    expect(crossChecks({ ...D, downPct: 0.04, mortgagePct: 0.8 }).map(i => i.keys)).toEqual([['downPct']]);
-    expect(crossChecks({ ...D, downPct: 0.1, mortgagePct: 0.85 }).map(i => i.keys)).toEqual([['mortgagePct']]);
+  it('warns when down payment and loan exceed the price, and on the 5% / 80% / 60% rules', () => {
+    expect(keysOf(withHome({ downPct: 0.25 }))).toEqual([['homes.0.downPct', 'homes.0.mortgagePct']]);
+    expect(keysOf(withHome({ downPct: 0.04, mortgagePct: 0.8 }))).toEqual([['homes.0.downPct']]);
+    expect(keysOf(withHome({ downPct: 0.1, mortgagePct: 0.85 }))).toEqual([['homes.0.mortgagePct']]);
+    expect(keysOf(withHome({ downPct: 0.3, mortgagePct: 0.7, use: 'holiday' }))).toEqual([['homes.0.mortgagePct']]);
   });
-  it('warns when the interest-only period covers the whole term', () => {
-    expect(crossChecks({ ...D, ioYears: 30, mortgageTerm: 30 }).map(i => i.keys)).toEqual([['ioYears']]);
-    expect(crossChecks({ ...D, ioYears: 10, mortgageTerm: 30 })).toEqual([]);
+  it('warns when the interest-only period covers the whole term, or loans exceed the value', () => {
+    expect(keysOf(withHome({ ioYears: 30, mortgageTerm: 30 }))).toEqual([['homes.0.ioYears']]);
+    expect(keysOf(withHome({ ioYears: 10, mortgageTerm: 30 }))).toEqual([]);
+    expect(keysOf(withHome({ ownedNow: true, price: 1e6, mortgageDebt: 9e5, bankDebt: 2e5 }))).toEqual([['homes.0.mortgageDebt', 'homes.0.bankDebt']]);
+  });
+  it('names the home in its messages', () => {
+    expect(crossChecks(withHome({ name: 'Cabin', buyYear: 2000 }))[0].msg).toMatch(/^Cabin: /);
   });
 });
 
 describe('sanitizing saved inputs', () => {
   it('keeps valid values, replaces invalid ones with defaults and drops unknown keys', () => {
-    const s = sanitizeInputs({ salary: 700000, downPct: 3, retireAge: '60', taxSystem: 'flat', bogus: 1 }, D);
+    const s = sanitizeInputs({ salary: 700000, retireAge: '60', taxSystem: 'flat', bogus: 1, homes: [{ name: 'Flat', downPct: 3, price: 2e6, extra: 1 }, 'junk'] }, D);
     expect(s.salary).toBe(700000);
-    expect(s.downPct).toBe(D.downPct);
+    expect(s.homes).toHaveLength(2);
+    expect(s.homes[0]).toEqual({ ...HOME_DEFAULTS, name: 'Flat', price: 2e6 });
+    expect(s.homes[1]).toEqual({ ...HOME_DEFAULTS, name: 'Home 2' });
     expect(s.retireAge).toBe(D.retireAge);
     expect(s.taxSystem).toBe('flat');
     expect('bogus' in s).toBe(false);
@@ -69,6 +85,11 @@ describe('sanitizing saved inputs', () => {
   it('falls back to default ages when the saved ones cannot run', () => {
     const s = sanitizeInputs({ startAge: 95, endAge: 90 }, D);
     expect([s.startAge, s.endAge]).toEqual([D.startAge, D.endAge]);
+  });
+  it('migrates the old single purchase', () => {
+    const s = sanitizeInputs({ buy: true, buyYear: 2027, startYear: 2027, price: 2e6, downPct: 0.1 }, D);
+    expect(s.homes).toEqual([{ ...HOME_DEFAULTS, name: 'Home 1', buyYear: 2027, price: 2e6, downPct: 0.1 }]);
+    expect(sanitizeInputs({ buy: false }, D).homes).toEqual([]);
   });
   it('returns defaults for garbage', () => {
     expect(sanitizeInputs(null, D)).toEqual(D);

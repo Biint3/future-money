@@ -7,11 +7,11 @@ export interface Milestones {
 
 /**
  * Financial independence: the first age at which liquid investments × safe withdrawal rate cover
- * retirement-level spending plus housing running costs. Null if never reached.
+ * retirement-level spending plus housing running costs net of rent received. Null if never reached.
  */
 export function fiAgeOf(res: RunResult): number | null {
   const I = res.inputs;
-  const fi = res.years.find(r => (r.ask + r.depot) * I.swr >= (r.living / (r.working ? 1 : I.retireSpend)) * I.retireSpend + (r.housing - r.principalPaid));
+  const fi = res.years.find(r => (r.ask + r.depot) * I.swr >= (r.living / (r.working ? 1 : I.retireSpend)) * I.retireSpend + (r.housing - r.principalPaid - r.rentalIncome));
   return fi ? fi.age : null;
 }
 

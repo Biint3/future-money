@@ -1,4 +1,13 @@
-import type { Inputs } from './types';
+import type { Home, Inputs } from './types';
+
+/** Template for a new home: an apartment bought in 2028 with 5% down, 80% realkredit and a bank loan for the rest. */
+export const HOME_DEFAULTS: Home = {
+  name: 'Home 1', use: 'home', ownedNow: false, buyYear: 2028,
+  price: 3500000, basis: 0, downPct: 0.05, mortgagePct: 0.8, mortgageDebt: 0, bankDebt: 0,
+  mortgageRate: 0.04, bidrag: 0.008, mortgageTerm: 30, ioYears: 0, bankRate: 0.06, bankTerm: 15,
+  appreciation: 0.025, ownerCosts: 3500, utilities: 1200, maintenance: 0.005, landShare: 0.2, grundPromille: 5.1,
+  otherClosing: 40000, sell: false, sellYear: 2060, sellCostPct: 0.02, rentIncome: 0,
+};
 
 /**
  * Example inputs (DKK). These are round sample figures, not anyone's real finances:
@@ -17,10 +26,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   inflation: 0.025, eqReturn: 0.07, eqVol: 0.16, penReturn: 0.055, penVol: 0.11, cashRate: 0.01, swr: 0.035, retCorr: 0.8,
   kommune: 0.2339, kirke: 0, thresholdIndex: 0.025,
   flatIncome: 0.37, flatGains: 0.17,
-  buy: true, buyYear: 2028, price: 3500000, downPct: 0.05, mortgagePct: 0.8,
-  mortgageRate: 0.04, bidrag: 0.008, mortgageTerm: 30, ioYears: 0,
-  bankRate: 0.06, bankTerm: 15, appreciation: 0.025,
-  ownerCosts: 3500, maintenance: 0.005, utilities: 1200, landShare: 0.2, grundPromille: 5.1, otherClosing: 40000,
+  homes: [{ ...HOME_DEFAULTS }],
 };
 
 // Optional local override, never committed.

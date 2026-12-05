@@ -28,7 +28,7 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
     [v.money(ms.atRetire), `Net worth at ${I.retireAge}`, 'kpi'],
     [ms.fiAge ? (ms.fiAge < I.retireAge ? `Age ${ms.fiAge}` : `Age ${ms.fiAge}, after retiring`) : 'Not reached', `Financial independence (${(I.swr * 100).toFixed(1)}% rule)`, 'kpi'],
     [ms.millionEur ? `Age ${ms.millionEur}` : 'Not reached', 'Net worth passes 1 M€', 'kpi'],
-    [ms.debtFree ? `Age ${ms.debtFree}` : (I.buy ? 'After ' + I.endAge : 'No loans'), 'Debt-free', 'kpi'],
+    [ms.debtFree ? `Age ${ms.debtFree}` : (I.homes.length ? 'After ' + I.endAge : 'No loans'), 'Debt-free', 'kpi'],
     [ms.ranOut ? `Age ${ms.ranOut}` : `Past ${I.endAge}`, 'Money lasts until (median market)', 'kpi'],
     ...mcKpis(mc, I.endAge),
   ];
@@ -36,7 +36,7 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
 
   const al: string[] = [];
   if (res.ranOut) al.push(`Cash and investments run out at age ${res.ranOut}. Lower spending, retire later or save more.`);
-  if (res.buyShortfall > 0) al.push(`The home purchase in ${I.buyYear} needs ${v.money(res.buyShortfall)} more cash than you have, so the model goes into overdraft.`);
+  if (res.buyShortfall > 0) al.push(`The home purchase in ${res.buyShortfallYear} needs ${v.money(res.buyShortfall)} more cash than you have, so the model goes into overdraft.`);
   const lowCash = Y.find(r => r.working && r.cash < 0);
   if (lowCash && !res.buyShortfall) al.push(`Cash goes negative at age ${lowCash.age}: spending exceeds income and investments.`);
   for (const w of crossChecks(I)) if (w.level === 'warn') al.push(w.msg);
