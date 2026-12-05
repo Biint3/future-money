@@ -6,7 +6,19 @@ import type { Palette } from './charts/theme';
 
 /** Inclusive calendar years shown; null = the whole plan. */
 export interface ZoomRange { from: number; to: number }
-export const Z: { r: ZoomRange | null } = { r: null };
+const ZKEY = 'nw-proj-zoom';
+export const Z: { r: ZoomRange | null } = { r: loadRange() };
+
+/** The range is kept in this browser between visits. */
+function loadRange(): ZoomRange | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(ZKEY) || 'null');
+    return r && Number.isInteger(r.from) && Number.isInteger(r.to) && r.to >= r.from ? { from: r.from, to: r.to } : null;
+  } catch { return null; }
+}
+export function saveRange(): void {
+  try { if (Z.r) localStorage.setItem(ZKEY, JSON.stringify(Z.r)); else localStorage.removeItem(ZKEY); } catch { /* blocked */ }
+}
 
 /** The calendar year a month-end point closes (a 1 January point is the previous year's end). */
 export const pointYear = (p: Point, i: number) => +(i === 0 ? p.date : isoOf(dayOf(p.date) - 1)).slice(0, 4);
@@ -47,7 +59,7 @@ export function dataZoom(C: Palette, years: number[], monthly: boolean, slider: 
   // on phones the plot keeps normal scrolling; the slider and the buttons still zoom
   if (!narrow) out.push({ type: 'inside', xAxisIndex: 0, ...idx, zoomOnMouseWheel: 'ctrl', moveOnMouseWheel: false, moveOnMouseMove: true, preventDefaultMouseMove: false, filterMode: 'filter' });
   if (slider) out.push({
-    type: 'slider', xAxisIndex: 0, ...idx, height: 18, bottom: 6, brushSelect: false, showDetail: false, filterMode: 'filter',
+    type: 'slider', xAxisIndex: 0, ...idx, height: 26, bottom: 4, brushSelect: false, showDetail: false, filterMode: 'filter',
     borderColor: C.rule, backgroundColor: 'transparent', fillerColor: 'rgba(128,128,128,0.18)',
     dataBackground: { lineStyle: { color: C.mute, width: 1 }, areaStyle: { color: C.rule, opacity: 0.4 } },
     selectedDataBackground: { lineStyle: { color: C.ink, width: 1 }, areaStyle: { color: C.mute, opacity: 0.3 } },
@@ -67,8 +79,8 @@ export function renderZoomBar(first: number, last: number, retireYear: number | 
   box.innerHTML = `<span class="zl">Show</span>
     ${preset('all', 'Whole plan', !r)}${preset('5', 'Next 5 years', is(first, Math.min(last, first + 4)))}${preset('10', 'Next 10 years', is(first, Math.min(last, first + 9)))}
     ${ret ? preset('ret', 'Around retirement', is(Math.max(first, retireYear! - 5), Math.min(last, retireYear! + 5))) : ''}
-    <label>from <select id="zFrom">${opts(r ? r.from : first)}</select></label><label>to <select id="zTo">${opts(r ? r.to : last)}</select></label>
-    <span class="zl zhint">Or drag the slider under the chart${matchMedia('(pointer: coarse)').matches ? '' : ' (Ctrl + scroll on the chart zooms)'}. Applies to all three charts.</span>`;
+    <label>from <select id="zFrom">${opts(r ? r.from : first)}</select></label><label>to <select id="zTo">${opts(r ? r.to : last)}</select></label>`;
+  box.title = `Applies to all three charts. You can also drag the slider under the chart${matchMedia('(pointer: coarse)').matches ? '' : ', or Ctrl + scroll on it'}.`;
 }
 
 /** "Showing 2030–2040" lines on the other charts, with a button back to the whole plan. */
@@ -83,8 +95,10 @@ export function renderZoomNotes(): void {
 /** A preset or the year boxes changed. Returns the new range (null = whole plan), or undefined if nothing applies. */
 export function zoomControl(t: HTMLElement, first: number, last: number, retireYear: number | null): ZoomRange | null | undefined {
   const z = t.closest<HTMLElement>('[data-z]')?.dataset.z;
+  // at least two years in view: one year draws as a flat band with two ticks
   const clamp = (f: number, to: number): ZoomRange | null => {
-    f = Math.max(first, Math.min(last, f)); to = Math.max(f, Math.min(last, to));
+    f = Math.max(first, Math.min(last, f)); to = Math.max(f + 1, Math.min(last, to));
+    if (to > last) { to = last; f = Math.max(first, last - 1); }
     return f <= first && to >= last ? null : { from: f, to };
   };
   if (z === 'all') return null;

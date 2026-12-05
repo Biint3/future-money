@@ -16,7 +16,7 @@ import { McRunner } from './mc';
 import { Cloud, type CloudStatus } from './cloud';
 import { renderCheckInForm, renderTrack, trackClick } from './trackPanel';
 import { renderToday } from './today';
-import { Z, pointYear, rangeFromIndices, renderZoomBar, renderZoomNotes, zoomControl } from './zoom';
+import { Z, pointYear, rangeFromIndices, renderZoomBar, renderZoomNotes, saveRange, zoomControl } from './zoom';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -90,7 +90,7 @@ const zoomTo = (t: HTMLElement) => {
   if (!last) return;
   const r = zoomControl(t, ...planYears(last.res));
   if (r === undefined) return;
-  Z.r = r; update();
+  Z.r = r; saveRange(); update();
 };
 byId('zoombar').addEventListener('click', e => zoomTo(e.target as HTMLElement));
 byId('zoombar').addEventListener('change', e => zoomTo(e.target as HTMLElement));
@@ -102,7 +102,7 @@ function onChartZoom(): void {
   if (!dz || dz.startValue === undefined || dz.endValue === undefined) return;
   const r = rangeFromIndices(last.res.points.map(pointYear), dz.startValue, dz.endValue, true);
   if (JSON.stringify(r) === JSON.stringify(Z.r)) return;
-  Z.r = r;
+  Z.r = r; saveRange();
   if (zoomTimer) clearTimeout(zoomTimer);
   zoomTimer = setTimeout(update, 250);
 }

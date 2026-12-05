@@ -24,14 +24,14 @@ export function renderTable(res: RunResult, v: View, mc: McSummary | null): void
 }
 
 const RULES: [string, string][] = [
-  ['AM-bidrag', '8% of salary and of employer-scheme pension contributions'], ['Bundskat (bottom-bracket tax)', '12.01% above personfradrag 54,100 kr'],
-  ['Mellemskat (middle bracket)', '7.5% above 641,200 kr'], ['Topskat', '7.5% above 777,900 kr'], ['Top-topskat', '5% above 2,592,700 kr'],
-  ['Beskæftigelsesfradrag (employment deduction)', '12.75%, max 63,300 kr; jobfradrag 4.5% above 235,200 kr, max 3,100 kr'],
-  ['Negative capital income', 'Deducted at the municipal rate, plus 8% extra on the first 50,000 kr'],
-  ['Aktieindkomst (share income)', '27% up to 79,400 kr, 42% above'], ['ASK', '17% on yearly gains; cap 174,200 kr (2026), 257,300 kr (2027), 334,300 kr (2028), 514,600 kr from 2029 per the Nov 2026 agreement'],
-  ['PAL-skat', '15.3% on yearly pension returns'], ['Ejendomsværdiskat (home value tax)', '5.1‰ of 80% of value up to 10,018,000 kr, 14‰ above'],
-  ['Grundskyld', 'Your promille × land value × 80%'], ['Tinglysning (registration fees)', 'Deed 1,850 kr + 0.6%; mortgage 1,825 kr + 1.45%'],
-  ['Selling your home or summer house', 'Gain tax-free (parcelhusreglen / sommerhusreglen) if you have used it yourself and the plot is under 1,400 m²'],
+  ['AM-bidrag', '8% of salary and of employer-scheme pension contributions'], ['Bundskat (bottom-bracket tax)', '12,01% above personfradrag 54.100 kr'],
+  ['Mellemskat (middle bracket)', '7,5% above 641.200 kr'], ['Topskat', '7,5% above 777.900 kr'], ['Top-topskat', '5% above 2.592.700 kr'],
+  ['Beskæftigelsesfradrag (employment deduction)', '12,75%, max 63.300 kr; jobfradrag 4,5% above 235.200 kr, max 3.100 kr'],
+  ['Negative capital income', 'Deducted at the municipal rate, plus 8% extra on the first 50.000 kr'],
+  ['Aktieindkomst (share income)', '27% up to 79.400 kr, 42% above'], ['ASK', '17% on yearly gains; cap 174.200 kr (2026), 257.300 kr (2027), 334.300 kr (2028), 514.600 kr from 2029 per the Nov 2026 agreement'],
+  ['PAL-skat', '15,3% on yearly pension returns'], ['Ejendomsværdiskat (home value tax)', '5,1‰ of 80% of value up to 10.018.000 kr, 14‰ above'],
+  ['Grundskyld', 'Your promille × land value × 80%'], ['Tinglysning (registration fees)', 'Deed 1.850 kr + 0,6%; mortgage 1.825 kr + 1,45%'],
+  ['Selling your home or summer house', 'Gain tax-free (parcelhusreglen / sommerhusreglen) if you have used it yourself and the plot is under 1.400 m²'],
   ['Letting a home all year', 'Rent minus running costs and grundskyld is personal income with AM-bidrag; loan interest is negative capital income; no ejendomsværdiskat; a sale gain is capital income'],
 ];
 
@@ -62,11 +62,11 @@ const OTHER_RULES: [string, [string, string][], string][] = [
 
 /** Model check and rules: static per page load. */
 export function renderStaticPanels(): void {
-  byId('panelC').innerHTML = `<p>The engine was checked against the original spreadsheet (Money_check_v4, sheet <i>Future calculation</i>): a replica of the sheet's own logic reproduced its totals to within 0.001% at every checked age. Differences in this projection therefore come from the corrected rules below, not from arithmetic. The check runs as a test in <code>tests/replica.test.ts</code>.</p>
+  byId('panelC').innerHTML = `<p>The engine was checked against the original spreadsheet (Money_check_v4, sheet <i>Future calculation</i>): a replica of the sheet's own logic reproduced its totals to within 0,001% at every checked age. Differences in this projection therefore come from the corrected rules below, not from arithmetic. The check runs as a test in <code>tests/replica.test.ts</code>.</p>
   <ul class="check">
    <li>Home purchase is now in the cash flow and in net worth (the old Asset block was disconnected).</li>
    <li>Starting balances are inputs, not hard-coded cells.</li>
-   <li>Pension contributions are a share of each year's salary, paid before income tax with 8% AM-bidrag (labour market contribution), and returns pay 15.3% PAL-skat (pension return tax).</li>
+   <li>Pension contributions are a share of each year's salary, paid before income tax with 8% AM-bidrag (labour market contribution), and returns pay 15,3% PAL-skat (pension return tax).</li>
    <li>Income tax uses the 2026 brackets instead of a flat 37%.</li>
    <li>Retirement is modelled: salary stops, spending changes, pensions pay out, investments are drawn down.</li>
    <li>Results can be shown in today's money.</li>
@@ -74,7 +74,7 @@ export function renderStaticPanels(): void {
   byId('panelA').innerHTML = `<p>The plan runs from today to 31 December of the year you reach the last age, month by month. A month is split on the day of any event (a purchase, a sale, a birthday that starts retirement or a pension) and every amount is prorated by days. Prices, rents and salary move each 1 January; taxes are settled each 31 December, and the short first year is taxed as if its income had run all year, cut to the months covered.</p>
   <h3>Denmark (2026)</h3><p>2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group.</p>
   <div class="scroll"><table><thead><tr><th>Rule</th><th>Value used</th></tr></thead><tbody>${RULES.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, the 10,000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>
+  <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, the 10.000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>
   ${OTHER_RULES.map(([t, rows, note]) => `<h3>${t}</h3><div class="scroll"><table><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div><p class="note">${note}</p>`).join('')}
   <h3>Other country</h3><p class="note">One income tax rate (social contributions included), one rate on gains when sold, a property tax and buying costs, all set by you under Tax.</p>
   <p class="note">Moving: income is taxed where you live when you earn it; investments by where you live at the year's end; a tax-advantaged account is closed when you leave its country. Amounts in $ and CHF use the exchange rates under Tax.</p>`;

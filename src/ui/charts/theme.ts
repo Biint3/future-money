@@ -1,4 +1,5 @@
 // Colours and shared chart pieces, resolved from the page's CSS variables so light and dark themes both work.
+import { Z } from '../zoom';
 import type { EChartsOption } from 'echarts';
 import type { View } from '../format';
 
@@ -50,7 +51,8 @@ export function ageAxis(C: Palette, ages: number[], narrow: boolean, boundaryGap
     axisLine: { lineStyle: { color: C.rule } }, axisTick: { show: false },
     axisLabel: close
       ? { color: C.mute, interval: narrow && span > 7 ? 1 : 0, formatter: (a: string) => `${a}\n${years![ages.indexOf(Number(a))] ?? ''}`, lineHeight: 14 }
-      : { color: C.mute, interval: narrow ? 9 : 4 },
+      // the same ticks as the net worth chart: every 5th age (10th on narrow screens)
+      : { color: C.mute, interval: (_: number, v: string) => Number(v) % (narrow ? 10 : 5) === 0 },
   };
 }
 
@@ -58,14 +60,18 @@ export function ageAxis(C: Palette, ages: number[], narrow: boolean, boundaryGap
  * A month-by-month axis (one category per point) labelled at whole ages: the first point at or after
  * every 5th birthday (10th on narrow screens) shows that age.
  */
+/** The last year in view, for not labelling the closing point past it. */
+const zoomTo = () => Z.r?.to ?? Infinity;
+
 export function monthAgeAxis(C: Palette, ages: number[], narrow: boolean, years?: number[], span = Infinity) {
   const label = new Map<number, string>();
   if (years && span <= 12) {
-    // zoomed in: each 1 January (every 2nd on narrow screens when 7+ years show) as "year · age"
-    const every = narrow && span > 6 ? 2 : 1;
+    // zoomed in: each year's end (the 1 January point closing it; every 2nd on narrow screens when
+    // 7+ years show) as "age / year", the age reached that year: the same ticks as the yearly charts
+    const every = narrow && span > 6 ? 2 : 1, to = zoomTo();
     for (let i = 1; i < years.length; i++) {
-      const y = years[i] + 1; // point i closes years[i]; a 1 January point opens the next year
-      if (i + 1 < years.length && years[i + 1] === y && (y % every === 0)) label.set(i, `${y}\nage ${Math.floor(ages[i] + 1e-9)}`);
+      const y = years[i]; // point i closes years[i]
+      if (i + 1 < years.length && years[i + 1] === y + 1 && y % every === 0 && y <= to) label.set(i, `${Math.ceil(ages[i] - 1e-9) - 1}\n${y}`);
     }
   } else {
     const step = narrow ? 10 : 5;
