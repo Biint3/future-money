@@ -22,6 +22,9 @@ export const DK_2026 = {
   aktiePct1: 0.27, aktiePct2: 0.42, aktieGr: 79400, // aktieindkomst
   askPct: 0.17,             // aktiesparekonto
   pal: 0.153,               // pensionsafkastskat
+  rateCap: 68700,           // ratepension: deductible contributions a year; above it goes to livrente
+  alderCap: 9900,           // aldersopsparing: yearly contributions
+  alderCapLate: 64200,      // aldersopsparing when at most 7 years remain to folkepension age
   evsLow: 0.0051, evsHigh: 0.014, evsGr: 10018000, // ejendomsværdiskat (on assessed value)
   assessFactor: 0.8,        // tax base = 80% of the public valuation
   tinglysSkoede: [1850, 0.006] as const,

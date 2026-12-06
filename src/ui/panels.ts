@@ -69,6 +69,7 @@ export function renderStaticPanels(): void {
    <li>Home purchase is now in the cash flow and in net worth (the old Asset block was disconnected).</li>
    <li>Starting balances are inputs, not hard-coded cells.</li>
    <li>Pension contributions are a share of each year's salary, paid before income tax with 8% AM-bidrag (labour market contribution), and returns pay 15,3% PAL-skat (pension return tax).</li>
+   <li>Ratepension (instalment pension) is deductible up to 68.700 kr a year; contributions above that go to a livrente (life annuity), paid until the plan ends. Choose "For life" to pay the whole pension as a livrente. Aldersopsparing (age savings) takes up to 9.900 kr a year of your own contribution (64.200 kr in the last 7 years before folkepension): no deduction, and paid out tax-free over the payout period.</li>
    <li>Income tax uses the 2026 brackets instead of a flat 37%.</li>
    <li>Retirement is modelled: salary stops, spending changes, pensions pay out, investments are drawn down.</li>
    <li>Results can be shown in today's money.</li>
@@ -76,7 +77,7 @@ export function renderStaticPanels(): void {
   byId('panelA').innerHTML = `<p>The plan runs from today to 31 December of the year you reach the last age, month by month. A month is split on the day of any event (a purchase, a sale, a birthday that starts retirement or a pension) and every amount is prorated by days. Prices, rents and salary move each 1 January; taxes are settled each 31 December, and the short first year is taxed as if its income had run all year, cut to the months covered.</p>
   <h3>Denmark (2026)</h3><p>2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group.</p>
   <div class="scroll"><table><thead><tr><th>Rule</th><th>Value used</th></tr></thead><tbody>${RULES.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, the 10.000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>
+  <p class="note">Not yet modelled: senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, the 10.000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>
   ${OTHER_RULES.map(([t, rows, note]) => `<h3>${t}</h3><div class="scroll"><table><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div><p class="note">${note}</p>`).join('')}
   <h3>Other country</h3><p class="note">One income tax rate (social contributions included), one rate on gains when sold, a property tax and buying costs, all set by you under Tax.</p>
   <p class="note">Moving: income is taxed where you live when you earn it; investments by where you live at the year's end; a tax-advantaged account is closed when you leave its country. Amounts in $ and CHF use the exchange rates under Tax.</p>`;

@@ -37,3 +37,4 @@ Order:
 - 00:27 v3.1: compare with a saved plan on the net worth chart (dashed total + difference table).
 - 00:29 v3.4: insight sentences (save more, retire earlier, home vs. FI, spend less), each from a re-run.
 - 00:31 v3.3: 'How you get there' waterfall from today's net worth to retirement (adds up exactly, tested real and nominal).
+- 00:45 v2.6: pension types (ratepension cap 68.700 kr with the excess to a livrente, "for life" payout, aldersopsparing 9.900 kr: AM at deposit, no deduction, tax-free payout).

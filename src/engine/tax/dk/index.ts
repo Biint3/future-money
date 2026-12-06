@@ -15,7 +15,7 @@ export const DK: TaxSystem = {
     // Letting surplus is personal income and pays AM-bidrag like salary; a deficit is deductible (skat.dk).
     const rental = c.rentalIncome ?? 0;
     const am = R.am * (c.salary + Math.max(0, rental));
-    const pi = c.salary + rental - am + c.pensionPay + c.statePension; // personlig indkomst
+    const pi = c.salary + rental - am + (c.pensionTaxed ?? 0) * (1 - R.am) + c.pensionPay + c.statePension; // personlig indkomst
     const workBase = c.salary + c.pensionContrib;
     const ligning = c.salary > 0
       ? Math.min(R.bfPct * workBase, R.bfMax * f) + Math.min(R.jobPct * Math.max(0, workBase - R.jobFloor * f), R.jobMax * f)

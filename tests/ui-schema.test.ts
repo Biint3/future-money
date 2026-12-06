@@ -25,6 +25,10 @@ describe('field schema', () => {
     const w = crossChecks({ ...D, birthDate: '1997-01-01', startDate: '2026-12-05', retireAge: 20 });
     expect(w.find(i => i.keys.includes('retireAge'))?.msg).toMatch(/You are 29 today.*already retired/);
   });
+  it('refuses an aldersopsparing part larger than the pension', () => {
+    expect(keysOf({ ...D, pension: 100_000, alderNow: 150_000 })).toContainEqual(['alderNow']);
+    expect(keysOf({ ...D, pension: 100_000, alderNow: 100_000 })).not.toContainEqual(['alderNow']);
+  });
   it('has min below max on every numeric field', () => {
     for (const f of [...FIELDS, ...HOME_FIELDS]) if ('min' in f) expect(f.min < f.max).toBe(true);
   });

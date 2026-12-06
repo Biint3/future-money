@@ -20,8 +20,8 @@ Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold
 | Aktiesparekonto | 17% on yearly gains; cap 174,200 kr (2026) | skat.dk, "Aktiesparekonto" |
 | ASK cap 2027–2029 | 257,300 / 334,300 / 514,600 kr (2027 level); from 2028 measured on deposits | Dansk Erhverv and Nordnet, Nov 2026 agreement, **pending legislation** |
 | PAL-skat | 15.3% | skat.dk, "Skat af pensionsafkast" |
-| Ratepension cap | 68,700 kr | skat.dk, "Fradrag for indbetalinger til pension" (not yet enforced in the engine) |
-| Aldersopsparing cap | 9,900 kr (64,200 kr within 7 years of state pension age) | skat.dk (not yet modelled) |
+| Ratepension cap | 68,700 kr a year (deductible); contributions above it go to a livrente | skat.dk/pensionsfradrag, "Fradrag for indbetalinger til pension" (2026) |
+| Aldersopsparing cap | 9,900 kr a year (64,200 kr within 7 years of state pension age); no deduction, AM-bidrag withheld, tax-free payout | skat.dk, "Aldersopsparing" (2026) |
 | Ejendomsværdiskat | 5.1‰ up to 10,018,000 kr, 14‰ above, on 80% of valuation | themis.dk; property-tax summaries of the 2024 reform |
 | Grundskyld | municipal promille of land value × 80% (user input) | skat.dk |
 | Tinglysning | deed 1,850 kr + 0.6%; mortgage 1,825 kr + 1.45% | standard tinglysningsafgift (verify) |

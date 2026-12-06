@@ -18,6 +18,16 @@ export interface Inputs {
   /** Later changes to work: breaks (no salary) and job changes, in any order. See career.ts. */
   career: CareerStep[];
   payoutAge: number; payoutYears: number;
+  /**
+   * Denmark: how the pension (other than aldersopsparing) is paid out. 'rate': ratepension over
+   * `payoutYears`; contributions above the yearly ratepension cap go to a livrente. 'life': all of it is
+   * a livrente, paid until the plan's end age. Both are taxed as personal income when paid out.
+   */
+  pensionPayout: 'rate' | 'life';
+  /** Denmark: yearly amount (today's money) of your own contribution paid into aldersopsparing: no deduction, tax-free payout; capped by law. */
+  alderYearly: number;
+  /** The part of today's pension balance held in aldersopsparing. */
+  alderNow: number;
   statePension: number; statePensionAge: number; // monthly, today's money
   // spending (monthly unless stated)
   living: number; yearly: number; retireSpend: number;
@@ -129,6 +139,11 @@ export interface IncomeTaxContext {
   capGain?: number;
   /** Own pension contribution, part of pensionContrib (already removed from salary). */
   pensionOwn?: number;
+  /**
+   * Denmark: own contribution to aldersopsparing, part of pensionContrib. AM-bidrag is withheld from it at deposit;
+   * the rest is not deductible, so it stays personal income.
+   */
+  pensionTaxed?: number;
   /** Calendar year, for rules that change on a date. */
   year?: number;
   rentalIncome?: number;   // surplus from letting property (personal income, pays AM-bidrag when positive)
@@ -199,6 +214,8 @@ export interface YearRow {
   /** Price level at the end of the year, for its balances, today = 1. */
   deflator: number;
   gross: number; salary: number; pensionContrib: number; penPay: number; statePen: number;
+  /** Of penPay: the tax-free part (aldersopsparing). */
+  penPayFree: number;
   incomeTax: number; am: number; shareTax: number; askTax: number; palTax: number; propTax: number;
   /** Rent + all owned homes' running costs, property taxes, interest, bidrag and repayments. */
   housing: number; interestPaid: number; principalPaid: number; rentPaid: number;

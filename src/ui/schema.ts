@@ -66,6 +66,8 @@ export const GROUPS: FieldGroup[] = [
     num('pensionEmployer', 'Employer pension contribution', 'pct', 0, 0.5),
     num('payoutAge', 'Pension payout starts at age', 'int', 40, 100),
     num('payoutYears', 'Payout period (years)', 'int', 1, 50),
+    { key: 'pensionPayout', label: 'Pension paid out (Denmark)', kind: 'sel', show: I => countriesLivedIn(I).has('dk'), options: [['rate', 'Over the payout period (ratepension; above 68.700 kr a year goes to livrente)'], ['life', 'For life (livrente, until the plan ends)']] },
+    num('alderYearly', 'Of your own contribution, into aldersopsparing a year (no deduction, tax-free payout; max 9.900 kr)', 'money', 0, M, I => countriesLivedIn(I).has('dk')),
     num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
     num('statePensionAge', 'State pension age', 'int', 60, 80),
   ] },
@@ -79,6 +81,7 @@ export const GROUPS: FieldGroup[] = [
     num('ask', I => `${wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account'} today`, 'money', 0, 1000 * M, I => !!wrapperLabel(I.taxSystem) || I.ask > 0),
     num('depot', 'Free investment account (frie midler) today', 'money', 0, 1000 * M),
     num('pension', 'Pension savings today', 'money', 0, 1000 * M),
+    num('alderNow', 'Of which in aldersopsparing (age savings)', 'money', 0, 1000 * M, I => countriesLivedIn(I).has('dk') || I.alderNow > 0),
     num('invest', 'Monthly investing', 'money', 0, M),
     num('investGrowth', 'Increase in monthly investing per year', 'pct', -0.2, 0.5),
     num('bufferMonths', 'Cash buffer (months of spending)', 'num', 0, 60),
@@ -281,6 +284,7 @@ export function crossChecks(I: Inputs): Issue[] {
   const born = dayOf(I.birthDate), today = dayOf(I.startDate);
   if (born > today) out.push({ level: 'error', keys: ['birthDate'], msg: 'The date of birth is after today.' });
   else if (I.endAge <= ageOn(born, today)) out.push({ level: 'error', keys: ['endAge', 'birthDate'], msg: `"Plan to age" must be later than your age today (${ageOn(born, today)}).` });
+  if ((I.alderNow ?? 0) > I.pension) out.push({ level: 'error', keys: ['alderNow'], msg: 'The aldersopsparing part cannot be more than the pension savings.' });
   if (I.retireAge > I.endAge) out.push({ level: 'warn', keys: ['retireAge'], msg: 'Retirement age is after the end of the plan, so retirement is never modelled.' });
   else if (born <= today && I.retireAge <= ageOn(born, today)) out.push({ level: 'warn', keys: ['retireAge'], msg: `You are ${ageOn(born, today)} today, so a retirement age of ${I.retireAge} means you are already retired: no salary from today. Enter a later age if you still work.` });
   if (I.payoutAge > I.endAge) out.push({ level: 'warn', keys: ['payoutAge'], msg: 'Pension payouts start after the end of the plan, so the pension is never paid out.' });

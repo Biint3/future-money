@@ -28,6 +28,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   salary: 600000, salaryGrowth: 0.03,
   pensionOwn: 0.04, pensionEmployer: 0.08, career: [],
   payoutAge: 67, payoutYears: 25, statePension: 7000, statePensionAge: 70,
+  pensionPayout: 'rate', alderYearly: 0, alderNow: 0,
   living: 7000, yearly: 40000, rent: 9000, retireSpend: 0.85,
   cash: 150000, ask: 100000, depot: 0, pension: 50000,
   invest: 5000, investGrowth: 0.02, bufferMonths: 6, sweep: true, depotMode: 'lager',
