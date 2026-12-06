@@ -32,3 +32,4 @@ Order:
 - 00:16 Round-1 leftovers: income chart gets its own validated colour ramp and 'Left to save (below 0: drawn from savings)'; units as suffixes inside inputs; input borders ≥3:1, focus ring in ink, 44 px targets, tabs with tabpanels and arrow keys, dark error text contrast.
 - 00:19 v2.2: Sankey of one year's money flows with a year slider; flows balance to the change in cash (tested on every year of the example).
 - 00:20 v2.4: Taxes chart by type per year, today's average and marginal rate, distance to mellemskat/topskat.
+- 00:23 v2.3: Housing card per home (costs by type, loan-to-value milestones, buy vs. rent at the rent input); [hidden] always hides.

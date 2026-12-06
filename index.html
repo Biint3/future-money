@@ -157,6 +157,7 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .ccard{border:1px solid var(--rule);border-radius:8px;padding:4px 10px;margin:8px 0;background:var(--panel)}.ccard>summary{font-size:14px;cursor:pointer}.ccard .csum{color:var(--mute);font-size:13px;font-weight:400}.ccard[open]>summary{margin-bottom:4px}
 .skbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.skbar input{flex:1 1 220px;min-height:28px;padding:0;border:0;background:transparent;accent-color:var(--ink)}.skbar output{font-weight:700;font-variant-numeric:tabular-nums}
 .fig.sk{height:460px}@media(max-width:560px){.fig.sk{height:560px}}
+[hidden]{display:none!important}
 .cmpsel{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:4px 0}.cmpsel select{width:auto}
 .trackverdict{font-size:16px;margin:6px 0 10px}
 .todaymore summary{cursor:pointer;font-size:14px;color:var(--mute);margin:4px 0}
@@ -194,6 +195,14 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <p class="note zoomnote" data-zn hidden></p>
     <div class="keys" id="keys2"></div>
     <div class="fig small"><div id="chart2" role="img" aria-label="Stacked bar chart of yearly income use"></div></div>
+  </div>
+  <div class="card" id="hsCard" hidden>
+    <h2>Housing</h2>
+    <label class="cmpsel" id="hsPick" hidden>Home <select id="hsSel"></select></label>
+    <p class="cap" id="c7cap"></p>
+    <p class="note zoomnote" data-zn hidden></p>
+    <div class="keys" id="keys7"></div>
+    <div class="fig small"><div id="chart7" role="img" aria-label="Stacked bar chart of one home's yearly costs"></div></div>
   </div>
   <div class="card">
     <h2>Taxes</h2>

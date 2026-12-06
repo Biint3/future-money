@@ -15,6 +15,7 @@ import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
 import { fanCaption, fanKeys, renderFan } from './charts/fan';
 import { SK, renderSankey, sankeyYears } from './charts/sankey';
 import { renderTaxes, taxKeys, taxLine } from './charts/taxes';
+import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
 import { renderCheckInForm, renderTrack, trackChange, trackClick } from './trackPanel';
@@ -23,12 +24,12 @@ import { Z, pointYear, rangeFromIndices, renderZoomBar, renderZoomNotes, saveRan
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts, c4: echarts.ECharts, c5: echarts.ECharts, c6: echarts.ECharts;
+let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts, c4: echarts.ECharts, c5: echarts.ECharts, c6: echarts.ECharts, c7: echarts.ECharts;
 function initCharts(): void {
-  c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3')); c4 = echarts.init(byId('chart4')); c5 = echarts.init(byId('chart5')); c6 = echarts.init(byId('chart6'));
+  c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3')); c4 = echarts.init(byId('chart4')); c5 = echarts.init(byId('chart5')); c6 = echarts.init(byId('chart6')); c7 = echarts.init(byId('chart7'));
   c1.on('datazoom', onChartZoom);
-  const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); c5.resize(); c6.resize(); });
-  ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6'].forEach(id => ro.observe(byId(id)));
+  const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); c5.resize(); c6.resize(); c7.resize(); });
+  ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'chart7'].forEach(id => ro.observe(byId(id)));
 }
 
 // ---- Monte Carlo: runs in a worker after each change; the deterministic view never waits for it ----
@@ -84,6 +85,7 @@ function update(): void {
   byId('keys6').innerHTML = taxKeys(S.inp);
   byId('c6cap').innerHTML = taxLine(S.inp, v);
   renderTaxes(c6, res, v);
+  renderHs(res, v);
   renderHomeReadouts(res, v);
   renderCareerReadouts();
   byId('keys3').innerHTML = fanKeys();
@@ -92,6 +94,20 @@ function update(): void {
   renderTrack(c4, v);
   renderMc();
 }
+
+// ---- housing: one home at a time ----
+function renderHs(res: E.RunResult, v: ReturnType<typeof view>): void {
+  const H = S.inp.homes;
+  byId('hsCard').hidden = !H.length;
+  if (!H.length) return;
+  if (HS.i >= H.length) HS.i = 0;
+  byId('hsPick').hidden = H.length < 2;
+  byId('hsSel').innerHTML = H.map((h, i) => `<option value="${i}"${i === HS.i ? ' selected' : ''}>${esc(h.name)}</option>`).join('');
+  byId('keys7').innerHTML = housingKeys(S.inp);
+  byId('c7cap').innerHTML = housingLine(S.inp, res, v);
+  renderHousing(c7, res, v);
+}
+byId('hsSel').addEventListener('change', e => { HS.i = +(e.target as HTMLSelectElement).value; if (last) renderHs(last.res, view()); });
 
 // ---- one year's flows ----
 function renderSk(res: E.RunResult, v: ReturnType<typeof view>): void {
