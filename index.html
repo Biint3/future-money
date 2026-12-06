@@ -53,6 +53,7 @@ dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
 .sidetab thead th{font-size:14px;position:static;background:none;white-space:normal;max-width:11em;min-width:7em}.sidetab thead th .dashsw{margin-right:6px}
 .sidetab tbody th{text-align:left;font-weight:400;color:var(--ink);padding-left:0;white-space:normal;position:sticky;left:0;z-index:1;background:var(--bg)}
 .sidetab .on{background:light-dark(#eef6f9,#16323f)}
+.sbstart{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.sbstart.line{flex-basis:100%;order:9}.sbstart .note{margin:0}.sbst{font-weight:500}
 .promote{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}.promote .btn{font-weight:700;border-width:2px;border-color:var(--ink)}.promote .note{margin:6px 0 0}
 .sidetab .kd{display:block;font-size:13px;font-weight:600}.sidetab .kd:not(.pos):not(.loss){color:var(--mute);font-weight:400}
 @media(min-width:901px){body.wide .main{grid-template-columns:minmax(0,1fr)}body.wide .legend{display:none}}
@@ -128,7 +129,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + 8px)}
 .sbmenu button:hover,.sbmenu button:focus-visible{background:var(--sea)}.sbmenu button[aria-disabled=true]{opacity:.55}
 .sbmsg{margin:0;font-size:14px;padding-bottom:6px}.sbmsg:empty{display:none}.sbmsg .btn{margin-left:6px}
 .kpi .kd:not(.pos):not(.loss){color:var(--mute);font-weight:400}
-.sbrow{flex-wrap:nowrap}
+.sbrow{flex-wrap:nowrap}.sbrow:has(.sbstart.line){flex-wrap:wrap}
 @media(max-width:900px){.sbnew,#sbMore{min-height:44px}.sbname{flex:1 1 auto;min-width:0;flex-wrap:nowrap}.sbname input{flex:1 1 auto;min-width:0;width:auto}.sbname+.sbhint{display:none}.sbchips,.sblab{display:none}.sbsel{display:block;flex:1 1 auto;min-width:0}.sbsel select{width:100%}.sbrow{min-height:56px}.sbnew{min-width:44px;min-height:44px}.scenbar[data-on="1"] .sbnt{display:none}}
 </style>
 <header class="top"><div class="wrap">

@@ -6,6 +6,7 @@ import { axisFmt, esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate,
 import { S, activeName, editBaseline, inScenario, inputsFrom, loadIntoBaseline, pushHistory, save } from './state';
 import { MAX_PLANS, addPlan, balancesToday, checkInFromInputs, checkInNetWorth, newId, planFromRun, planPointDay, planValueAt, trackVerdict, uniquePlanName, upsertCheckIn, type CheckIn, type Track } from './tracking';
 import { FONT, moneyAxis, palette, type Option } from './charts/theme';
+import { tryAsScenario } from './scenarioBar';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const msg = (t: string) => { byId('trackMsg').textContent = t; };
@@ -41,7 +42,7 @@ export function renderCheckInForm(): void {
   </div><div class="btns"><button type="button" class="btn" id="ckAdd">Add check-in</button></div>`;
 }
 
-/** Handles the card's buttons. Returns true when the tracking data changed. */
+/** Handles the card's buttons. Returns true when the tracking data changed (the page then re-runs). */
 export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsChange: () => void): boolean {
   if (t.id === 'ckToday') {
     const box = byId('ckNow'), open = box.hidden;
@@ -104,6 +105,13 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
     undoTrack = S.track; S.track = { ...S.track, plans: S.track.plans.filter(x => x.id !== id) }; save();
     deleted(p ? `"${p.name}"` : 'the plan'); return true;
   }
+  if (act.dataset.tr === 'tryplan') {
+    const p = S.track.plans.find(x => x.id === id);
+    if (!p) return false;
+    // the scenario bar re-runs the page and puts the focus on the new scenario: nothing more to do here
+    tryAsScenario(p.name, inputsFrom({ ...p.inputs, startDate: S.inp.startDate }));
+    return false;
+  }
   if (act.dataset.tr === 'loadplan') {
     const p = S.track.plans.find(x => x.id === id);
     if (!p) return false;
@@ -148,7 +156,8 @@ export function renderTrack(chart: ECharts, v: View): void {
     return v.real ? x / Math.pow(1 + p.inputs.inflation, yrs) : x;
   };
   const plans = PL.map(p => `<li><b>${esc(p.name)}</b>, saved ${fmtDate(p.savedOn)}: ${v.money(p.nw[0])} then → ${v.money(endValue(p))} projected at ${p.inputs.endAge} (${v.basisLabel}).
-    <button type="button" class="btn small" data-tr="loadplan" data-id="${esc(p.id)}">Load its inputs</button>
+    <button type="button" class="btn small" data-tr="tryplan" data-id="${esc(p.id)}" aria-label="Try ${esc(p.name)} as a scenario">Try as a scenario</button>
+    <button type="button" class="btn small" data-tr="loadplan" data-id="${esc(p.id)}" aria-label="Load the inputs of ${esc(p.name)} into the baseline">Load its inputs</button>
     <button type="button" class="btn small" data-tr="delplan" data-id="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">Delete</button></li>`).join('');
   const tv = trackVerdict(S.track);
   const onPlan = tv !== null && !/[1-9]/.test(v.money(Math.abs(tv.diff)));

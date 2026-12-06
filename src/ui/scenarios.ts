@@ -6,7 +6,7 @@
 // children. What is true today (the start date, dates of birth, balances, the value and loans of homes
 // owned today, children already born) always comes from the baseline: one today, many futures.
 // Pure: no DOM, unit-tested.
-import { DEFAULTS, type CareerStep, type Home, type Inputs } from '../engine';
+import { DEFAULTS, ageOn, dayOf, type CareerStep, type Home, type Inputs } from '../engine';
 import { freeId, sanitizeCareerStep, sanitizeHome, sanitizeInputs } from './schema';
 
 /** The id that names the baseline in `active` and `compare`. */
@@ -308,6 +308,27 @@ export function scenarioFromPlan(st: ScenarioState, base: Inputs, id: string, na
     return { ...x, id: b?.id };
   });
   return addScenario(st, id, name, BASE, diffInputs(base, { ...inputs, homes: match(inputs.homes, base.homes), career: match(inputs.career, base.career) }));
+}
+
+/** A ready-made what-if offered in the scenario bar: its name, what it changes in words, and its changes. */
+export interface Starter { name: string; what: string; changes: Changes }
+
+/**
+ * Ready-made what-ifs for the baseline: retiring 3 years earlier (when that is still ahead), spending
+ * 10% less (living and yearly costs, to the nearest 100 kr), leaving out the first home not bought yet,
+ * and stock and pension returns 1 percentage point lower (a market assumption).
+ */
+export function starters(base: Inputs): Starter[] {
+  const out: Starter[] = [];
+  const age = ageOn(dayOf(base.birthDate), dayOf(base.startDate));
+  if (base.retireAge - 3 > age) out.push({ name: 'Retire 3 years earlier', what: `retirement age ${base.retireAge} → ${base.retireAge - 3}`, changes: { retireAge: base.retireAge - 3 } });
+  const less = (x: number) => Math.round(x * 0.9 / 100) * 100;
+  if (base.living > 0 || base.yearly > 0) out.push({ name: 'Spend 10% less', what: 'living and yearly costs 10% lower', changes: { living: less(base.living), yearly: less(base.yearly) } });
+  const h = base.homes.find(x => !x.ownedNow && x.buyDate > base.startDate);
+  if (h?.id) out.push({ name: `Without ${h.name}`.slice(0, NAME_MAX), what: `${h.name} not bought`, changes: { homes: { remove: [h.id] } } });
+  const pt = (x: number) => +(x - 0.01).toFixed(4);
+  out.push({ name: 'Returns 1 point lower', what: 'stock and pension returns 1 percentage point lower each year', changes: { eqReturn: pt(base.eqReturn), penReturn: pt(base.penReturn) } });
+  return out;
 }
 
 /** Renames a scenario; an empty name keeps the old one. */
