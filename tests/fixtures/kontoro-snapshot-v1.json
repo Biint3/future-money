@@ -1,0 +1,20 @@
+{
+  "format": "kontoro-snapshot",
+  "version": 1,
+  "exported": "2026-12-06T12:00:00Z",
+  "asOf": "2026-12-06",
+  "accounts": [
+    { "id": "acc_checking", "name": "Checking", "group": "Bank", "currency": "DKK", "balance": 42000,
+      "history": [{ "date": "2026-10-31", "balance": 30000 }, { "date": "2026-11-30", "balance": 38000 }] },
+    { "id": "acc_credit", "name": "Credit card", "group": "Bank", "currency": "DKK", "balance": -3500 },
+    { "id": "acc_ask", "name": "Nordnet ASK", "group": "Investment", "currency": "DKK", "balance": 120000,
+      "history": [{ "date": "2026-11-30", "balance": 115000 }] },
+    { "id": "acc_brokerage", "name": "Brokerage", "group": "Investment", "currency": "EUR", "balance": 10000, "dkk": 74600,
+      "history": [{ "date": "2026-10-31", "balance": 9000, "dkk": 67140 }] },
+    { "id": "acc_pension", "name": "PFA", "group": "Other", "currency": "DKK", "balance": 350000 },
+    { "id": "acc_loan", "name": "Realkredit", "group": "Other", "currency": "DKK", "balance": -1200000 },
+    { "id": "acc_trip", "name": "Trip with friends", "group": "Other", "currency": "DKK", "balance": 1500, "kind": "spread" },
+    { "id": "acc_usd", "name": "US account", "group": "Bank", "currency": "USD", "balance": 1000 },
+    { "id": "acc_old", "name": "Old savings", "group": "Bank", "currency": "DKK", "balance": 0, "archived": true }
+  ]
+}

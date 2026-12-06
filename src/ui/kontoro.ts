@@ -1,0 +1,173 @@
+// Balances from Kontoro (kontoro.app), the owner's money app: its "balances snapshot" (docs/KONTORO.md, schema
+// in docs/kontoro-snapshot.schema.json) read into today's balances and check-ins. Kontoro's accounts are named by
+// the person, so each is mapped to a bucket here (a guess first, then the person's choice, remembered by account
+// id). Pure: no DOM, unit-tested.
+import { isIsoDate } from '../engine';
+import type { Balances } from './tracking';
+
+export const SNAPSHOT_FORMAT = 'kontoro-snapshot';
+/** The newest version this app reads; older ones keep reading (none yet). */
+export const SNAPSHOT_VERSION = 1;
+
+/** One month-end (or any day-end) balance of an account. */
+export interface SnapPoint { date: string; balance: number; dkk?: number }
+
+export interface SnapAccount {
+  id: string; name: string; group: string; currency: string;
+  /** At the end of `asOf`, in the account's currency (major units: 1234.56). Loans and cards are negative. */
+  balance: number;
+  /** The same in DKK at Kontoro's rate of that day, when it has one. */
+  dkk?: number;
+  /** Kontoro's account kind: '' (normal), 'owed' (money others owe you), 'spread' (spreading a cost). */
+  kind?: string;
+  archived?: boolean;
+  /** Earlier balances, oldest first. */
+  history?: SnapPoint[];
+}
+
+export interface Snapshot { version: number; exported: string; asOf: string; accounts: SnapAccount[] }
+
+/** Where an account's balance goes. 'debt' and 'home' only go to check-ins (homes have their own cards). */
+export type Bucket = 'cash' | 'ask' | 'depot' | 'pension' | 'home' | 'debt' | 'ignore';
+export const BUCKETS: readonly (readonly [Bucket, string])[] = [
+  ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Free account'], ['pension', 'Pension'],
+  ['home', 'Home value'], ['debt', 'Loan'], ['ignore', 'Leave out'],
+];
+export type Mapping = Record<string, Bucket>;
+
+const MAX_ACCOUNTS = 500, MAX_POINTS = 1200;
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const str = (x: unknown, max: number): x is string => typeof x === 'string' && x.length <= max;
+
+/** Whether parsed JSON says it is a Kontoro snapshot (then its errors are about that, not about a backup). */
+export const looksLikeSnapshot = (x: unknown): boolean => isObj(x) && x.format === SNAPSHOT_FORMAT;
+
+/** Reads a snapshot; anything malformed is refused with a sentence for the person. */
+export function parseSnapshot(x: unknown): { snap: Snapshot } | { error: string } {
+  if (!looksLikeSnapshot(x)) return { error: 'This is not a balances file from Kontoro.' };
+  const o = x as Record<string, unknown>;
+  if (!num(o.version) || o.version < 1) return { error: 'This Kontoro file has no version.' };
+  if (o.version > SNAPSHOT_VERSION) return { error: `This Kontoro file is a newer version (${o.version}) than this page reads (${SNAPSHOT_VERSION}). Reload the page for the newest version.` };
+  if (!isIsoDate(o.asOf)) return { error: 'This Kontoro file has no valid date for its balances.' };
+  if (!Array.isArray(o.accounts) || o.accounts.length === 0) return { error: 'This Kontoro file has no accounts.' };
+  if (o.accounts.length > MAX_ACCOUNTS) return { error: 'This Kontoro file has too many accounts to read.' };
+  const accounts: SnapAccount[] = [], ids = new Set<string>();
+  for (const a of o.accounts) {
+    if (!isObj(a) || !str(a.id, 100) || !a.id || ids.has(a.id) || !str(a.name, 200) || !num(a.balance) || !str(a.currency, 10)) {
+      return { error: 'An account in this Kontoro file is incomplete (each needs an id, a name, a currency and a balance).' };
+    }
+    ids.add(a.id);
+    const history: SnapPoint[] = [];
+    if (Array.isArray(a.history)) {
+      for (const p of a.history.slice(-MAX_POINTS)) {
+        if (isObj(p) && isIsoDate(p.date) && num(p.balance) && p.date < (o.asOf as string)) history.push({ date: p.date, balance: p.balance, ...(num(p.dkk) ? { dkk: p.dkk } : {}) });
+      }
+      history.sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : 0));
+    }
+    accounts.push({
+      id: a.id, name: a.name, group: str(a.group, 200) ? a.group : '', currency: a.currency.toUpperCase(), balance: a.balance,
+      ...(num(a.dkk) ? { dkk: a.dkk } : {}), kind: str(a.kind, 20) ? a.kind : '', archived: a.archived === true,
+      ...(history.length ? { history } : {}),
+    });
+  }
+  return { snap: { version: o.version, exported: str(o.exported, 40) ? o.exported : '', asOf: o.asOf as string, accounts } };
+}
+
+/** A first guess of an account's bucket from its name, group and kind; the person can change it. */
+export function guessBucket(a: SnapAccount): Bucket {
+  if (a.archived || a.kind === 'owed' || a.kind === 'spread') return 'ignore';
+  const t = `${a.name} ${a.group}`.toLowerCase();
+  if (/\bask\b|aktiesparekonto/.test(t)) return 'ask';
+  if (/pension|\bpfa\b|velliv|danica|sampension|aldersopsparing|livrente|\b401k\b|\bira\b|pillar|säule|plan de pensiones/.test(t)) return 'pension';
+  if (/mortgage|realkredit|boliglån|\bloan\b|\blån\b|hipoteca|préstamo|prestamo/.test(t)) return 'debt';
+  if (/\b(house|home|apartment|flat|property|lejlighed|ejendom|hus|bolig|vivienda|piso|casa)\b/.test(t)) return 'home';
+  if (/invest|depot|brokerage|nordnet|saxo|\betf\b|stock|share|aktie|fund|fond|crypto|bitcoin/.test(t)) return 'depot';
+  return 'cash';
+}
+
+/** Exchange rates the plan already has (DKK per unit). */
+export interface Fx { eurDkk: number; usdDkk?: number; chfDkk?: number }
+
+/** An amount in DKK: Kontoro's own conversion when given, else the plan's rates; null for another currency. */
+export function toDkk(amount: number, currency: string, dkk: number | undefined, fx: Fx): number | null {
+  if (dkk !== undefined) return dkk;
+  const rate = ({ DKK: 1, EUR: fx.eurDkk, USD: fx.usdDkk, CHF: fx.chfDkk } as Record<string, number | undefined>)[currency];
+  return rate ? amount * rate : null;
+}
+
+const ZERO = (): Balances => ({ cash: 0, ask: 0, depot: 0, pension: 0, home: 0, debt: 0 });
+const add = (b: Balances, bucket: Bucket, v: number) => {
+  if (bucket === 'ignore') return;
+  if (bucket === 'debt') b.debt -= v; // a loan's balance is negative: owed is positive
+  else b[bucket] += v;
+};
+
+/** The bucket each account goes to: the person's choice when made, else the guess. */
+export const bucketOf = (a: SnapAccount, m: Mapping): Bucket => m[a.id] ?? guessBucket(a);
+
+/**
+ * Balances by bucket at the snapshot's date (DKK), and the accounts that could not be converted (another
+ * currency without Kontoro's DKK value: left out).
+ */
+export function totals(s: Snapshot, m: Mapping, fx: Fx): { b: Balances; skipped: SnapAccount[] } {
+  const b = ZERO(), skipped: SnapAccount[] = [];
+  for (const a of s.accounts) {
+    const bucket = bucketOf(a, m);
+    if (bucket === 'ignore') continue;
+    const v = toDkk(a.balance, a.currency, a.dkk, fx);
+    if (v === null) { skipped.push(a); continue; }
+    add(b, bucket, v);
+  }
+  return { b, skipped };
+}
+
+/**
+ * Past balances by bucket, one per date found in any account's history (before the snapshot's date). An
+ * account without a point on a date counts with its latest earlier point (0 before its first one).
+ */
+export function pastBalances(s: Snapshot, m: Mapping, fx: Fx): { date: string; b: Balances }[] {
+  const dates = [...new Set(s.accounts.flatMap(a => (a.history ?? []).map(p => p.date)))].sort();
+  return dates.map(date => {
+    const b = ZERO();
+    for (const a of s.accounts) {
+      const bucket = bucketOf(a, m);
+      if (bucket === 'ignore' || !a.history) continue;
+      let p: SnapPoint | undefined;
+      for (const x of a.history) { if (x.date <= date) p = x; else break; }
+      if (!p) continue;
+      const v = toDkk(p.balance, a.currency, p.dkk, fx);
+      if (v !== null) add(b, bucket, v);
+    }
+    return { date, b };
+  });
+}
+
+/** Today's balances for the form (they can't be negative there): cash, ASK, free account, pension. */
+export function formBalances(b: Balances): { cash: number; ask: number; depot: number; pension: number; negative: ('cash' | 'ask' | 'depot' | 'pension')[] } {
+  const keys = ['cash', 'ask', 'depot', 'pension'] as const;
+  const negative = keys.filter(k => b[k] < 0);
+  return { cash: Math.max(0, b.cash), ask: Math.max(0, b.ask), depot: Math.max(0, b.depot), pension: Math.max(0, b.pension), negative };
+}
+
+/**
+ * A check-in's balances from Kontoro's: the four accounts as the form takes them, and home values and loans each
+ * from Kontoro when an account goes there, else from the home cards (`cards`, today's).
+ */
+export function checkInBalances(x: Balances, s: Snapshot, m: Mapping, cards: Pick<Balances, 'home' | 'debt'>): Balances & { homeFrom: 'kontoro' | 'cards'; debtFrom: 'kontoro' | 'cards' } {
+  const f = formBalances(x), used = new Set(s.accounts.map(a => bucketOf(a, m)));
+  const homeFrom = used.has('home') ? 'kontoro' : 'cards', debtFrom = used.has('debt') ? 'kontoro' : 'cards';
+  return {
+    cash: f.cash, ask: f.ask, depot: f.depot, pension: f.pension,
+    home: homeFrom === 'kontoro' ? x.home : cards.home, debt: debtFrom === 'kontoro' ? x.debt : cards.debt, homeFrom, debtFrom,
+  };
+}
+
+/** The remembered mapping, from what was stored (unknown buckets dropped). */
+export function readMapping(x: unknown): Mapping {
+  const out: Mapping = {};
+  if (!isObj(x)) return out;
+  const ok = new Set(BUCKETS.map(b => b[0]));
+  for (const [k, v] of Object.entries(x)) if (typeof v === 'string' && ok.has(v as Bucket)) out[k] = v as Bucket;
+  return out;
+}

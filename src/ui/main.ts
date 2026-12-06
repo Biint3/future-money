@@ -15,6 +15,8 @@ import { dashSwatch, solidSwatch } from './charts/dashes';
 import { S, activeName, canUndo, editBaseline, inScenario, inputsFrom, loadIntoBaseline, reapply, resetInputs, save, saveListeners, savedPart, undo, undoWhat, view, pushHistory } from './state';
 import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { readXlsx } from './xlsx';
+import { looksLikeSnapshot, parseSnapshot } from './kontoro';
+import { initKontoro, openKontoro } from './kontoroDialog';
 import { csvName, tableCsv } from './csv';
 import { findInputs, type Found } from './sheetImport';
 import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, countriesLivedIn, fieldError, wrapperShort } from './schema';
@@ -711,7 +713,16 @@ byId('importFile').addEventListener('change', async e => {
   if (!f) return;
   if (/\.xlsx$/i.test(f.name)) { await openSheet(f); return; }
   if (f.size > 5_000_000) { ioMsg('That file is too large to be an export from this app.'); return; }
-  const b = parseBackup(await f.text(), inputsFrom);
+  const text = await f.text();
+  // a balances file from Kontoro: its own dialog
+  let json: unknown = null;
+  try { json = JSON.parse(text); } catch { /* parseBackup says what is wrong */ }
+  if (looksLikeSnapshot(json)) {
+    const k = parseSnapshot(json);
+    if ('error' in k) ioMsg(k.error); else openKontoro(k.snap);
+    return;
+  }
+  const b = parseBackup(text, inputsFrom);
   if ('error' in b) { ioMsg(b.error); return; }
   const before = { c: S.track.checkins.length, p: S.track.plans.length };
   pushHistory('the import');
@@ -767,6 +778,7 @@ sheetDlg.addEventListener('close', () => {
   ioMsg(`Used ${use.length} value${use.length === 1 ? '' : 's'} from ${sheetName}${toBase ? ' in the baseline, which every scenario builds on' : ''} (Undo brings yours back).`);
 });
 
+initKontoro(m => { taxSel.value = S.inp.taxSystem; fillFields(); renderCheckInForm(); update(); ioMsg(m); });
 setSeg(); renderFields(); renderStaticPanels(); renderCheckInForm();
 initCharts(); update();
 void cloud.start();
