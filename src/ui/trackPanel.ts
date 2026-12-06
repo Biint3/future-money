@@ -3,7 +3,7 @@ import type { ECharts } from 'echarts';
 import type { RunResult } from '../engine';
 import { dayOf, yearsBetween } from '../engine';
 import { axisFmt, esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate, parseNumber, unitSymbol, type View } from './format';
-import { S, pushHistory, save } from './state';
+import { S, activeName, editBaseline, inScenario, inputsFrom, loadIntoBaseline, pushHistory, save } from './state';
 import { MAX_PLANS, addPlan, balancesToday, checkInFromInputs, checkInNetWorth, newId, planFromRun, planPointDay, planValueAt, trackVerdict, uniquePlanName, upsertCheckIn, type CheckIn, type Track } from './tracking';
 import { FONT, moneyAxis, palette, type Option } from './charts/theme';
 
@@ -57,18 +57,18 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
       if (!Number.isFinite(x) || x < 0) { msg(`Enter a number for ${n}.`); return false; }
       next[k] = inputToEngine(x, 'money', S.cur, S.inp.eurDkk);
     }
-    // one step: the form's balances become today's, and today's check-in records them
+    // one step: the form's balances become today's (the baseline's: every scenario shares them), and today's check-in records them
     pushHistory('updating your balances');
-    S.inp = next;
+    editBaseline(b => ({ ...b, ...Object.fromEntries(NOW_FIELDS.map(([k]) => [k, next[k]])) }));
     S.track = upsertCheckIn(S.track, checkInFromInputs(S.inp, newId()));
     save(); afterInputsChange();
     byId('ckNow').hidden = true; byId('ckToday').setAttribute('aria-expanded', 'false');
-    msg(`Recorded your balances of today, ${fmtDate(S.inp.startDate)}, and put them in the form (Undo brings the old ones back).`);
+    msg(`Recorded your balances of today, ${fmtDate(S.inp.startDate)}, and put them in the form${inScenario() ? ', shared by every scenario' : ''} (Undo brings the old ones back).`);
     return true;
   }
   if (t.id === 'planSave') {
     if (!res) return false;
-    const box = byId<HTMLInputElement>('planName'), name = uniquePlanName(S.track, (box.value.trim() || `Plan of ${fmtDate(S.inp.startDate)}`).slice(0, 80));
+    const box = byId<HTMLInputElement>('planName'), name = uniquePlanName(S.track, (box.value.trim() || (inScenario() ? `${activeName()}, ${fmtDate(S.inp.startDate)}` : `Plan of ${fmtDate(S.inp.startDate)}`)).slice(0, 80));
     const next = addPlan(S.track, planFromRun(name.slice(0, 80), res, newId()));
     if (!next) { msg(`You can keep up to ${MAX_PLANS} saved plans. Delete one first.`); return false; }
     S.track = next; box.value = ''; save(); msg(`Saved "${name}". Record check-ins over the coming months to see how it turns out.`);
@@ -107,8 +107,10 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
   if (act.dataset.tr === 'loadplan') {
     const p = S.track.plans.find(x => x.id === id);
     if (!p) return false;
-    S.inp = { ...p.inputs, startDate: S.inp.startDate }; save(); afterInputsChange();
-    msg(`Loaded the inputs of "${p.name}" (Undo brings yours back). Balances are as they were on ${fmtDate(p.savedOn)}.`);
+    const wasScenario = inScenario();
+    pushHistory(`loading "${p.name}"`);
+    loadIntoBaseline(inputsFrom({ ...p.inputs, startDate: S.inp.startDate })); save(); afterInputsChange();
+    msg(`Loaded "${p.name}" into the baseline${wasScenario || S.scen.list.length ? '; your scenarios now build on it' : ''} (Undo brings yours back). Balances are as they were on ${fmtDate(p.savedOn)}.`);
     return true;
   }
   return false;

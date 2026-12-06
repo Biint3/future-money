@@ -1,0 +1,157 @@
+// In a scenario, the form shows what differs from the baseline: a "Baseline: X ↺" chip under each
+// changed input (and each changed field of a home or work change), a count on each group, badges on
+// items the scenario adds, stubs for baseline items it leaves out, and today's figures read-only.
+// Drawn over the rendered form after every change; it leaves the form as it was on the baseline.
+import type { CareerStep, Home } from '../engine';
+import { esc } from './format';
+import { byId } from './inputs';
+import { S, inScenario } from './state';
+import { BASE, TODAY_HOME_KEYS, changedKeys, childChanges, findScenario, itemChanges, removedItems, sharedKeys, type ListKey } from './scenarios';
+import { CAREER_FIELD_BY_KEY, FIELD_BY_KEY, GROUPS, HOME_FIELD_BY_KEY, labelOf, type Field } from './schema';
+import { valueText } from './scenarioText';
+import { revert as revertChange, showPlan } from './scenarioBar';
+const DEC = 'sbdec';
+
+/** Inserts a decoration into a field's box: after its error box, before its help line. */
+function place(box: Element, html: string): void {
+  const help = box.querySelector(':scope > .fhelp');
+  if (help) help.insertAdjacentHTML('beforebegin', html); else box.insertAdjacentHTML('beforeend', html);
+}
+
+const chipHtml = (label: string, was: string, data: string) =>
+  `<div class="${DEC} chiprow"><button type="button" class="chipb" ${data} aria-label="Reset ${esc(label)} to the baseline, ${esc(was)}">Baseline: ${esc(was)} ↺</button></div>`;
+
+function markChanged(id: string, label: string, was: string, data: string): void {
+  const el = document.getElementById(id), box = el?.closest('.f, .chk');
+  if (!el || !box) return;
+  box.classList.add('chg');
+  place(box, chipHtml(label, was, data));
+}
+
+/** Read-only: a value that is the baseline's in every scenario. */
+function lock(id: string, why?: string): void {
+  const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null, box = el?.closest('.f, .chk');
+  if (!el || !box) return;
+  box.classList.add('lock');
+  el.dataset.locked = '1';
+  if (el instanceof HTMLSelectElement || (el as HTMLInputElement).type === 'checkbox') el.disabled = true; else (el as HTMLInputElement).readOnly = true;
+  if (why) place(box, why);
+}
+
+function clear(): void {
+  document.querySelectorAll(`#fields .${DEC}`).forEach(e => e.remove());
+  document.querySelectorAll('#fields .chg, #fields .lock').forEach(e => e.classList.remove('chg', 'lock'));
+  document.querySelectorAll<HTMLInputElement>('#fields [data-locked]').forEach(e => { e.readOnly = false; e.disabled = false; e.removeAttribute('title'); delete e.dataset.locked; });
+  document.querySelectorAll<HTMLElement>('#fields [data-sbhide]').forEach(e => { e.hidden = false; delete e.dataset.sbhide; });
+}
+
+const hide = (el: Element | null | undefined) => { if (el instanceof HTMLElement) { el.hidden = true; el.dataset.sbhide = '1'; } };
+
+const LIST = {
+  homes: { prefix: 'h', fields: HOME_FIELD_BY_KEY as Map<string, Field<unknown>>, box: 'homes', noun: 'home' },
+  career: { prefix: 'c', fields: CAREER_FIELD_BY_KEY as Map<string, Field<unknown>>, box: 'career', noun: 'work change' },
+} as const;
+
+export function decorateForm(): void {
+  clear();
+  const s = findScenario(S.scen, S.scen.active);
+  if (!s || !inScenario()) return;
+  const B = S.base, I = S.inp, cur = S.cur, r = B.eurDkk;
+  const changed = new Set<string>(changedKeys(B, s));
+  for (const k of changed) {
+    const f = FIELD_BY_KEY.get(k)!;
+    markChanged('f_' + k, labelOf(f, I), valueText(f, B[k as keyof typeof B], cur, r), `data-rk="${k}"`);
+  }
+  // today's figures: read-only, explained once per group (on its first such field)
+  const noted = new Set<Element>();
+  for (const k of sharedKeys(B)) {
+    const g = document.getElementById('f_' + k)?.closest('#fields > details');
+    const first = !!g && !noted.has(g);
+    if (g) noted.add(g);
+    lock('f_' + k, first ? `<p class="${DEC} locknote">From the baseline: today's figures${k === 'birthDate' || k === 'partnerBirth' ? ' and dates of birth' : ''} are the same in every scenario. <button type="button" class="linkb" data-golock="f_${k}">Edit them there</button></p>` : undefined);
+    document.getElementById('f_' + k)?.setAttribute('title', 'The same in every scenario: edit it in the baseline');
+  }
+
+  const counts = new Map<number, number>();
+  GROUPS.forEach((g, gi) => counts.set(gi, g.fields.filter(f => changed.has(f.key)).length));
+  const add = (pred: (gi: number) => boolean, n: number) => GROUPS.forEach((g, gi) => { if (pred(gi)) counts.set(gi, counts.get(gi)! + n); });
+
+  for (const list of ['homes', 'career'] as ListKey[]) {
+    const L = LIST[list], items = I[list] as (Home | CareerStep)[];
+    let n = 0;
+    items.forEach((x, i) => {
+      const c = itemChanges(B, s, list, x.id), id = (k: string) => `${L.prefix}${i}_${k}`;
+      const card = document.getElementById(id('name'))?.closest('.hcard');
+      if (!card) return;
+      if (c.added) {
+        n++;
+        card.querySelector('.hhead')?.insertAdjacentHTML('afterend', `<p class="${DEC} addbadge">Added in this scenario</p>`);
+        return;
+      }
+      n += c.fields.length;
+      const b = (B[list] as (Home | CareerStep)[]).find(y => y.id === x.id) as unknown as Record<string, unknown>;
+      for (const k of c.fields) {
+        const f = L.fields.get(k);
+        if (f) markChanged(id(k), `${x.name}, ${labelOf(f, x).toLowerCase()}`, valueText(f, b[k], cur, r), `data-ri="${list}:${x.id}:${k}"`);
+      }
+      if (list === 'homes' && (x as Home).ownedNow) {
+        for (const k of [...TODAY_HOME_KEYS, 'ownedNow']) lock(id(k));
+        hide(card.querySelector('[data-act=remove]'));
+        card.querySelector('.hhead')?.insertAdjacentHTML('afterend', `<p class="${DEC} locknote">Value and loans today come from the baseline. To sell it in this scenario, set a sale date.</p>`);
+      }
+    });
+    const gone = removedItems(B, s, list) as (Home | CareerStep)[];
+    n += gone.length;
+    if (gone.length) byId(L.box)?.insertAdjacentHTML('beforeend', gone.map(x => `<div class="${DEC} stub"><span><b>${esc(x.name)}</b>: removed in this scenario</span><button type="button" class="btn small" data-ri="${list}:${x.id}">Bring it back</button></div>`).join(''));
+    add(gi => (list === 'homes' ? !!GROUPS[gi].homes : !!GROUPS[gi].career), n);
+  }
+
+  // children: those born by today are the same in every scenario
+  const kids = childChanges(B, s);
+  I.children.forEach((d, i) => {
+    if (d <= I.startDate) { lock(`k${i}`); hide(document.querySelector(`[data-kid-rm="${i}"]`)); }
+    else if (kids.add.includes(d)) document.getElementById(`k${i}`)?.closest('.f')?.insertAdjacentHTML('beforeend', `<p class="${DEC} addbadge">Added in this scenario</p>`);
+  });
+  if (kids.remove.length) byId('kids')?.insertAdjacentHTML('beforeend', kids.remove.map(d => `<div class="${DEC} stub"><span>Child born <b>${esc(valueText({ kind: 'date' } as Field<unknown>, d, cur, r))}</b>: removed in this scenario</span><button type="button" class="btn small" data-rc="${d}">Bring it back</button></div>`).join(''));
+  add(gi => !!GROUPS[gi].children, kids.add.length + kids.remove.length);
+
+  document.querySelectorAll<HTMLElement>('#fields > details > summary').forEach((sum, gi) => {
+    const n = counts.get(gi) ?? 0;
+    if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg"> · ${n} changed</span>`);
+  });
+}
+
+/** Clicks on the chips, stubs and "Edit it there". Returns true when it handled the click. */
+export function scenarioFormClick(t: HTMLElement): boolean {
+  const go = t.closest<HTMLElement>('[data-golock]');
+  if (go) {
+    const id = go.dataset.golock!;
+    showPlan(BASE);
+    const el = document.getElementById(id);
+    el?.closest('details')?.setAttribute('open', '');
+    el?.focus();
+    return true;
+  }
+  const rk = t.closest<HTMLElement>('[data-rk]');
+  if (rk) {
+    const k = rk.dataset.rk!, f = FIELD_BY_KEY.get(k);
+    revertChange({ kind: 'input', key: k as never }, f ? labelOf(f, S.inp) : k);
+    document.getElementById('f_' + k)?.focus();
+    return true;
+  }
+  const ri = t.closest<HTMLElement>('[data-ri]');
+  if (ri) {
+    const [list, id, field] = ri.dataset.ri!.split(':') as [ListKey, string, string | undefined];
+    const name = (S.base[list] as { id?: string; name: string }[]).find(x => x.id === id)?.name ?? LIST[list].noun;
+    revertChange({ kind: 'item', list, id, field }, field ? `${name}, ${field}` : name);
+    const i = (S.inp[list] as { id?: string }[]).findIndex(x => x.id === id);
+    if (i >= 0) document.getElementById(`${LIST[list].prefix}${i}_${field ?? 'name'}`)?.focus();
+    return true;
+  }
+  const rc = t.closest<HTMLElement>('[data-rc]');
+  if (rc) {
+    revertChange({ kind: 'child', date: rc.dataset.rc! }, 'the child');
+    return true;
+  }
+  return false;
+}

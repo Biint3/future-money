@@ -45,7 +45,8 @@ type Key = keyof Inputs;
 const SCALAR_KEYS = (Object.keys(DEFAULTS) as Key[]).filter((k): k is ScalarKey => k !== 'homes' && k !== 'career' && k !== 'children');
 
 /** Inputs that describe today, always the baseline's. The partner's only when the baseline has one (a scenario may add a partner). */
-const TODAY_KEYS: ScalarKey[] = ['startDate', 'birthDate', 'cash', 'ask', 'depot', 'pension', 'alderNow', 'eurDkk'];
+/** Where you live today too: a scenario moves abroad with a move on a date. */
+const TODAY_KEYS: ScalarKey[] = ['startDate', 'birthDate', 'taxSystem', 'cash', 'ask', 'depot', 'pension', 'alderNow', 'eurDkk'];
 const PARTNER_TODAY_KEYS: ScalarKey[] = ['partnerBirth', 'partnerPension'];
 export const sharedKeys = (base: Inputs): ScalarKey[] => (base.partner ? [...TODAY_KEYS, ...PARTNER_TODAY_KEYS] : TODAY_KEYS);
 

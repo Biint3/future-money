@@ -3,7 +3,7 @@
 import { getTaxSystem, type Home, type Inputs, type RunResult } from '../engine';
 import { esc, fmtDate, fmtDecimal, fmtMoney, fmtMoneyExact, type View } from './format';
 import { HOME_FIELD_BY_KEY, HOME_PRESETS, HOME_SECTIONS, homeKey, newHome, shown, type HomeSection } from './schema';
-import { S, pushHistory, save } from './state';
+import { S, newItemId, pushHistory, save } from './state';
 import { byId, commit, fieldHtml, fillControl, readControl, setError } from './inputs';
 
 /** Sections the user has opened, as "<index>:<section id>", kept across re-renders. */
@@ -138,7 +138,7 @@ export function homeChanged(i: number, key: keyof Home, el: HTMLInputElement | H
 export function homeClick(t: HTMLElement): boolean {
   if (t.id === 'addHome') {
     pushHistory('adding a home');
-    S.inp = { ...S.inp, homes: [...S.inp.homes, newHome(S.inp)] }; save();
+    S.inp = { ...S.inp, homes: [...S.inp.homes, { ...newHome(S.inp), id: newItemId('h') }] }; save();
     renderHomes();
     byId(hid(S.inp.homes.length - 1, 'name'))?.focus();
     return true;

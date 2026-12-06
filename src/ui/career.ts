@@ -3,7 +3,7 @@
 import { TAX_SYSTEM_NAMES, birthday, careerSegments, dayOf, getTaxSystem, isoOf, pathSalary, planEnd, residence, stepIgnored, yearsBetween, type CareerStep, type Inputs } from '../engine';
 import { esc, fmtDate, fmtDecimal, fmtMoney } from './format';
 import { CAREER_FIELD_BY_KEY, CAREER_FIELDS, careerKey, defaultStepName, newCareerStep, shown } from './schema';
-import { S, pushHistory, save } from './state';
+import { S, newItemId, pushHistory, save } from './state';
 import { byId, commit, fieldHtml, fillControl, readControl, setError } from './inputs';
 
 const cid = (i: number, k: string) => `c${i}_${k}`;
@@ -117,7 +117,7 @@ export function careerClick(t: HTMLElement): boolean {
   }
   if (t.id === 'addBreak' || t.id === 'addJob' || t.id === 'addMove') {
     pushHistory(t.id === 'addBreak' ? 'adding a break' : t.id === 'addJob' ? 'adding a job change' : 'adding a move');
-    S.inp = { ...S.inp, career: [...S.inp.career, newCareerStep(S.inp, t.id === 'addBreak' ? 'break' : t.id === 'addJob' ? 'job' : 'move')] }; save();
+    S.inp = { ...S.inp, career: [...S.inp.career, { ...newCareerStep(S.inp, t.id === 'addBreak' ? 'break' : t.id === 'addJob' ? 'job' : 'move'), id: newItemId('c') }] }; save();
     renderCareer();
     byId(cid(S.inp.career.length - 1, 'from'))?.focus();
     return true;

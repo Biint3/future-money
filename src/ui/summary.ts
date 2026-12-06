@@ -2,6 +2,7 @@
 import { TAX_SYSTEM_NAMES, isoOf, planEnd, residence, type McSummary, type Milestones, type RunResult, type TaxSystemId } from '../engine';
 import { esc, fmtDate, fmtDecimal, fmtPct, type View } from './format';
 import { crossChecks } from './schema';
+import type { Delta } from './scenarioText';
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
 
@@ -52,7 +53,11 @@ export function setHeadline(res: RunResult, ms: Milestones, stop: number | null 
   byId('headline').innerHTML = milestoneHeadline(res, ms, stop).split('\u2002·\u2002').map(x => `<span class="hm">${esc(x)}</span>`).join(' ');
 }
 
-export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McView, stop?: number | null): void {
+/** A KPI's comparison with the baseline, under its label. */
+const deltaHtml = (d: Delta | null | undefined) => (!d ? '' : `<span class="kd${d.better === true ? ' pos' : d.better === false ? ' loss' : ''}">${esc(d.text)}${d.better === null ? '' : `<span class="sr"> (${d.better ? 'better' : 'worse'})</span>`}</span>`);
+
+/** `deltas`: in a scenario, each KPI against the baseline (scenarioText.kpiDeltas). */
+export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McView, stop?: number | null, deltas?: (Delta | null)[]): void {
   const Y = res.years, I = res.inputs, s = mc.summary, stale = !s || mc.stale;
   const ageNow = Math.floor(res.points[0]?.age ?? Y[0].age);
   const retired = I.retireAge <= ageNow;
@@ -79,7 +84,7 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
     millionKpi(ms, s, mc.stale, v.real, I.endAge),
     [ms.debtFree ? `Age ${ms.debtFree}` : (Y.some(r => r.debt > 1) ? `After ${I.endAge}` : 'No loans'), 'Debt-free', 'kpi'],
   ];
-  byId('kpis').innerHTML = kp.map(([b, t, c]) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  byId('kpis').innerHTML = kp.map(([b, t, c], i) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(t)}</span>${deltaHtml(deltas?.[i])}</div>`).join('');
 
   const al: string[] = [];
   if (res.gap) {

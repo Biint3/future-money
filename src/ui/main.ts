@@ -6,7 +6,11 @@ import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
 import { childClick } from './children';
-import { S, canUndo, undoWhat, inputsFrom, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
+import { initScenarioBar, renderScenarioBar } from './scenarioBar';
+import { decorateForm, scenarioFormClick } from './scenarioForm';
+import { kpiDeltas } from './scenarioText';
+import { changeCount, findScenario } from './scenarios';
+import { S, activeName, canUndo, editBaseline, inScenario, inputsFrom, loadIntoBaseline, reapply, resetInputs, save, saveListeners, savedPart, undo, undoWhat, view, pushHistory } from './state';
 import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { readXlsx } from './xlsx';
 import { csvName, tableCsv } from './csv';
@@ -65,7 +69,7 @@ document.addEventListener('click', e => {
   const id = b.dataset.png!, card = b.closest('.card'), msg = b.parentElement!.querySelector<HTMLElement>('.pngmsg')!;
   const title = card?.querySelector('h2')?.textContent?.trim() || 'Chart';
   const today = new Date().toISOString().slice(0, 10);
-  const footer = `Future money, ${fmtDate(today)}. Amounts in ${S.cur === 'EUR' ? '€' : 'DKK'}, ${S.real ? "today's money" : 'nominal'}.`;
+  const footer = `Future money, ${fmtDate(today)}${S.scen.list.length ? `, plan: ${activeName()}` : ''}. Amounts in ${S.cur === 'EUR' ? '€' : 'DKK'}, ${S.real ? "today's money" : 'nominal'}.`;
   chartPng(chartOf[id](), title, footer)
     .then(blob => saveFile(pngName(title, today), blob, 'image/png', m => { msg.textContent = m; }))
     .catch(() => { msg.textContent = 'Could not draw the image.'; });
@@ -76,6 +80,8 @@ let mc: E.McSummary | null = null;
 let mcKey = '';      // inputs the current summary belongs to
 let pendingKey = ''; // inputs of the latest request
 let last: { res: E.RunResult; ms: E.Milestones } | null = null;
+/** In a scenario, the baseline's deterministic run, for the KPI comparison. */
+let baseLast: { res: E.RunResult; ms: E.Milestones } | null = null;
 const status = (t: string) => { byId('mcStatus').textContent = t; };
 const runner = new McRunner({
   progress: (done, runs) => status(`Simulating ${runs.toLocaleString('da-DK')} markets… ${Math.round(done / runs * 100)}%`),
@@ -92,11 +98,11 @@ function renderMc(): void {
   if (!last) return;
   const v = view(), stale = mcKey !== pendingKey;
   const mcv: McView = { summary: mc, stale };
-  renderSummary(last.res, last.ms, v, mcv, stopFor());
+  renderSummary(last.res, last.ms, v, mcv, stopFor(), baseLast ? kpiDeltas(last, baseLast, S.real, d => v.money(d)) : undefined);
   // phone bar: the verdict's figure once the markets are in, else net worth at retirement
   const k = byId('kpis').querySelectorAll('.kpi'), pick = mc && !stale ? k[1] : k[0];
   byId('pbFig').textContent = pick?.querySelector('b')?.textContent ?? '';
-  byId('pbSub').textContent = pick?.querySelector('span')?.textContent ?? '';
+  byId('pbSub').textContent = (inScenario() ? `${activeName()}: ` : '') + (pick?.querySelector('span')?.textContent ?? '');
   (byId('undo') as HTMLButtonElement).disabled = !canUndo();
   const uw = undoWhat();
   byId('undo').title = uw ? `Undo ${uw}` : 'Nothing to undo';
@@ -113,6 +119,11 @@ function update(): void {
   const res = E.run(S.inp, { points: true }), v = view();
   const ms = E.milestones(res, S.real);
   last = { res, ms };
+  baseLast = inScenario() && changeCount(S.base, findScenario(S.scen, S.scen.active)!) > 0 ? (r => ({ res: r, ms: E.milestones(r, S.real) }))(E.run(S.base)) : null;
+  renderScenarioBar();
+  decorateForm();
+  taxSel.disabled = inScenario();
+  taxSel.title = inScenario() ? 'The country you live in today is the same in every scenario: change it in the baseline, or add a move abroad.' : '';
   const key = JSON.stringify(S.inp);
   // the "Moved" note stays until the inputs change some other way
   if (movedKey && key !== movedKey) { movedKey = ''; byId('evMoved').hidden = true; }
@@ -450,6 +461,7 @@ const taxSel = byId<HTMLSelectElement>('taxSystem');
 taxSel.innerHTML = COUNTRY_OPTIONS().map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
 taxSel.value = S.inp.taxSystem;
 taxSel.addEventListener('change', () => { pushHistory('the change of country'); S.inp.taxSystem = taxSel.value as E.TaxSystemId; save(); update(); });
+initScenarioBar(() => { taxSel.value = S.inp.taxSystem; fillFields(); update(); });
 
 const setSeg = () => {
   byId('curEUR').setAttribute('aria-pressed', String(S.cur === 'EUR')); byId('curDKK').setAttribute('aria-pressed', String(S.cur === 'DKK'));
@@ -463,7 +475,7 @@ byId('fields').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement | null;
   if (t?.id && /^(f_|h\d+_|c\d+_|k\d+$)/.test(t.id) && readField(t)) update();
 });
-byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (homeClick(t) || careerClick(t) || childClick(t)) update(); });
+byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (scenarioFormClick(t)) return; if (homeClick(t) || careerClick(t) || childClick(t)) update(); });
 byId('fields').addEventListener('toggle', e => homeToggle(e.target as HTMLElement), true);
 byId('undo').onclick = () => { if (undo()) { taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); } };
 byId('reset').onclick = () => { resetInputs(); taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); };
@@ -542,7 +554,7 @@ async function saveFile(name: string, data: string | Blob, type: string, say: (m
 }
 byId('exportBtn').onclick = () => {
   const today = new Date().toISOString().slice(0, 10);
-  void saveFile(backupName(today), backupText(S, today), 'application/json', ioMsg);
+  void saveFile(backupName(today), backupText(savedPart(), today), 'application/json', ioMsg);
 };
 byId('importBtn').onclick = () => byId<HTMLInputElement>('importFile').click();
 byId('importFile').addEventListener('change', async e => {
@@ -555,7 +567,8 @@ byId('importFile').addEventListener('change', async e => {
   if ('error' in b) { ioMsg(b.error); return; }
   const before = { c: S.track.checkins.length, p: S.track.plans.length };
   pushHistory('the import');
-  S.cur = b.cur; S.real = b.real; S.inp = b.inp; if (b.scen) S.scen = b.scen; S.track = mergeTrack(S.track, b.track);
+  S.cur = b.cur; S.real = b.real; S.track = mergeTrack(S.track, b.track);
+  if (b.scen) { S.base = b.inp; S.scen = b.scen; reapply(); } else loadIntoBaseline(b.inp);
   save(); taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
   const nc = S.track.checkins.length - before.c, np = S.track.plans.length - before.p;
   ioMsg(`Imported ${b.exported ? `the export of ${fmtDate(b.exported)}` : 'the file'}: its inputs replace yours (Undo brings yours back)${nc > 0 || np > 0 ? `; ${[nc > 0 ? `${nc} check-in${nc === 1 ? '' : 's'}` : '', np > 0 ? `${np} plan${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} added` : ''}.`);
@@ -599,9 +612,11 @@ sheetDlg.addEventListener('close', () => {
   pushHistory('the spreadsheet import');
   const next = { ...S.inp } as Record<string, unknown>;
   for (const x of use) next[x.key] = x.value;
-  S.inp = inputsFrom(next);
-  save(); fillFields(); update();
-  ioMsg(`Used ${use.length} value${use.length === 1 ? '' : 's'} from ${sheetName} (Undo brings yours back).`);
+  const toBase = inScenario();
+  if (toBase) editBaseline(() => inputsFrom({ ...S.base, ...Object.fromEntries(use.map(x => [x.key, x.value])) }));
+  else S.inp = inputsFrom(next);
+  save(); taxSel.value = S.inp.taxSystem; fillFields(); update();
+  ioMsg(`Used ${use.length} value${use.length === 1 ? '' : 's'} from ${sheetName}${toBase ? ' in the baseline, which every scenario builds on' : ''} (Undo brings yours back).`);
 });
 
 setSeg(); renderFields(); renderStaticPanels(); renderCheckInForm();
