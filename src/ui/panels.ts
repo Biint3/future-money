@@ -52,8 +52,8 @@ const OTHER_RULES: [string, [string, string][], string][] = [
     ['Wealth tax', 'On worldwide net wealth on 31 December, pensions counted: Catalonia 0,21–3,48% above 500.000 €; Madrid none, but the solidarity tax still applies; other regions 0,2–3,5% above 700.000 €. Main home exempt to 300.000 €. The solidarity tax (1,7–3,5% above 3 M €, after 700.000 € exempt) tops it up. Income tax and wealth tax together are capped at 60% of income, but the cap can lower the wealth tax by at most 80%'],
     ['State pension', 'Work in Spain earns a contributory pension from 67 (65 with 38½ years of contributions): years lived in Denmark count towards the years needed and the percentage, and Spain pays its share, or its own pension on Spanish years if that is higher'],
     ['Pension plans', 'Contributions deductible up to 1.500 € (10.000 € with an employer plan); payouts are work income'],
-    ['Homes', 'IBI ≈ 0,3% of value a year; transfer tax 6–10% + 1,5% fees; main-home gain assumed reinvested (tax-free)'],
-  ], 'Not modelled: plusvalía municipal (add it to selling costs), regional credits, minimum pension top-ups, early retirement. Some Spanish figures could not be confirmed against the official texts.'],
+    ['Homes', 'IBI ≈ 0,2% of value a year; ITP (transfer tax) Madrid 6%, Catalonia 10–13%, other 8%, + 1% fees. A second home not let: imputed income of 1,1% of its valor catastral (1,1–3% from 2027). Letting: rent less costs, interest and 3% of the building a year, the profit halved. Selling: plusvalía municipal ≈ 1% of the price; a main home’s gain tax-free from 65 or in the share reinvested in a new main home within 2 years, otherwise on the savings scale; a non-resident pays 19% on the gain unless taxed at home'],
+  ], 'Not modelled: regional credits, minimum pension top-ups, early retirement. Some Spanish figures could not be confirmed against the official texts.'],
   ['United States (2026, federal)', [
     ['Income tax', '10–37% after a 16.100 $ standard deduction, plus your flat state rate'],
     ['Payroll tax (FICA)', '6,2% to 184.500 $, Medicare 1,45% (+0,9% above 200.000 $)'],
@@ -66,8 +66,9 @@ const OTHER_RULES: [string, [string, string][], string][] = [
     ['Social contributions', 'AHV/IV/EO 5,3%, ALV 1,1% and accident insurance ≈ 1,2% (to 148.200 CHF)'],
     ['Investments', 'No tax on capital gains; no tax-advantaged account'],
     ['Pension', 'Contributions (BVG) deductible; payouts taxed as income'],
-    ['Homes', 'Imputed rent taxed and mortgage interest deductible until 2028, neither from 2029; property gains tax 10–40%, −50% after 20 years; buying costs ≈ 0,2%'],
-  ], 'Not modelled: wealth tax (≈ 0,1–0,6% of net wealth a year), dividends as income, pillar 3a, lump-sum pension tax. The Zürich tariffs are unconfirmed reconstructions.'],
+    ['Homes', 'No property tax. Until 2028 an imputed rent (Eigenmietwert, ≈ 1,6% of value after the 20% flat deduction) is income, and interest is deductible up to investment income + 50.000 CHF; from 2029 neither, interest only on let homes. Property gains tax 10–40% where the home is, +50% within a year, +25% within two, −50% after 20 years; a main home’s deferred when reinvested in Switzerland. Buying costs ≈ 0,2% + 0,2% of the loan'],
+    ['Wealth tax', 'Zürich tariff 0–3‰ × Steuerfuss (2,14) on net wealth above 81.000 CHF: Swiss homes at 80% of value less their loans; pensions and homes abroad left out'],
+  ], 'Not modelled: the 2029 first-time buyer interest deduction (up to 5.000 CHF a year, 10.000 CHF for couples, falling over 10 years), dividends as income, pillar 3a, lump-sum pension tax, Swiss tax on homes abroad (exempt, but counted for the rate). Some Zürich tariff bounds come from secondary sources.'],
 ];
 
 /** Model check and rules: static per page load. */

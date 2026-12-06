@@ -1,6 +1,7 @@
 // The profit or loss on a home sold in the plan: everything put in (cash at purchase, every payment) against
-// what came back (the sale after costs and loans, rent). Split into the price change less every cost of owning
-// it (buying and selling costs, interest and bidrag, property taxes, running costs, refinancing), plus rent;
+// what came back (the sale after costs, loans and any tax on the sale, rent). Split into the price change less every cost of owning
+// it (buying and selling costs, interest and bidrag, property taxes, income tax on an imputed rent, running costs,
+// refinancing), plus rent;
 // repayments are not costs, as the sale repays what is left of the loan. The income tax the interest saved
 // (Denmark: rentefradrag) comes back too. Pure.
 import { dayOf, type RunResult, type YearRow } from '../engine';
@@ -12,6 +13,10 @@ export interface HomeResult {
   buyCosts: number; sellCosts: number; interest: number; taxes: number; running: number; refi: number; rent: number;
   /** The income tax the interest and bidrag saved over the years owned (Denmark: rentefradrag). */
   relief: number;
+  /** Income tax on the home's imputed rent (Switzerland's Eigenmietwert, Spain's second homes) over the years owned. */
+  imputedTax: number;
+  /** A tax the home's country charged on the sale (Swiss property gains tax, Spain's plusvalía municipal). */
+  saleTax: number;
   /**
    * The profit or loss: what you got back (the sale after costs and loans, any rent and the tax saved on interest) less what you put
    * in (the cash at purchase, or your equity today, and every payment on the home, repayments included).
@@ -48,17 +53,18 @@ export function homeResult(res: RunResult, i: number, flow: (r: YearRow, x: numb
   const bought = fromToday ? flow(r0, h.price) : dated(r0, y0.purchasePrice, h.buyDate);
   const buyCosts = fromToday ? 0 : dated(r0, y0.purchaseCash - y0.purchasePrice * h.downPct, h.buyDate);
   let putIn = fromToday ? flow(r0, h.price - h.mortgageDebt - h.bankDebt) : dated(r0, y0.purchaseCash, h.buyDate);
-  let interest = 0, taxes = 0, running = 0, refi = 0, rent = 0, relief = 0, months = 0, rentInstead = 0;
+  let interest = 0, taxes = 0, imputedTax = 0, running = 0, refi = 0, rent = 0, relief = 0, months = 0, rentInstead = 0;
   for (const r of Y.slice(first, last + 1)) {
     const y = r.homes[i];
-    interest += flow(r, y.interest + y.bidrag); taxes += flow(r, y.evs + y.grund); running += flow(r, y.running);
+    interest += flow(r, y.interest + y.bidrag); taxes += flow(r, y.evs + y.grund); imputedTax += flow(r, y.imputedTax ?? 0); running += flow(r, y.running);
     refi += flow(r, y.refi); rent += flow(r, y.rentIncome); relief += flow(r, y.interestRelief); months += y.months;
-    putIn += flow(r, y.interest + y.bidrag + y.principal + y.evs + y.grund + y.running + y.refi);
+    putIn += flow(r, y.interest + y.bidrag + y.principal + y.evs + y.grund + (y.imputedTax ?? 0) + y.running + y.refi);
     if (h.use === 'home') rentInstead += flow(r, res.inputs.rent * r.priceIndex * y.months);
   }
   const s = Y[last], ys = s.homes[i];
   const sold = dated(s, ys.salePrice, h.sellDate), sellCosts = dated(s, ys.saleCost, h.sellDate), change = sold - bought;
-  const gotBack = dated(s, ys.saleNet, h.sellDate) + rent + relief, result = gotBack - putIn;
+  const saleTax = dated(s, ys.saleTax ?? 0, h.sellDate), fromSale = dated(s, ys.saleNet, h.sellDate) - saleTax;
+  const gotBack = fromSale + rent + relief, result = gotBack - putIn;
   // renting and investing instead, in nominal DKK: each year's net flow placed at the middle of the months owned
   const investReturn = res.inputs.eqReturn * (1 - INVEST_TAX), end = dayOf(h.sellDate);
   const grow = (day: number) => Math.pow(1 + investReturn, Math.max(0, end - day) / 365.25);
@@ -66,15 +72,15 @@ export function homeResult(res: RunResult, i: number, flow: (r: YearRow, x: numb
   for (const r of Y.slice(first, last + 1)) {
     const y = r.homes[i];
     const from = Math.max(dayOf(`${r.year}-01-01`), fromToday ? dayOf(res.inputs.startDate) : dayOf(h.buyDate)), to = Math.min(dayOf(`${r.year + 1}-01-01`), end);
-    const own = y.interest + y.bidrag + y.principal + y.evs + y.grund + y.running + y.refi - y.rentIncome - y.interestRelief;
+    const own = y.interest + y.bidrag + y.principal + y.evs + y.grund + (y.imputedTax ?? 0) + y.running + y.refi - y.rentIncome - y.interestRelief;
     const rentPaid = h.use === 'home' ? res.inputs.rent * r.priceIndex * y.months : 0;
     renter += (own - rentPaid) * grow((from + to) / 2);
   }
-  const renterHas = dated(s, renter, h.sellDate), vsRenting = dated(s, ys.saleNet, h.sellDate) - renterHas;
+  const renterHas = dated(s, renter, h.sellDate), vsRenting = fromSale - renterHas;
   return {
-    from: r0.year, to: s.year, months, fromToday, bought, sold, change, buyCosts, sellCosts, interest, taxes, running, refi, rent, relief,
+    from: r0.year, to: s.year, months, fromToday, bought, sold, change, buyCosts, sellCosts, interest, taxes, imputedTax, saleTax, running, refi, rent, relief,
     result, putIn, gotBack,
-    loanInflation: result - (change - buyCosts - sellCosts - interest - taxes - running - refi + rent + relief),
+    loanInflation: result - (change - buyCosts - sellCosts - saleTax - interest - taxes - imputedTax - running - refi + rent + relief),
     taxableGain: flow(s, ys.taxableGain), rentInstead, renterHas, vsRenting, investReturn,
   };
 }

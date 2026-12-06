@@ -94,10 +94,15 @@ Resident, single, territorio común. Unconfirmed figures are marked [UNVERIFIED]
 | Work-income reduction (art. 20) | 7.302 € to 14.852 €; −1,75 per € to 17.673,52; 2.364,34 − 1,14 per € to 19.747,50; only if other income ≤ 6.500 € [UNVERIFIED for 2026] | sede.agenciatributaria.gob.es, manual IRPF 2024, fase 3; supercontable.com |
 | Employee social security | 6,5% (4,7 + 1,55 + 0,1 + 0,15) up to 61.214,40 € a year; cotización de solidaridad above it: 0,19% up to 10% above the maximum base, 0,21% to 50%, 0,24% beyond (employee share, 2026) | Orden PJC/297/2026 (boe.es); wolterskluwer.com bases 2026; bbvamijubilacion.es |
 | Pension plan deduction | 1.500 € own; 10.000 € with an employer plan; ≤ 30% of net work income | vidacaixa.es; coverflex.com; ocu.org |
-| IBI (property tax) | ≈ 0,3% of market value: 0,4–1,1% of a cadastral value of about half the market value [UNVERIFIED ratio] | TRLRHL art. 72 (hacienda.gob.es); guiafiscal.es/glosario/ibi |
-| ITP (transfer tax, resale) | Madrid 6%, Catalonia 10%, other 8% (middle of 6–13%) | guiafiscal.es/patrimonio/itp; idealista.com; raisin.com |
-| Notary, registry, gestoría | ≈ 1,5% [rule of thumb, UNVERIFIED] | administracion.gob.es |
-| Main-home gain | exempt if reinvested in a new main home or sold after 65 (assumed) | art. 38.1 and 33.4.b LIRPF (sede.agenciatributaria.gob.es) |
+| Valor catastral | 40% of market value assumed (the law sets 50%, RM 0,5; older valuations are lower) [UNVERIFIED ratio] | Orden EHA/1213/2005; catastro.hacienda.gob.es |
+| IBI (property tax) | 0,5% of the valor catastral (law 0,4–1,1%; Madrid 0,414%, Barcelona 0,66% in 2026), ≈ 0,2% of value [UNVERIFIED rate] | TRLRHL art. 72 (hacienda.gob.es); city ordinances (search results, 2026-12-06) |
+| ITP (transfer tax, resale) | Madrid 6%; Catalonia 10% to 600.000 €, 11% to 900.000, 12% to 1,5 M, 13% above (marginal, DL 5/2025, since 27.06.2025); other regions 8% (Andalucía 7, Baleares 8, Valencia 9). New-builds pay IVA 10% + AJD instead: not modelled | DLeg 1/2010 Madrid art. 30; DL 5/2025 Catalonia; guiafiscal.es/patrimonio/itp (search results, 2026-12-06) |
+| Notary, registry, gestoría | ≈ 1% (the lender pays the mortgage deed's costs since Ley 5/2019) [rule of thumb, UNVERIFIED] | Ley 5/2019 art. 14; notariado.org fee guides |
+| Main-home gain | exempt from 65 (lived in 3 years), or in the share of the proceeds reinvested in a new main home within 2 years before or after; otherwise savings income | arts. 33.4.b, 38.1 LIRPF; art. 41 RIRPF; DGT practice (search results, 2026-12-06) |
+| Plusvalía municipal (IIVTNU) | Seller, when the land gained: ≈ 1% of the price assumed (land share of the valor catastral × a coefficient by years, up to 30%) [rule of thumb] | TRLRHL arts. 104–110 (RDL 26/2021) |
+| Second homes not let | Imputed income 1,1% of the valor catastral (revised values), general base; from 2027 1,1% to 100.000 €, 1,5% to 500.000, 2% to 1 M, 3% above, on all such homes together | art. 85 LIRPF; RDL 29/2026 (search results, 2026-12-06) |
+| Letting a home | Rent less expenses (interest and repairs at most the rent) and 3% a year of the building's cost; a positive net reduced 50% (60–90% for some new contracts: not modelled) | arts. 22–23 LIRPF; Ley 12/2023 |
+| Non-residents (IRNR) | 19% (EU/EEA) on a second home's imputed income (1,1%) and on a sale's gain (the buyer withholds 3%) | TRLIRNR arts. 24, 25; art. 25.2 |
 | Wealth tax (Impuesto sobre el Patrimonio), state scale | 0,2% to 167.129,45 €, then 0,3 / 0,5 / 0,9 / 1,3 / 1,7 / 2,1 / 3,5% at 334.252,88 / 668.499,75 / 1.336.999,51 / 2.673.999,01 / 5.347.998,03 / 10.695.996,06 €; mínimo exento 700.000 € | Ley 19/1991 arts. 28, 30 (search results) |
 | Wealth tax, Catalonia | Mínim 500.000 €; 0,21 / 0,315 / 0,525 / 0,945 / 1,365 / 1,785 / 2,205 / 2,75% on the same bands, 3,48% above 20 M€ while the ITSGF lasts | Codi tributari de Catalunya llibre sisè; DL 10/2024 (search results) |
 | Wealth tax, Madrid | 100% bonificación: nothing, except the solidarity tax below | DLeg 1/2010 art. 20; Ley 12/2023 |
@@ -109,7 +114,7 @@ Resident, single, territorio común. Unconfirmed figures are marked [UNVERIFIED]
 
 Indexation: Spain's income and wealth tax thresholds stay at their 2026 euro amounts unless you set a yearly rise (`esIndex`, default 0%); Spain does not index them by law. Social security limits rise with the general indexation.
 
-Not modelled: complementos a mínimos (minimum pension top-ups), early or deferred retirement of Spain's pension, the 2-in-the-last-15-years rule, the wealth tax's exemption of business assets, valuation of deposits at the Q4 average, plusvalía municipal (put it in selling costs), imputed income on empty second homes, the savings/general offset of losses. Spain does not index its brackets automatically; the indexation under Tax applies to every country.
+Not modelled: complementos a mínimos (minimum pension top-ups), early or deferred retirement of Spain's pension, the 2-in-the-last-15-years rule, the wealth tax's exemption of business assets, valuation of deposits at the Q4 average, the exact plusvalía coefficients, the savings/general offset of losses. Spain does not index its brackets automatically; the indexation under Tax applies to every country.
 
 ## United States (tax year 2026, `tax/us/rates-2026.ts`; researched 2026-12-05)
 Single filer, federal rules plus a flat state income tax you enter.
@@ -129,24 +134,26 @@ Single filer, federal rules plus a flat state income tax you enter.
 
 Assumptions: own pension contributions are a traditional 401(k) (no income tax, FICA due); the 24.500 $ limit is not enforced. Realised gains in the brokerage account pay 15% + the state rate. The standard deduction is always taken (mortgage interest is not itemized). Not modelled: the senior deduction (2025–28), early-withdrawal penalties, RMDs, Roth income limits, depreciation recapture, estate tax.
 
-## Switzerland, Zürich (tax year 2026, `tax/ch/rates-2026.ts`; researched 2026-12-05)
+## Switzerland, Zürich (tax year 2026, `tax/ch/rates-2026.ts`; researched 2026-12-05, homes and tariffs 2026-12-06)
 Resident, single, no church tax, city of Zürich by default.
 
 | Item | Value | Source |
 |---|---|---|
-| Federal direct tax, Grundtarif | 0 to 15.200 CHF, then 0,77 / 0,88 / 2,64 / 2,97 / 5,94 / 6,6 / 8,8 / 11 / 13,2%; 11,5% of all income from 793.400 CHF (2025 tariff, not indexed for 2026; checked at 60.000 = 671 CHF) | ESTV circulars 2-215-D-2025 and 2-210-D-2024; admin.ch |
+| Federal direct tax, Grundtarif 2026 | 0 to 15.200 CHF, then 0,77% to 33.200, 0,88% to 43.500, 2,64% to 58.000, 2,97% to 76.200, 5,94% to 82.100, 6,6% to 108.900, 8,8% to 141.500, 11% to 185.100, 13,2% after; 11,5% of all income from 793.900 CHF [bounds from secondary tables; they give ESTV form 58c's 1.497,02 CHF at 82.000] | ESTV form 58c 2026 (estv.admin.ch); lohnnetto.ch (search results, 2026-12-06) |
 | Steuerfuss | canton 95% (2026) + city 119% = 2,14 | zh.ch Steuerfüsse; zh.ch press release 2026/06 |
-| Zürich Grundtarif | 0% to 6.900, then 2–13% [UNVERIFIED: 2023–25 tariff from memory, about 0,1 point low against an official check; replace from ZStB 34.1] | zh.ch steuerbuch ZStB 34.1 (to read) |
+| Zürich Grundtarif 2026 (§ 35, indexed +1,3%) | 0% to 7.000, 2% to 12.000, 3% to 16.800, 4% to 24.800, 5% to 34.500, 6% to 45.700, 7% to 58.800, 8% to 76.400, 9% to 110.400, 10% to 144.100, 11% to 197.400, 12% to 266.700, 13% after [the 8%/10% split derived, ±100 CHF] | Kantonsblatt ZH (estv2.admin.ch/stp/kb/zh-de.pdf); taxrep.ch (search results, 2026-12-06) |
 | AHV/IV/EO | 5,3% employee, uncapped | pwc.ch Eckwerte Sozialversicherungen 2026; weka.ch |
 | ALV | 1,1% to 148.200 CHF | pwc.ch Eckwerte 2026 |
 | NBU (accident insurance) | 1,2% to 148.200 CHF (typical; insurer-specific) | suva.ch Basissätze 2026 |
-| Mortgage interest deduction | up to investment income + 50.000 CHF [UNVERIFIED cap], until 2028 | DBG art. 33 |
-| Eigenmietwert (imputed rent) | abolished from 1 January 2029; until then ≈ 65% of a 3% market rent less 20% maintenance, at an assumed 25% marginal rate | srf.ch (vote 28.09.2025; Federal Council 1.4.2026); zkb.ch |
+| Interest deduction | Until 2028: private interest up to investment income (imputed rent and rents included) + 50.000 CHF. From 2029: only in the share of Swiss let property in all assets (taken as the interest on let homes); a first-time buyer may deduct up to 5.000 CHF (10.000 married) falling by a tenth a year [not modelled] | DBG art. 33.1.a, StG ZH § 31.1.a (zh.ch ZStB 31.2); DBG art. 33a new (hypox.ch, hev-zuerich.ch) |
+| Eigenmietwert (imputed rent) | Abolished from 1 January 2029 (Federal Council 1.4.2026). Until then on homes in Switzerland you use (main and second): 60–70% of market rent, ≈ 1,95% of market value assumed [UNVERIFIED ratio], less the flat maintenance deduction of 20% (Zürich; federal 10% for buildings up to 10 years old: simplified); taxed as income | admin.ch press release 1.4.2026; srf.ch; Weisung 2026 (zh.ch); ZStB 30.2 |
+| Property tax (Liegenschaftssteuer) | none in Zürich | law.ch; ch.ch |
 | Shares | private capital gains tax-free | DBG art. 16 para. 3 |
-| Property gains tax (Zürich §225) | 10% to 40% on the gain [UNVERIFIED widths]; −5% after 5 years, −3 points a year, −50% from 20 | zh.ch Grundstückgewinnsteuer; comparis.ch; zkb.ch |
-| Buying costs | no transfer tax; notary + registry ≈ 0,2% of the price, mortgage note ≈ 0,1% of the loan [UNVERIFIED] | zkb.ch; neho.ch; comparis.ch |
+| Property gains tax (Zürich § 225) | Levied by the municipality where the property is, wherever the seller lives; a final tax (no Steuerfuss): 10% on the first 4.000 CHF, 15% next 6.000, 20% next 8.000, 25% next 12.000, 30% next 20.000, 35% next 50.000, 40% above 100.000 (29.400 on 100.000; 69.400 on 200.000). On the tax: +50% if held under a year, +25% under two; −5% after 5 full years, +3 points a year to −50% at 20. No main-home exemption; deferred when reinvested in a Swiss home you live in within a reasonable time (≈ 2 years), in proportion | StG ZH §§ 216.3.i, 225, 226a; zh.ch ZStB 216.3; renovatax.ch; properti.com (search results, 2026-12-06) |
+| Wealth tax (Zürich § 47, 2026) | Simple tax 0 to 81.000 CHF, 0,5‰ to 322.000, 1‰ to 726.000, 1,5‰ to 1.371.000, 2‰ to 2.339.000, 2,5‰ to 3.304.000, 3‰ above; × Steuerfuss. Homes at their tax value (Weisung 2026: 70–100% of market value; 80% assumed [UNVERIFIED]); debts deducted; 2nd pillar and 3a exempt; foreign property exempt. No federal wealth tax | Kantonsblatt ZH; taxrep.ch; bdo.ch on Weisung 2026 (search results, 2026-12-06) |
+| Buying costs | No transfer tax since 2005; notary 1‰ + land registry 1‰ of the price, mortgage note ≈ 1‰ + 1‰ of the loan [secondary sources; NotGebV not read] | neho.ch; hellerpartner.ch; NotGebV LS 243 |
 
-Not modelled: wealth tax (about 0,1–0,6% of net wealth a year in Zürich), dividends on the investment account (taxed as income in reality), pillar 3a, lump-sum pension tax, church tax, the professional-expense deductions.
+Not modelled: dividends on the investment account (taxed as income in reality), pillar 3a, lump-sum pension tax, church tax, the professional-expense deductions, the married tariffs (spouses are each taxed on half), the first-time buyer deduction from 2029, cantons' new second-home tax from 2029.
 
 ### Exchange rates (assumptions)
 The engine works in DKK. Swiss, US and Spanish amounts are converted with fixed rates: DKK per € under Markets, DKK per $ and per CHF under Tax; brackets then move with the indexation you set.

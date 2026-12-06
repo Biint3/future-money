@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULTS, HOME_DEFAULTS, run, type HomeYear, type RunResult, type YearRow } from '../src/engine';
 import { homeStory, withoutHome } from '../src/ui/housing';
 
-const hy = (o: Partial<HomeYear>): HomeYear => ({ owned: true, value: 0, mortgage: 0, bankLoan: 0, months: 12, interest: 0, bidrag: 0, principal: 0, evs: 0, grund: 0, running: 0, rentIncome: 0, purchaseCash: 0, purchasePrice: 0, saleNet: 0, salePrice: 0, saleCost: 0, taxableGain: 0, refi: 0, interestRelief: 0, liquidBefore: 0, bought: false, sold: false, ...o });
+const hy = (o: Partial<HomeYear>): HomeYear => ({ owned: true, value: 0, mortgage: 0, bankLoan: 0, months: 12, interest: 0, bidrag: 0, principal: 0, evs: 0, grund: 0, running: 0, rentIncome: 0, purchaseCash: 0, purchasePrice: 0, saleNet: 0, salePrice: 0, saleCost: 0, taxableGain: 0, refi: 0, saleTax: 0, interestRelief: 0, imputedTax: 0, liquidBefore: 0, bought: false, sold: false, ...o });
 const res = (homes: HomeYear[]): RunResult => ({ years: homes.map((h, k) => ({ year: 2030 + k, age: 40 + k, homes: [h] } as unknown as YearRow)) } as RunResult);
 
 describe('home story', () => {

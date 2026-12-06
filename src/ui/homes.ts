@@ -43,7 +43,7 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
     const dk = h.country === 'dk';
     const parts: [string, number][] = [[dk ? 'fællesudgifter + insurance' : 'charges + insurance', h.ownerCosts], ['utilities', h.utilities], ['maintenance', maint],
       ...(dk ? [['ejendomsværdiskat', pt.evs / 12], ['grundskyld', pt.grund / 12]] as [string, number][] : [['property tax', (pt.evs + pt.grund) / 12]] as [string, number][])];
-    return `≈ ${m(monthly)} a month at today's prices: ${parts.filter(([, x]) => x > 0.5).map(([n, x]) => `${n} ${m(x)}`).join(', ')}. Loan interest and ${dk ? 'bidrag' : 'lender margin'} come on top (under Loans).`;
+    return `≈ ${m(monthly)} a month at today's prices: ${parts.filter(([, x]) => x > 0.5).map(([n, x]) => `${n} ${m(x)}`).join(', ')}. Loan interest and ${dk ? 'bidrag' : 'lender margin'} come on top (under Loans).${imputedNote(h)}`;
   }
   if (id === 'costs') {
     const parts: string[] = [];
@@ -58,12 +58,19 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
   return '';
 }
 
+/** Income tax on an imputed rent: said under running costs, as it is paid on top of them. */
+function imputedNote(h: Home): string {
+  if (h.country === 'ch' && h.use !== 'rental') return ' No property tax in Zürich, but until 2028 an imputed rent (Eigenmietwert) of about 1,6% of the value a year is taxed as income, and the interest is deductible; from 2029 neither.';
+  if (h.country === 'es' && h.use === 'holiday') return ' A second home not let also adds an imputed income of 1,1% of its valor catastral (cadastral value, about 40% of the price; from 2027 1,1–3% by the total of such homes) to your income where you live in Spain (a non-resident pays 19% on it).';
+  return '';
+}
+
 /** How the buying costs are worked out, by the home's country. */
 const BUY_NOTE: Record<Home['country'], string> = {
   dk: 'Tinglysningsafgift (registration fee) is calculated: 1.850 kr + 0,6% of the price, and 1.825 kr + 1,45% of the loans.',
-  es: 'ITP (transfer tax) by region (Madrid 6%, Catalonia 10%, other 8%) plus about 1,5% for notary, registry and gestoría (paperwork agency).',
+  es: 'ITP (transfer tax) by region: Madrid 6%, Catalonia 10–13% by price, other regions 8%; plus about 1% for notary, registry and gestoría (paperwork agency). A new-build pays IVA (VAT) 10% plus AJD (stamp duty) instead: enter the difference under Other buying costs.',
   us: 'Closing costs of about 3% of the price, lender fees included (a rule of thumb; it varies by state).',
-  ch: 'No transfer tax in Zürich; notary and land registry about 0,2% of the price, plus 0,1% of the mortgage for the mortgage note (Schuldbrief).',
+  ch: 'No transfer tax in Zürich (since 2005); notary and land registry 0,1% of the price each, plus 0,2% of the mortgage for the mortgage note (Schuldbrief).',
   flat: 'Buying costs are the percentage set for the other country under Tax.',
 };
 
@@ -71,9 +78,9 @@ const BUY_NOTE: Record<Home['country'], string> = {
 function saleNote(h: Home): string {
   const own = h.use !== 'rental';
   switch (h.country) {
-    case 'es': return h.use === 'home' ? 'Assumed tax-free: a main home\'s gain is exempt when reinvested in a new main home, or sold after 65.' : 'The gain is taxed on the savings scale (19–30%).';
+    case 'es': return (h.use === 'home' ? 'A main home lived in for 3 years: tax-free from 65, or in the share of the proceeds a new main home bought within 2 years before or after takes up (in the plan: one you buy then); otherwise the gain is taxed on the savings scale (19–30%).' : 'The gain is taxed on the savings scale (19–30%).') + ' The seller also pays the plusvalía municipal (local tax), about 1% of the price; a non-resident pays 19% on the gain unless taxed at home.';
     case 'us': return h.use === 'home' ? 'Up to $250.000 of gain on a main home is tax-free (§121); the rest is a long-term capital gain.' : 'The gain is a long-term capital gain (0/15/20%).';
-    case 'ch': return h.use === 'home' ? 'Assumed deferred: the property gains tax waits when you reinvest in a new Swiss home.' : 'Property gains tax (Grundstückgewinnsteuer), lower the longer you own it (up to −50% after 20 years).';
+    case 'ch': return 'Property gains tax (Grundstückgewinnsteuer) of 10–40% of the gain, wherever you live: +50% if sold within a year, +25% within two, then lower the longer you own it (−50% after 20 years).' + (h.use === 'home' ? ' Deferred in the share of the proceeds a new home in Switzerland you live in, bought within about 2 years, takes up (in the plan: one you buy then).' : '');
     case 'flat': return own ? 'Assumed tax-free when you live in it.' : 'The gain is taxed as income at the generic income rate.';
     default: return own ? 'The gain is tax-free if you have used it yourself and the plot is under 1.400 m² (parcelhusreglen / sommerhusreglen).' : 'The gain on a let home is taxed as capital income.';
   }
@@ -201,8 +208,8 @@ export function renderHomeReadouts(res: RunResult, v: View): void {
       if (assumedDebt.has(i)) lines.push(`⚠ <b>Check what you still owe:</b> ${v.money(h.mortgageDebt + h.bankDebt)} assumed from the planned financing. Enter your loans under Loans (0 if none).`);
       else if (h.mortgageDebt + h.bankDebt === 0) lines.push('No loans entered: the whole value counts as equity.');
     }
-    const cost = y0.interest + y0.bidrag + y0.principal + y0.evs + y0.grund + y0.running;
-    const parts = [['interest', y0.interest], [h.country === 'dk' ? 'bidrag' : 'lender margin', y0.bidrag], ['repayment', y0.principal], ['property taxes', y0.evs + y0.grund], ['running costs', y0.running]] as const;
+    const cost = y0.interest + y0.bidrag + y0.principal + y0.evs + y0.grund + y0.imputedTax + y0.running;
+    const parts = [['interest', y0.interest], [h.country === 'dk' ? 'bidrag' : 'lender margin', y0.bidrag], ['repayment', y0.principal], ['property taxes', y0.evs + y0.grund], [h.country === 'ch' ? 'tax on the imputed rent' : 'tax on the imputed income', y0.imputedTax], ['running costs', y0.running]] as const;
     const mo = Math.max(y0.months, 1e-9), whole = mo > 12 - 1e-6;
     lines.push(`<b>${r0.year}${whole ? '' : ` (${fmtDecimal(mo, 1)} months owned)`}, per month:</b> ${e(cost / mo)} (${parts.filter(([, x]) => x > 0).map(([n, x]) => `${n} ${e(x / mo)}`).join(', ')})${y0.rentIncome ? `; rent received ${e(y0.rentIncome / mo)}` : ''}.${y0.interestRelief > 0.5 ? ` After the tax the interest saves${r0.country === 'dk' ? ' (rentefradrag)' : ''}, ${e(y0.interestRelief / mo)}: <b>${e((cost - y0.interestRelief) / mo)}</b>.` : ''}`);
     // value growth, and what it is after inflation (the charts default to today's money)
@@ -221,17 +228,30 @@ const span = (months: number) => {
   return [y ? `${y} year${y === 1 ? '' : 's'}` : '', r ? `${r} month${r === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ') || 'less than a month';
 };
 
+/** What the income tax on a home's imputed rent is called, by its country. */
+const IMPUTED_LABEL: Partial<Record<Home['country'], string>> = {
+  ch: 'Income tax on the imputed rent (Eigenmietwert)',
+  es: 'Income tax on the imputed income (second home)',
+};
+/** What a tax on the sale is called, by the home's country. */
+const SALE_TAX_LABEL: Partial<Record<Home['country'], string>> = {
+  ch: 'Property gains tax (Grundstückgewinnsteuer)',
+  es: 'Plusvalía municipal (local tax on the sale) and any non-resident tax',
+};
+
 /** A sold home: what owning it came to, the price change less every cost, line by line. */
 function resultHtml(res: RunResult, i: number, v: View): string {
   // in today's money a price on a day of the year is deflated to that day, not to 1 January
   const I = res.inputs, start = dayOf(I.startDate);
   const R = homeResult(res, i, (r, x) => v.flow(r, x), (r, x, iso) => v.flow(r, x) / (v.real ? Math.pow(1 + I.inflation, Math.max(0, dayOf(iso) - Math.max(start, dayOf(`${r.year}-01-01`))) / 365.25) : 1));
   if (!R) return '';
+  const h0 = res.inputs.homes[i];
   const rows: [string, number][] = [
     ['Price change', R.change],
     ['Buying costs', -R.buyCosts], ['Selling costs', -R.sellCosts], [res.inputs.homes[i].country === 'dk' ? 'Interest and bidrag' : 'Interest and lender margin', -R.interest],
     [res.years.some(r => r.country === 'dk' && r.homes[i]?.interestRelief > 0.5) ? 'Tax saved on the interest (rentefradrag)' : 'Tax saved on the interest', R.relief],
-    ['Property taxes', -R.taxes], ['Running costs and upkeep', -R.running], ['Refinancing', -R.refi], ['Rent received', R.rent],
+    ['Property taxes', -R.taxes], [IMPUTED_LABEL[h0.country] ?? 'Income tax on the imputed rent', -R.imputedTax],
+    [SALE_TAX_LABEL[h0.country] ?? 'Tax on the sale', -R.saleTax], ['Running costs and upkeep', -R.running], ['Refinancing', -R.refi], ['Rent received', R.rent],
     ['Loan repaid in cheaper money (inflation)', R.loanInflation],
   ];
   const tone = (x: number) => (x >= 0.5 ? 'pos' : x <= -0.5 ? 'loss' : '');
@@ -248,7 +268,7 @@ function resultHtml(res: RunResult, i: number, v: View): string {
   }
   const notes = ['Repayments are part of what you put in but not a cost: the sale gets them back, as it repays less loan.'];
   if (R.taxableGain > 0.5) notes.push(`A gain of ${v.money(R.taxableGain)} is taxed as income in ${R.to}, not counted here.`);
-  else if (R.change > 0.01 * R.bought) { notes.push(h.use === 'home' && h.country === 'dk' ? 'The gain is tax-free: the parcelhusregel (the home you live in).' : 'The gain is not taxed in this plan.'); }
+  else if (R.change > 0.01 * R.bought && R.saleTax <= 0.5) { notes.push(h.use === 'home' && h.country === 'dk' ? 'The gain is tax-free: the parcelhusregel (the home you live in).' : 'The gain is not taxed in this plan.'); }
   if (R.relief > 0.5) notes.push(`The tax saved is ${pct(R.relief / R.interest, 0)} of the interest: ${res.years.some(r => r.country === 'dk') ? 'in Denmark the rentefradrag (interest deduction) is worth your kommune tax rate, plus 8% on the first 50.000 kr a year (100.000 kr for a married couple)' : 'interest deducted from your income tax'}.`);
   else if (R.interest > 0.5) notes.push('The interest saved no income tax in this plan.');
   return lines.join('') + notes.map(n => `<p class="note">${n}</p>`).join('');
