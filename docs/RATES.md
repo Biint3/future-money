@@ -25,6 +25,9 @@ Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold
 | Pension under PBL § 53 A (no deduction) | Contributions taxed as salary (AM-bidrag withheld); yearly return taxed as capital income while fully tax liable to Denmark, computed by the PAL method with losses carried forward (no PAL-skat); payouts tax-free if no deduction was given in Denmark or abroad (documentation required since 2010); employer's consent needed to change a scheme | tax.dk / Juridisk vejledning C.A.10.4.2.3.5 (return as capital income); info.skat.dk SKM on PBL § 53 A, stk. 5 (payouts); SKM2022.30 styresignal (PAL-method return computed by the holder); PFA, "Du skal udstationeres" and its § 53 A guide (no deduction, tax-free payout, employer's signature). Checked 2026-12-06 through search results; the pages could not be fetched from this environment |
 | Børne- og ungeydelse (child benefit) | 5,370 kr a quarter at 0–2, 4,248 at 3–6, 3,342 at 7–14; 1,114 kr a month at 15–17; tax-free; cut by 2% of income above 961,100 kr (borger.dk; another borger.dk page says 961,000 kr). The app approximates the income as gross salary + employer pension + pension payouts + state pension, and cuts the total for all children. Indexed like the tax thresholds. | borger.dk, "Børne- og ungeydelse" and "Når din børne- og ungeydelse er nedsat" (2026) |
 | Spouses: aktieindkomst threshold | 2 × 79,400 kr = 158,800 kr for a married couple (shared); each spouse has their own ASK and cap | skat.dk, "Aktieindkomst" (2026) |
+| Spouses: personfradrag | An unused personfradrag passes to the spouse at its tax value: kommune + kirke rate against their kommune- and kirkeskat, the bundskat rate (12,01%) against their state taxes (PSL § 10, stk. 3–4); married and living together at year end | Juridisk Vejledning C.F.1.6.5 (tax.dk); skat.dk, "Ægteskab, skilsmisse og skat" |
+| Spouses: capital income | Net capital income taken together; positive capital income above 2 × 55.000 kr in the mellemskat base of the higher earner | Juridisk Vejledning C.A.8.2; skat.dk |
+| Folkepension, couples | Grundbeløb 7.544 kr a month (same); pensionstillæg 8.729 kr single, 4.467 kr each for a couple (married or cohabiting) [secondary: Ældresagen, bm.dk satser 2026] | borger.dk; aeldresagen.dk |
 | Tax-free Danish payouts while living abroad | Aldersopsparing and § 53 A payouts are tax-free in Denmark and outside its limited tax liability. Living abroad, the country of residence taxes them (Spain: in full as work income by default; the option `esFreePayout` = 'gain' taxes only their growth as savings income, as Spain has no ruling on them). Denmark ended its treaty with Spain from 1 January 2009 (people resident in Spain on 28 November 2007 whose pension started by 31 January 2008 are still covered: not modelled); no new one is in force | skat.dk, "Danish pensions if you move abroad" (section "No double taxation agreement with Spain"); lov 85/2008 § 3; DGT V3174-20, V0322-25 ("en su integridad"). Checked 2026-12-06 through search results; the pages could not be fetched from this environment |
 | Danish tax on Danish pensions paid abroad (begrænset skattepligt) | Ratepension, livrente and folkepension paid to someone living abroad: 25% in place of kommuneskat (national average, rounded down, since 2023), no kirkeskat, no AM-bidrag, bundskat and mellem/top-skat as residents, the full personfradrag (54.100 kr) for a full year abroad. Modelled for Spain, where no treaty limits it; Spain credits it (row below). `nonResidentKommune` in `rates-2026.ts` | KSL § 2 stk. 1 nr. 9 and nr. 11; PSL § 8 c; skat.dk, "Pension from Denmark when you live abroad" (search results, 2026-12-06) |
 | PAL-skat after moving abroad | Non-residents can apply to have the pension return exempted from PAL-skat (form 07.058); it is not automatic. Option `palExemptAbroad`, on by default. (Not for people living in Sweden from 2025 or in Greenland.) | PAL § 2 stk. 2 and bek. 1311/2012; skat.dk form 07.058 (search results, 2026-12-06) |
@@ -74,7 +77,12 @@ Not modelled: the 10,000 kr per year allowance and improvements in the taxable g
 - Generic country: plain inputs (income tax incl. social contributions, tax on gains when sold, property tax %, buying costs %). No source: they are the user's assumptions.
 
 ## Spain (income year 2026, `tax/es/rates-2026.ts`; researched 2026-12-05)
-Resident, single, territorio común. Unconfirmed figures are marked [UNVERIFIED] here and in the code.
+Resident, territorio común; a married couple may file jointly. Unconfirmed figures are marked [UNVERIFIED] here and in the code.
+
+| Item | Value | Source |
+|---|---|---|
+| Joint return (tributación conjunta) | Married couples, chosen each year: one scale, one mínimo personal (5.550 €, each spouse's age increase added), 3.400 € off the general base, the rest off the savings base (art. 84.2.3º LIRPF); no doubled brackets | AEAT, Manual Renta 2025, "Reducción por tributación conjunta"; BOE, Ley 35/2006 |
+| Income of common assets | Half each under gananciales (art. 11 LIRPF; Código Civil); Catalonia: by ownership (separación de bienes). The plan takes half each | AEAT, Manual Renta 2024, ganancias: individualización |
 
 | Item | Value | Source |
 |---|---|---|
@@ -117,7 +125,7 @@ Indexation: Spain's income and wealth tax thresholds stay at their 2026 euro amo
 Not modelled: complementos a mínimos (minimum pension top-ups), early or deferred retirement of Spain's pension, the 2-in-the-last-15-years rule, the wealth tax's exemption of business assets, valuation of deposits at the Q4 average, the exact plusvalía coefficients, the savings/general offset of losses. Spain does not index its brackets automatically; the indexation under Tax applies to every country.
 
 ## United States (tax year 2026, `tax/us/rates-2026.ts`; researched 2026-12-05)
-Single filer, federal rules plus a flat state income tax you enter.
+Single filer, or married filing jointly for a married couple; federal rules plus a flat state income tax you enter.
 
 | Item | Value | Source |
 |---|---|---|
@@ -128,7 +136,8 @@ Single filer, federal rules plus a flat state income tax you enter.
 | FICA | 6,2% to 184.500 $; Medicare 1,45%; +0,9% above 200.000 $ (not indexed) | ssa.gov 2026 COLA fact sheet; irs.gov/taxtopics/tc560 |
 | Taxable Social Security | 50% above 25.000 $, 85% above 34.000 $ of provisional income [formula UNVERIFIED] | aarp.org; IRS Pub. 915 |
 | Roth IRA | 7.500 $ a year | irs.gov newsroom, 401(k) limit 24.500 $ / IRA 7.500 $ for 2026 |
-| §121 home sale exclusion | 250.000 $ (single; not indexed) | irs.gov/taxtopics/tc701; Pub. 523 |
+| §121 home sale exclusion | 250.000 $ per owner, 500.000 $ for a couple (not indexed) | irs.gov/taxtopics/tc701; Pub. 523 |
+| Married filing jointly | Brackets 10 / 12 / 22 / 24 / 32 / 35 / 37% at 24.800 / 100.800 / 211.400 / 403.550 / 512.450 / 768.700 $; standard deduction 32.200 $; long-term gains 0% to 98.900 $, 15% to 613.700 $ [gains UNVERIFIED, secondary]; NIIT and additional Medicare from 250.000 $; Social Security taxable from 32.000 / 44.000 $ (cap 6.000 $) | irs.gov newsroom, 2026 inflation adjustments (Rev. Proc. 2025-32); kiplinger.com |
 | Buying costs | 3% incl. lender fees [rule of thumb] | bankrate.com; americanbanker.com |
 | Property tax | your rate; default 1% (national average ≈ 0,9%) | taxfoundation.org; eyeonhousing.org |
 
@@ -153,7 +162,13 @@ Resident, single, no church tax, city of Zürich by default.
 | Wealth tax (Zürich § 47, 2026) | Simple tax 0 to 81.000 CHF, 0,5‰ to 322.000, 1‰ to 726.000, 1,5‰ to 1.371.000, 2‰ to 2.339.000, 2,5‰ to 3.304.000, 3‰ above; × Steuerfuss. Homes at their tax value (Weisung 2026: 70–100% of market value; 80% assumed [UNVERIFIED]); debts deducted; 2nd pillar and 3a exempt; foreign property exempt. No federal wealth tax | Kantonsblatt ZH; taxrep.ch; bdo.ch on Weisung 2026 (search results, 2026-12-06) |
 | Buying costs | No transfer tax since 2005; notary 1‰ + land registry 1‰ of the price, mortgage note ≈ 1‰ + 1‰ of the loan [secondary sources; NotGebV not read] | neho.ch; hellerpartner.ch; NotGebV LS 243 |
 
-Not modelled: dividends on the investment account (taxed as income in reality), pillar 3a, lump-sum pension tax, church tax, the professional-expense deductions, the married tariffs (spouses are each taxed on half), the first-time buyer deduction from 2029, cantons' new second-home tax from 2029.
+| Married: federal tariff | Verheiratetentarif (DBG art. 36 Abs. 2) 2026: 0 to 29.700, then 1–13% marginal bands to 941.400, 11,5% of all income from there [start and top: EFD; bands between UNVERIFIED, secondary; they give the published 1.816 at 100.000] | efd.admin.ch (indexation 2026/2027); mein-steuerrechner.ch |
+| Married: Zürich tariff | StG ZH § 35 Abs. 2, 2026: 0 to 14.100, then 2–13% [6–10% bounds UNVERIFIED, taxrep.ch] | estv2.admin.ch (kb/zh-de.pdf); taxrep.ch |
+| Married: deductions | Two-earner deduction federal 50% of the lower earned income, 8.600–14.100 [UNVERIFIED]; Zürich up to 6.200 [UNVERIFIED]; federal married deduction 2.800 | budgethub.ch citing ESTV; zh.ch Steuerbuch |
+| Married: wealth | Zürich § 47 Abs. 2: 161.000 free, then 0,5–3‰ [bounds above 161.000 UNVERIFIED, taxrep.ch] | Kantonsblatt; taxrep.ch |
+| Individual taxation | Accepted 8 March 2026 (54,23%); in force 1 January 2032: not modelled | estv.admin.ch, "Individualbesteuerung" |
+
+Not modelled: dividends on the investment account (taxed as income in reality), pillar 3a, lump-sum pension tax, church tax, the professional-expense deductions, the Zürich personal deductions, the first-time buyer deduction from 2029, cantons' new second-home tax from 2029.
 
 ### Exchange rates (assumptions)
 The engine works in DKK. Swiss, US and Spanish amounts are converted with fixed rates: DKK per € under Markets, DKK per $ and per CHF under Tax; brackets then move with the indexation you set.

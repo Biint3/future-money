@@ -18,7 +18,7 @@ const unitOf = <T>(f: NumField<T>) => (f.kind === 'money' ? unitSymbol(S.cur) : 
 export function fieldHtml<T>(f: Field<T>, o: T, id: string): string {
   const h = helpOf(f, o), label = esc(labelOf(f, o)), help = f.help ? `<p class="fhelp" id="h_${id}"${h ? '' : ' hidden'}>${esc(h)}</p>` : '';
   const err = `<div class="ferr" id="e_${id}" role="alert" hidden></div>${help}`, desc = `e_${id}${f.help ? ` h_${id}` : ''}`;
-  if (f.kind === 'bool') return `<div class="chk"><input type="checkbox" id="${id}"><label for="${id}">${label}</label></div>`;
+  if (f.kind === 'bool') return `<div class="chk${f.help ? ' chkh' : ''}"><input type="checkbox" id="${id}"${f.help ? ` aria-describedby="h_${id}"` : ''}><label for="${id}">${label}</label>${help}</div>`;
   if (f.kind === 'sel') return `<div class="f"><label for="${id}">${label}</label><select id="${id}"${f.help ? ` aria-describedby="h_${id}"` : ''}>${optionsOf(f, o).map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select>${help}</div>`;
   if (f.kind === 'text') return `<div class="f"><label for="${id}">${label}</label><input id="${id}" maxlength="${f.maxLength}" aria-describedby="e_${id}">${err}</div>`;
   // the browser's date picker; its value is ISO whatever the display format
@@ -114,7 +114,7 @@ export function renderFields(): void {
 
 /** Writes the stored values into the form (after load, undo, reset or a currency switch). */
 export function fillFields(): void {
-  GROUPS.forEach((g, gi) => { const n = byId(`gnote${gi}`); if (n && g.note) n.textContent = g.note(S.inp); });
+  GROUPS.forEach((g, gi) => { const n = byId(`gnote${gi}`); if (n && g.note) { n.textContent = g.note(S.inp); n.hidden = !n.textContent; } });
   for (const g of GROUPS) for (const f of g.fields) fillControl(f, S.inp[f.key], 'f_' + f.key);
   document.querySelectorAll<HTMLElement>('.u[data-k=money]').forEach(u => { u.textContent = unitSymbol(S.cur); });
   renderHomes();
@@ -125,6 +125,8 @@ export function fillFields(): void {
 
 /** Hides the settings of countries the plan does not use (and shows them once it does). */
 export function refreshShown(): void {
+  // group notes that depend on the inputs (a partner: whose costs are whose)
+  GROUPS.forEach((g, gi) => { const n = document.getElementById(`gnote${gi}`); if (n && g.note) { n.textContent = g.note(S.inp); n.hidden = !n.textContent; } });
   for (const g of GROUPS) for (const f of g.fields) {
     if (!f.show) continue;
     const box = byId('f_' + f.key)?.closest<HTMLElement>('.f, .chk');

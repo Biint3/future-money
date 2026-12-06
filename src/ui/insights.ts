@@ -32,7 +32,7 @@ export function insights(I: Inputs, step: number): Insight[] {
     out.push({ kind: 'home', name: h.name, fiWith: fiAgeOf(base), fiWithout: fiAgeOf(run({ ...I, homes: I.homes.filter((_, j) => j !== i) })) });
   });
   // spending 10% less
-  out.push({ kind: 'spend', pct: 0.1, fiBase: fiAgeOf(base), fiLess: fiAgeOf(run({ ...I, living: I.living * 0.9, yearly: I.yearly * 0.9 })) });
+  out.push({ kind: 'spend', pct: 0.1, fiBase: fiAgeOf(base), fiLess: fiAgeOf(run({ ...I, living: I.living * 0.9, yearly: I.yearly * 0.9, partnerLiving: I.partnerLiving * 0.9, partnerYearly: I.partnerYearly * 0.9 })) });
   return out;
 }
 

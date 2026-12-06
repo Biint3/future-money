@@ -40,6 +40,19 @@ const M = 1e6;
 const num = (key: KeysOfType<Inputs, number>, label: NumField['label'], kind: NumKind, min: number, max: number, show?: (I: Inputs) => boolean): NumField => ({ key, label, kind, min, max, show });
 const bool = (key: KeysOfType<Inputs, boolean>, label: string): BoolField => ({ key, label, kind: 'bool' });
 const DATE_MIN = '1900-01-01', DATE_MAX = '2199-12-31';
+/** What being married changes, for the countries you live in. */
+function marriedHelp(I: Inputs): string {
+  const c = countriesLivedIn(I);
+  const parts = [
+    c.has('dk') ? 'Denmark: an unused personfradrag (personal allowance) passes to your spouse, and your net capital income is taken together, so the interest on a shared loan is deducted by whoever earns. Unmarried, each of you is taxed alone.' : '',
+    c.has('es') ? 'Spain: a joint return (tributación conjunta) in the years it costs less: your incomes on one scale, one mínimo and 3.400 € off. It pays when one of you earns little.' : '',
+    c.has('ch') ? 'Switzerland: one return for the two of you, on the married tariffs, with the two-earner deduction; wealth on the married tariff (161.000 CHF free). With two similar incomes it is often more than two singles pay. Separate taxation of spouses, law from 2032, is not modelled yet.' : '',
+    c.has('us') ? 'United States: married filing jointly: wider brackets, a 32.200 $ standard deduction, and 500.000 $ of a home sale\'s gain free.' : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(' ') : 'Under the other country\'s plain rates, being married changes nothing.';
+}
+/** With a partner: already living together today (the moving-in date is today or before). */
+export const livingTogetherNow = (I: Inputs): boolean => !isIsoDate(I.partnerFrom) || I.partnerFrom <= I.startDate;
 
 /** The tax-advantaged account of a country, with a gloss, or null if it has none. */
 export const wrapperLabel = (id: TaxSystemId): string | null =>
@@ -107,14 +120,17 @@ export const GROUPS: FieldGroup[] = [
     num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
     { ...num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
       help: I => [
-        I.taxSystem === 'dk' ? 'Enter the full folkepension: in 2026 the grundbeløb (basic amount) is 7.544 kr (about 1.010 €) a month. Add the pensionstillæg (supplement, up to 8.729 kr) only if you expect little other income: the plan does not test it against your income. The plan pays the share your years in Denmark earn.' : '',
+        I.taxSystem === 'dk' ? `Enter the full folkepension: in 2026 the grundbeløb (basic amount) is 7.544 kr (about 1.010 €) a month. Add the pensionstillæg (supplement, up to ${I.partner ? '4.467 kr each for a couple' : '8.729 kr'}) only if you expect little other income: the plan does not test it against your income. The plan pays the share your years in Denmark earn.` : '',
         I.taxSystem !== 'es' && countriesLivedIn(I).has('es') ? "Work in Spain in the plan earns a Spanish pension on top, which the plan works out." : '',
       ].filter(Boolean).join(' ') },
     num('statePensionAge', 'State pension age', 'int', 60, 80),
     { ...num('yearsAbroad', 'Years lived outside Denmark since your 15th birthday (until today)', 'num', 0, 80, I => I.taxSystem === 'dk'), help: 'Folkepension is earned by years lived in Denmark: in full with 9/10 of the years from 15 to pension age, else in proportion. Years abroad in the plan count too.' },
   ] },
-  { title: 'Partner', open: false, note: () => 'Their salary, pension and income tax are added to the plan; spending, homes and savings are shared. Their job runs from today until their retirement age.', fields: [
-    bool('partner', 'I share my household with a partner'),
+  { title: 'Partner', open: false, note: I => !I.partner ? 'Living with a partner, now or from a date: their income, costs and pension join the plan.'
+    : `${livingTogetherNow(I) ? 'You live together' : `From ${fmtDate(I.partnerFrom)} you live together`}: your partner's salary, pension and taxes join the plan, and so do their own living costs below. Rent, homes, children and savings are the household's, shared by the two of you. Their job runs from today until their retirement age.`, fields: [
+    bool('partner', 'I live with a partner, or will'),
+    { key: 'partnerFrom', label: 'Living together from (a date before today: you already do)', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: I => I.partner,
+      help: I => livingTogetherNow(I) ? '' : 'Until then the plan is yours alone: your costs and your rent. From that day your partner\'s income, costs and savings join, and the rent becomes the one you pay together (under Housing).' },
     { key: 'partnerBirth', label: "Partner's date of birth", kind: 'date', min: DATE_MIN, max: DATE_MAX, show: I => I.partner },
     num('partnerSalary', "Partner's gross salary per year today", 'money', 0, 100 * M, I => I.partner),
     num('partnerGrowth', "Partner's raise per year", 'pct', -0.1, 0.3, I => I.partner),
@@ -122,15 +138,26 @@ export const GROUPS: FieldGroup[] = [
     num('partnerPensionEmployer', "Partner's employer pension contribution", 'pct', 0, 0.5, I => I.partner),
     num('partnerRetireAge', "Partner's retirement age", 'int', 30, 100, I => I.partner),
     num('partnerPension', "Partner's pension savings today", 'money', 0, 1000 * M, I => I.partner),
-    num('partnerStatePension', "Partner's state pension per month (today's money)", 'money', 0, M, I => I.partner),
-    { ...bool('married', 'Married (Denmark: shared aktieindkomst threshold, an ASK each)'), show: I => I.partner && countriesLivedIn(I).has('dk') },
+    { ...num('partnerStatePension', "Partner's state pension per month (today's money)", 'money', 0, M, I => I.partner),
+      help: I => [
+        countriesLivedIn(I).has('dk') ? 'Folkepension for a couple, married or not: the grundbeløb (basic amount) is the same, 7.544 kr a month; the pensionstillæg (supplement) is at most 4.467 kr each, not 8.729 kr.' : '',
+        countriesLivedIn(I).has('ch') && I.married ? 'AHV: a married couple\'s two pensions together are at most 150% of the highest single pension, 3.780 CHF a month in 2026.' : '',
+      ].filter(Boolean).join(' ') },
+    { ...num('partnerLiving', "Partner's own living costs per month (excl. housing)", 'money', 0, M, I => I.partner),
+      help: 'What they spend on themselves: food, transport, phone, clothes. Your own costs stay under Spending; rent and homes are shared, so they are not counted twice. Living together is cheaper than living apart: a second adult usually adds about half of what one person living alone spends.' },
+    num('partnerYearly', "Partner's yearly costs (travel, sport)", 'money', 0, 10 * M, I => I.partner),
+    { ...num('partnerSavings', I => livingTogetherNow(I) ? "Partner's savings today, if not in the balances under Savings" : 'Savings your partner brings when you move in', 'money', 0, 1000 * M, I => I.partner),
+      help: 'Cash and investments, added to the household\'s cash (invested from there as your plan invests). Their pension savings are entered above.' },
+    { ...bool('married', 'Married (or in a registered partnership)'), show: I => I.partner, help: I => marriedHelp(I) },
   ] },
   { title: 'Housing', open: false, homes: true, fields: [
-    num('rent', 'Rent + utilities per month while not living in a home you own', 'money', 0, M),
+    num('rent', I => (I.partner && !livingTogetherNow(I) ? 'Rent + utilities per month while not living in a home you own, until you live together' : 'Rent + utilities per month while not living in a home you own'), 'money', 0, M),
+    { ...num('rentTogether', 'Rent + utilities per month once you live together (in no home you own)', 'money', 0, M, I => I.partner && !livingTogetherNow(I)),
+      help: 'The rent of the home you share: paid once by the household, not by each of you.' },
   ] },
-  { title: 'Spending', open: true, children: true, fields: [
-    num('living', 'Living costs per month (excl. housing)', 'money', 0, M),
-    num('yearly', 'Yearly costs (travel, sport)', 'money', 0, 10 * M),
+  { title: 'Spending', open: true, children: true, note: I => (I.partner ? "With a partner: these are your own costs. Your partner's are under Partner; housing and children's costs are the household's." : ''), fields: [
+    num('living', I => (I.partner ? 'Your own living costs per month (excl. housing)' : 'Living costs per month (excl. housing)'), 'money', 0, M),
+    num('yearly', I => (I.partner ? 'Your yearly costs (travel, sport)' : 'Yearly costs (travel, sport)'), 'money', 0, 10 * M),
     num('retireSpend', 'Spending in retirement vs. now', 'pct', 0, 2),
     { key: 'spendRule', label: 'In retirement, when markets fall', kind: 'sel', options: [
       ['fixed', 'Keep spending as planned'],
@@ -443,6 +470,12 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
   // homes saved before homes had a country are in the country you lived in
   if (Array.isArray(src.homes)) src.homes.forEach((h, i) => { if (!(h && typeof h === 'object' && 'country' in h)) out.homes[i].country = out.taxSystem; });
   if (isIsoDate(src.startDate)) out.startDate = src.startDate;
+  // saved before a partner had their own costs, a moving-in date and a rent together: the plan stays as it was
+  // (already together, costs as entered)
+  if (src.partner === true && !('partnerLiving' in src)) {
+    out.partnerLiving = 0; out.partnerYearly = 0; out.partnerSavings = 0; out.partnerFrom = defaults.partnerFrom < out.startDate ? defaults.partnerFrom : '2000-01-01';
+  }
+  if (!('rentTogether' in src) && 'rent' in src) out.rentTogether = out.rent;
   if (crossChecks(out).some(i => i.level === 'error')) { out.birthDate = defaults.birthDate; out.endAge = defaults.endAge; }
   return out;
 }

@@ -40,6 +40,7 @@ export function editTarget(I: Inputs, e: PlanEvent): string | null {
     case 'job': case 'break': case 'move': { const k = stepAt(I, e); return k >= 0 ? `c${k}_card` : null; }
     case 'retire': return 'f_retireAge';
     case 'partner': return 'f_partnerRetireAge';
+    case 'together': return 'f_partnerFrom';
     case 'payout': return 'f_payoutAge';
     case 'take53': return 'f_take53Date';
     case 'state': return 'f_statePensionAge';
@@ -134,6 +135,15 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
       const b = yearBefore(res, e.date);
       if (b) facts.push(f(`Their salary was {0} in ${b.year}; from now the household lives on your income, savings and pensions.`, { dkk: b.partnerSalary, row: b }));
       alt = { label: 'your partner working one more year', inputs: { ...I, partnerRetireAge: I.partnerRetireAge + 1 } };
+      break;
+    }
+    case 'together': {
+      const y = yearAfter(res, e.date), k = y && y.months > 0 ? 12 / y.months : 1;
+      facts.push(f('From today your partner\'s salary, pension and taxes are the household\'s, and so are their own costs: {0} a month and {1} a year (today\'s money).', { dkk: I.partnerLiving, row: res.years[0] }, { dkk: I.partnerYearly, row: res.years[0] }));
+      if (I.rentTogether !== I.rent && !I.homes.some(h => h.use === 'home' && (h.ownedNow || h.buyDate <= e.date) && (!h.sell || h.sellDate > e.date))) facts.push(f('Renting, you pay {0} a month together instead of {1} alone.', { dkk: I.rentTogether, row: res.years[0] }, { dkk: I.rent, row: res.years[0] }));
+      if ((a.savings ?? 0) > 0) facts.push(f('They bring {0} of savings, added to your cash.', { dkk: a.savings ?? 0, row }));
+      if (y && y.partnerSalary > 0) facts.push(f(`In ${y.year} their salary adds about {0} a year before tax.`, { dkk: y.partnerSalary * k, row: y }));
+      alt = { label: 'without your partner', inputs: { ...I, partner: false } };
       break;
     }
     case 'child': {

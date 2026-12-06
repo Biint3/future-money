@@ -52,9 +52,18 @@ export interface Inputs {
   spendFloor: number;
   /**
    * A partner in the household: their own salary, pension and income tax, in the country you live in.
-   * Spending, homes, savings and investments are shared. Their job runs from today to their retirement.
+   * Homes, savings and investments are shared (held half each); each of you has your own living costs. Their job
+   * runs from today to their retirement; it is the household's from the day you live together.
    */
   partner: boolean;
+  /** The day you live together (a day before today: already together). */
+  partnerFrom: string;
+  /** The partner's own living costs per month and yearly costs (today's money), from living together. */
+  partnerLiving: number; partnerYearly: number;
+  /** Rent + utilities per month (today's money) while living together in no home you own, when you move in later than today. */
+  rentTogether: number;
+  /** Savings (cash) the partner brings when you move in together; added to today's cash if you already live together. */
+  partnerSavings: number;
   partnerBirth: string; partnerSalary: number; partnerGrowth: number;
   partnerPensionOwn: number; partnerPensionEmployer: number; partnerRetireAge: number;
   /** Their pension savings today, and their state pension per month (today's money) from the state pension age. */
@@ -264,6 +273,8 @@ export interface SaleContext {
   reinvest: number; reinvestHere: number;
   /** Owned when the plan starts (bought before today, so held for longer than the plan shows). */
   ownedToday: boolean;
+  /** Owners: 2 for a couple (each owns half; the United States' exclusion is per owner). */
+  owners?: number;
 }
 
 export interface IncomeTaxResult {
@@ -272,6 +283,8 @@ export interface IncomeTaxResult {
   capBase?: number; capTax?: number;
   /** Spain: the savings income already taxed, and the personal allowance (mínimo) the general base left unused. */
   savings?: SavingsRoom;
+  /** Denmark: the personfradrag left unused against kommuneskat and against the state taxes (kr), for a spouse to use. */
+  pfUnused?: { kommune: number; state: number };
 }
 
 /** Savings income already taxed in the year, and an allowance still free to set against more of it. */
@@ -286,6 +299,15 @@ export interface TaxSystem {
   name: string;
   baseYear: number;
   incomeTax(c: IncomeTaxContext): IncomeTaxResult;
+  /**
+   * A married couple's income tax where the rules for spouses differ from taxing each alone (Denmark: the unused
+   * personfradrag passes to the other; Switzerland and the United States: one joint return). `optional`: the couple
+   * may choose each year (Spain's tributación conjunta), and the lower of the two is taken. `a` and `b` each hold
+   * their own income and their half of what the household owns together.
+   */
+  couple?: { optional: boolean; tax(a: IncomeTaxContext, b: IncomeTaxContext): IncomeTaxResult };
+  /** Its wealth tax taxes a married couple on their wealth together, on its own tariff (Switzerland). */
+  wealthJoint?: boolean;
   /**
    * Tax on a year's gains in a normal investment account (lager) or realised gains (realisation). `other`: the
    * year's other savings income and unused allowance (Spain: the gains are taxed on top of that income, on one scale).
@@ -335,6 +357,8 @@ export interface WealthContext {
   homes: { value: number; cost: number; main: boolean; debt: number; here?: boolean }[];
   /** The year's income tax there, for a cap tied to income (Spain's límite conjunto): its base and its tax. */
   income: { base: number; tax: number };
+  /** A married couple's wealth together (only for a system with `wealthJoint`). */
+  married?: boolean;
 }
 
 export interface WealthTaxResult {
@@ -405,6 +429,8 @@ export interface YearRow {
   spendLevel: number;
   /** Of salary, gross, pensionContrib, penPay, statePen and incomeTax: the partner's part. */
   partnerSalary: number; partnerTax: number;
+  /** Of living: the partner's own costs. */
+  partnerLiving: number;
   /** Children's costs (part of living) and the tax-free child benefit received. */
   childCost: number; childBenefit: number;
   incomeTax: number; am: number; shareTax: number; askTax: number; palTax: number; propTax: number;
@@ -440,7 +466,7 @@ export interface Point {
 
 export interface PlanEvent {
   date: string; age: number;
-  kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi' | 'payout' | 'take53' | 'state' | 'esPension' | 'child' | 'partner';
+  kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi' | 'payout' | 'take53' | 'state' | 'esPension' | 'child' | 'partner' | 'together';
   name: string;
   /**
    * What happened that day, DKK nominal. buy: price, cashOut (deposit and costs), loans. sell: net (after

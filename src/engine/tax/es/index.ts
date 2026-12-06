@@ -1,4 +1,4 @@
-import type { HomeIncome, IncomeTaxContext, TaxSystem } from '../../types';
+import type { HomeIncome, IncomeTaxContext, IncomeTaxResult, TaxSystem } from '../../types';
 import { progressive } from '../brackets';
 import { ES_2026 as R, type EsRegion } from './rates-2026';
 
@@ -90,6 +90,53 @@ export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: bool
   // no index or year is given). Social security limits rise every year by law, so they keep `f`.
   const g = (f: number, year?: number) => (o.index === undefined || year === undefined ? f : Math.pow(1 + o.index, Math.max(0, year - R.baseYear)));
   const regScale = R.regional[region], regMin = R.regionalMinimo[region];
+  /** The income tax of one person, or of a married couple's joint return (`joint`, two people). */
+  const calc = (cs: IncomeTaxContext[], joint: boolean): IncomeTaxResult => {
+    const c = cs[0], s = o.fx * g(c.f, c.year), sSS = o.fx * c.f;
+    let ss = 0, gross = 0, emp = 0, workNet = 0, plan = 0, rental = 0, interest = 0, gain = 0, penGain = 0, ftTax = 0, ftIncome = 0;
+    for (const p of cs) {
+      const own = p.pensionOwn ?? 0, e = Math.max(0, p.pensionContrib - own), gr = p.salary + own;
+      const ssP = esSocialSecurity(gr / sSS) * sSS;
+      // work income: salary with the employer's plan contribution (income in kind), pensions, public pension
+      const work = gr + e + p.pensionPay + p.statePension;
+      const wn = Math.max(0, work - ssP - Math.min(R.otrosGastos * s, work));
+      ss += ssP; gross += gr; emp += e; workNet += wn;
+      // pension plan contributions reduce the general base, within each person's caps
+      plan += Math.min(own + e, (e > 0 ? R.planCapEmployer : R.planCap) * s, 0.3 * wn);
+      // interest received is savings income; mortgage interest paid is not deductible (homes bought since 2013);
+      // the growth part of a pension payout taxed as capital income (an option for Danish tax-free payouts) too
+      // letting income after its deductions and reduction; plus the imputed income on second homes (here or abroad)
+      const imputed = p.homes ? esImputed(R.catastralOfMarket * (p.homes.holidayHere + p.homes.holidayAbroad) / s, p.year) * s : 0;
+      rental += esLetIncome(p.rentalIncome ?? 0, p.homes) + imputed; gain += p.capGain ?? 0; interest += Math.max(0, p.interest ?? p.nki);
+      penGain += Math.max(0, p.pensionGain ?? 0);
+      if (p.foreignTax) { ftTax += p.foreignTax.tax; ftIncome += p.foreignTax.income; }
+    }
+    const other = Math.max(0, rental) + interest + gain + penGain;
+    // the reduction for work income: one for a joint return, on the couple's work income together
+    const red = other <= R.red.otherIncomeMax * s ? esWorkReduction(workNet / s) * s : 0;
+    let base = Math.max(0, workNet - red + rental - plan);
+    // a joint return: 3.400 € off the general base, what it leaves off the savings base
+    const jr = joint ? R.jointReduction * s : 0, jrG = Math.min(base, jr), jrS = jr - jrG;
+    base -= jrG;
+    // each half taxes the base on its scale less the same scale on its mínimo; what the general base leaves of a
+    // mínimo is set against the savings base (art. 56.2). A joint return has one mínimo, with each spouse's age increase.
+    const ageUp = (m: { base: number; over65: number; over75: number }) => cs.reduce((t, p) => t + esMinimo(p.age, m) - m.base, m.base);
+    const mS = ageUp(R.minimo) * s, mR = ageUp(regMin) * s;
+    const half = (x: number, sc: readonly (readonly [number, number])[], m: number) => progressive(x, sc, s) - progressive(Math.min(m, x), sc, s);
+    let general = Math.max(0, half(base, R.stateScale, mS)) + Math.max(0, half(base, regScale, mR));
+    const leftS = Math.max(0, mS - base), leftR = Math.max(0, mR - base);
+    const savTax = (x: number) => (half(x, R.savings, leftS) + half(x, R.savings, leftR)) / 2;
+    // employees on low pay: the 2026 credit (DA 61ª), at most the tax on work income (not on a joint return)
+    const k = R.smiCredit, wg = gross + emp;
+    if (!joint && c.salary > 0 && other <= k.otherIncomeMax * s) general = Math.max(0, general - Math.max(0, Math.min(general, k.max * s - k.taper * Math.max(0, wg - k.from * s))));
+    // Danish tax on income Spain also taxes: credited up to Spain's average rate on that income (art. 80)
+    if (ftTax > 0 && base > 0) general = Math.max(0, general - Math.min(ftTax, general / base * Math.min(base, ftIncome)));
+    const sav = Math.max(0, interest + gain + penGain - jrS), savings = savTax(sav);
+    // the wealth tax's income cap counts the bases and their tax, leaving out gains on assets held over a year
+    // (a home sale's gain is taken as such)
+    const capBase = Math.max(0, workNet - red + rental) + interest + penGain, capTax = general + savTax(Math.max(0, interest + penGain - jrS));
+    return { total: ss + general + savings, am: ss, kommune: 0, state: general + savings, pi: base, capBase, capTax, savings: { savings: sav, allowance: leftS, allowance2: leftR } };
+  };
   return {
     id: 'es',
     name: 'Spain (2026 rules)',
@@ -98,44 +145,11 @@ export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: bool
     freeAccountMode: 'realisation',
     imputesHomes: true,
 
-    incomeTax(c: IncomeTaxContext) {
-      const s = o.fx * g(c.f, c.year), sSS = o.fx * c.f;
-      const own = c.pensionOwn ?? 0, emp = Math.max(0, c.pensionContrib - own);
-      const gross = c.salary + own;
-      const ss = esSocialSecurity(gross / sSS) * sSS;
-      // work income: salary with the employer's plan contribution (income in kind), pensions, public pension
-      const work = gross + emp + c.pensionPay + c.statePension;
-      const workNet = Math.max(0, work - ss - Math.min(R.otrosGastos * s, work));
-      // interest received is savings income; mortgage interest paid is not deductible (homes bought since 2013);
-      // the growth part of a pension payout taxed as capital income (an option for Danish tax-free payouts) too
-      // letting income after its deductions and reduction; plus the imputed income on second homes (here or abroad)
-      const imputed = c.homes ? esImputed(R.catastralOfMarket * (c.homes.holidayHere + c.homes.holidayAbroad) / s, c.year) * s : 0;
-      const rental = esLetIncome(c.rentalIncome ?? 0, c.homes) + imputed, gain = c.capGain ?? 0, interest = Math.max(0, c.interest ?? c.nki);
-      const penGain = Math.max(0, c.pensionGain ?? 0);
-      const other = Math.max(0, rental) + interest + gain + penGain;
-      const red = other <= R.red.otherIncomeMax * s ? esWorkReduction(workNet / s) * s : 0;
-      // pension plan contributions reduce the general base, within the caps
-      const plan = Math.min(own + emp, (emp > 0 ? R.planCapEmployer : R.planCap) * s, 0.3 * workNet);
-      const base = Math.max(0, workNet - red + rental - plan);
-      // each half taxes the base on its scale less the same scale on its mínimo; what the general base leaves of a
-      // mínimo is set against the savings base (art. 56.2)
-      const mS = esMinimo(c.age) * s, mR = esMinimo(c.age, regMin) * s;
-      const half = (x: number, sc: readonly (readonly [number, number])[], m: number) => progressive(x, sc, s) - progressive(Math.min(m, x), sc, s);
-      let general = Math.max(0, half(base, R.stateScale, mS)) + Math.max(0, half(base, regScale, mR));
-      const leftS = Math.max(0, mS - base), leftR = Math.max(0, mR - base);
-      const savTax = (x: number) => (half(x, R.savings, leftS) + half(x, R.savings, leftR)) / 2;
-      // employees on low pay: the 2026 credit (DA 61ª), at most the tax on work income
-      const k = R.smiCredit, wg = gross + emp;
-      if (c.salary > 0 && other <= k.otherIncomeMax * s) general = Math.max(0, general - Math.max(0, Math.min(general, k.max * s - k.taper * Math.max(0, wg - k.from * s))));
-      // Danish tax on income Spain also taxes: credited up to Spain's average rate on that income (art. 80)
-      const ft = c.foreignTax;
-      if (ft && ft.tax > 0 && base > 0) general = Math.max(0, general - Math.min(ft.tax, general / base * Math.min(base, ft.income)));
-      const sav = interest + gain + penGain, savings = savTax(sav);
-      // the wealth tax's income cap counts the bases and their tax, leaving out gains on assets held over a year
-      // (a home sale's gain is taken as such)
-      const capBase = Math.max(0, workNet - red + rental) + interest + penGain, capTax = general + savTax(interest + penGain);
-      return { total: ss + general + savings, am: ss, kommune: 0, state: general + savings, pi: base, capBase, capTax, savings: { savings: sav, allowance: leftS, allowance2: leftR } };
-    },
+    incomeTax: c => calc([c], false),
+    // Married couples may file one joint return (tributación conjunta, arts. 82–84): their incomes on one scale,
+    // one mínimo personal (with each spouse's age increases) and 3.400 € off the base. It pays only when one of
+    // them earns little; the lower of the two ways is taken each year.
+    couple: { optional: true, tax: (a, b) => calc([a, b], true) },
     // gains are taxed on top of the year's other savings income, on the same scale, after any unused mínimo
     shareIncomeTax: (gain, f, other, year) => {
       const s = o.fx * g(f, year), x = Math.max(0, other?.savings ?? 0), aS = Math.max(0, other?.allowance ?? 0), aR = Math.max(0, other?.allowance2 ?? aS);

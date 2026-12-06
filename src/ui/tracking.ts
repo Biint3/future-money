@@ -30,9 +30,9 @@ export type Balances = Pick<CheckIn, 'cash' | 'ask' | 'depot' | 'pension' | 'hom
 
 /** Today's balances from the inputs: the accounts, homes owned today at today's value, and their loans. */
 export function balancesToday(I: Inputs): Balances {
-  const owned = I.homes.filter(h => h.ownedNow);
+  const owned = I.homes.filter(h => h.ownedNow), together = I.partner && (!isIsoDate(I.partnerFrom) || I.partnerFrom <= I.startDate);
   return {
-    cash: I.cash, ask: I.ask, depot: I.depot, pension: I.pension + (I.partner ? I.partnerPension : 0),
+    cash: I.cash + (together ? I.partnerSavings : 0), ask: I.ask, depot: I.depot, pension: I.pension + (together ? I.partnerPension : 0),
     home: owned.reduce((s, h) => s + h.price, 0), debt: owned.reduce((s, h) => s + h.mortgageDebt + h.bankDebt, 0),
   };
 }

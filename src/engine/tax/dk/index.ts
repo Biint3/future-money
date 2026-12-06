@@ -1,4 +1,4 @@
-import type { TaxSystem, IncomeTaxContext } from '../../types';
+import type { TaxSystem, IncomeTaxContext, IncomeTaxResult } from '../../types';
 import { DK_2026 as R } from './rates-2026';
 
 export const DK: TaxSystem = {
@@ -24,14 +24,37 @@ export const DK: TaxSystem = {
     const taxable = pi + nki - ligning; // skattepligtig indkomst
     const kommune = k * Math.max(0, taxable - pf);
     const bund = R.bund * Math.max(0, pi + Math.max(0, nki) - pf);
-    const mBase = pi + Math.max(0, nki - R.kapGrund * f);
+    const mBase = pi + Math.max(0, nki - R.kapGrund * f * (c.spouses ? 2 : 1));
     const mRate = Math.max(0, R.mellem - Math.max(0, c.kommune + R.bund + R.mellem - R.skatteloft));
     const mellem = mRate * Math.max(0, mBase - R.mellemGr * f);
     const top = R.top * Math.max(0, mBase - R.topGr * f);
     const toptop = R.toptop * Math.max(0, mBase - R.toptopGr * f);
     const nedslag = nki < 0 ? R.negKapNedslag * Math.min(-nki, R.negKapLimit * (c.spouses ? 2 : 1)) : 0;
     const state = Math.max(0, bund + mellem + top + toptop - nedslag);
-    return { total: am + kommune + state, am, kommune, state, pi };
+    const pfUnused = { kommune: Math.max(0, pf - Math.max(0, taxable)), state: Math.max(0, pf - Math.max(0, pi + Math.max(0, nki))) };
+    return { total: am + kommune + state, am, kommune, state, pi, pfUnused };
+  },
+
+  // Spouses (married and living together at the end of the year): their net capital income is taken together (one
+  // spouse's interest paid set against the other's income, the 110.000 kr and 100.000 kr limits shared): here placed
+  // with the higher earner, who can use the deduction. A personfradrag one cannot use is used by the other, at its
+  // tax value: against their kommune- and kirkeskat at their rate, against their state taxes at the bundskat rate
+  // (PSL § 10, stk. 3–4). The shared aktieindkomst threshold: the investments are held half each.
+  couple: {
+    optional: false,
+    tax(a0, b0) {
+      const earns = (c: IncomeTaxContext) => c.salary + c.pensionContrib + c.pensionPay + c.statePension;
+      const aHi = earns(a0) >= earns(b0), pool = (hi: IncomeTaxContext, lo: IncomeTaxContext) => [
+        { ...hi, nki: hi.nki + lo.nki, capGain: (hi.capGain ?? 0) + (lo.capGain ?? 0), spouses: true }, { ...lo, nki: 0, capGain: 0 }];
+      const [a, b] = aHi ? pool(a0, b0) : pool(b0, a0).reverse();
+      const ra = DK.incomeTax(a), rb = DK.incomeTax(b);
+      const give = (from: IncomeTaxResult, to: IncomeTaxResult, c: IncomeTaxContext) => {
+        const k = Math.min(to.kommune, (from.pfUnused?.kommune ?? 0) * (c.kommune + c.kirke)), s = Math.min(to.state, (from.pfUnused?.state ?? 0) * R.bund);
+        return { ...to, kommune: to.kommune - k, state: to.state - s, total: to.total - k - s };
+      };
+      const xa = give(rb, ra, a), xb = give(ra, rb, b);
+      return { total: xa.total + xb.total, am: xa.am + xb.am, kommune: xa.kommune + xb.kommune, state: xa.state + xb.state, pi: xa.pi + xb.pi };
+    },
   },
 
   shareIncomeTax(gain, f) {
