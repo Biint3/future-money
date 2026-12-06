@@ -12,7 +12,7 @@ export function renderTable(res: RunResult, v: View, mc: McSummary | null): void
   const m = (r: YearRow, x: number) => v.money(v.basis(r, x)), fl = (r: YearRow, x: number) => v.money(v.flow(r, x));
   const cols: [string, (r: YearRow, i: number) => string | number][] = [
     ['Age', r => r.age], ['Year', r => (r.months < 12 - 1e-9 ? `${r.year}*` : r.year)], ['Net worth', r => m(r, r.netWorth)], ['Income', r => fl(r, r.gross + r.penPay + r.statePen + r.rentalIncome + r.childBenefit)],
-    ['Taxes', r => fl(r, r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax)], ['Housing', r => fl(r, r.housing)], ['Living', r => fl(r, r.living)],
+    ['Taxes', r => fl(r, r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax + (r.wealthTax ?? 0))], ['Housing', r => fl(r, r.housing)], ['Living', r => fl(r, r.living)],
     ['Invested', r => fl(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], [wrapperShort(I), r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
     ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)],
   ];

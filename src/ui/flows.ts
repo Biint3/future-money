@@ -20,7 +20,7 @@ export function yearFlows(r: YearRow, prevCash: number, taxName = 'Income tax'):
     ['Rent received', r.rentalIncome], ['Home sale (after loans)', r.saleNet], ['Investments sold', r.withdrawn],
   ];
   const outflow: [string, number][] = [
-    [taxName, r.incomeTax], ['Tax on investment gains', r.shareTax], [HOUSING, r.housing], ['Living costs', r.living],
+    [taxName, r.incomeTax], ['Tax on investment gains', r.shareTax], ['Wealth tax', r.wealthTax ?? 0], [HOUSING, r.housing], ['Living costs', r.living],
     ['Invested', r.invested], ['Home purchase (deposit and costs)', r.purchaseCash],
   ];
   const sum = (xs: [string, number][]) => xs.reduce((s, [, x]) => s + x, 0);

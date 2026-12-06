@@ -9,7 +9,7 @@ import { FONT, ageAxis, moneyAxis, palette, tipItems, tooltipBase, type Option }
 type Use = [string, ((r: YearRow) => number) | null];
 const uses = (m: CountryMix): Use[] => [
   [incomeTaxName(m), r => r.incomeTax],
-  ['Investment & property taxes', r => r.shareTax + r.askTax + r.palTax + r.propTax],
+  ['Investment & property taxes', r => r.shareTax + r.askTax + r.palTax + r.propTax + (r.wealthTax ?? 0)],
   ['Housing', r => r.housing - r.principalPaid],
   ['Living costs', r => r.living],
   ['Left to save (below 0: drawn from savings)', null],

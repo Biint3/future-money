@@ -20,7 +20,7 @@ export function waterfall(res: RunResult, real: boolean, toAge: number): Step[] 
     income += fl(k, r.gross + r.statePen + r.rentalIncome + r.childBenefit);
     tax += fl(k, r.incomeTax); living += fl(k, r.living);
     housing += fl(k, r.housing - r.principalPaid); // repayments only move cash into equity
-    invTax += fl(k, r.shareTax + r.askTax + r.palTax);
+    invTax += fl(k, r.shareTax + r.askTax + r.palTax + (r.wealthTax ?? 0));
     // home price growth while owned all year or since buying; a sale year goes to the remainder
     r.homes.forEach((h, i) => {
       if (!h.owned || h.sold) return;

@@ -25,6 +25,13 @@ describe('yearly flows', () => {
     expect(get(IN, 'Housing')).toBeUndefined();
     expect(total(L, l => l[1] === IN)).toBe(total(L, l => l[0] === IN));
   });
+  it('pays the wealth tax out of cash', () => {
+    // living 100k and wealth tax 30k from cash 200k: 130k taken from cash, no other costs
+    const L = yearFlows(row({ living: 100_000, wealthTax: 30_000, cash: 70_000 }), 200_000);
+    expect(L.find(l => l[0] === IN && l[1] === 'Wealth tax')?.[2]).toBe(30_000);
+    expect(L.find(l => l[0] === 'Taken from cash')?.[2]).toBe(130_000);
+    expect(L.some(l => l[1] === 'Other costs')).toBe(false);
+  });
   it('draws from cash when spending exceeds income', () => {
     const L = yearFlows(row({ living: 100_000, cash: 20_000 }), 100_000);
     expect(L.find(l => l[0] === 'Taken from cash')?.[2]).toBe(80_000);

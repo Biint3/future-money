@@ -14,11 +14,14 @@ const kinds = (m: CountryMix): Kind[] => [
   ['Property taxes', r => r.propTax],
   ['Tax on investments', r => r.shareTax + r.askTax],
   ['Tax on pension returns', r => r.palTax],
+  ['Wealth tax', r => r.wealthTax ?? 0],
 ];
+/** Series the plan has: wealth tax only where some year pays it (colours stay with their series). */
+const shown = (Y: YearRow[], K: Kind[]) => K.map((k, i) => ({ k, i })).filter(({ k, i }) => i < 5 || Y.some(r => k[1](r) > 0.5));
 
 /** The legend, named by the countries the plan lives in (a year in Spain has no AM-bidrag). */
 export function taxKeys(res: RunResult): string {
-  return kinds(countryMix(res.years)).map(([n], i) => `<span><i style="background:var(--u${i + 1})"></i>${esc(n)}</span>`).join('');
+  return shown(res.years, kinds(countryMix(res.years))).map(({ k: [n], i }) => `<span><i style="background:var(--u${i + 1})"></i>${esc(n)}</span>`).join('');
 }
 
 const pc = (x: number) => `${fmtDecimal(x * 100, 1)}%`;
@@ -50,7 +53,7 @@ export function renderTaxes(chart: ECharts, res: RunResult, v: View): void {
     },
     xAxis: ageAxis(C, Y.map(r => r.age), narrow, true, years, span),
     yAxis: moneyAxis(C, axisFmt),
-    series: K.map(([n, fn], i) => ({ name: n, type: 'bar' as const, stack: 't', barCategoryGap: '18%', itemStyle: { color: C.u[i], borderColor: C.bg, borderWidth: narrow ? 0 : 1 }, data: Y.map(r => v.dispFlow(r, fn(r))) })),
+    series: shown(Y, K).map(({ k: [n, fn], i }) => ({ name: n, type: 'bar' as const, stack: 't', barCategoryGap: '18%', itemStyle: { color: C.u[i], borderColor: C.bg, borderWidth: narrow ? 0 : 1 }, data: Y.map(r => v.dispFlow(r, fn(r))) })),
   };
   chart.setOption(opt, true);
 }

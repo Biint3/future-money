@@ -20,7 +20,7 @@ export function palette(): Palette {
     // validated series order: cash → ASK → free account → pension → home equity
     s: [1, 2, 3, 4, 5].map(i => resolve(`var(--s${i})`)),
     // the income-use chart's own ramp, so account colours keep one meaning
-    u: [1, 2, 3, 4, 5].map(i => resolve(`var(--u${i})`)),
+    u: [1, 2, 3, 4, 5, 6].map(i => resolve(`var(--u${i})`)),
     dark: isDark(resolve('var(--bg)')),
   };
 }

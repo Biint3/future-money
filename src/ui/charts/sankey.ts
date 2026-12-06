@@ -24,6 +24,7 @@ export function renderSankey(chart: ECharts, res: RunResult, v: View): string {
   const colour = (n: string): string => {
     if (n === IN) return C.ink;
     if (n === taxName || n === 'Tax on investment gains') return n === taxName ? C.u[0] : C.u[1];
+    if (n === 'Wealth tax') return C.u[5];
     if (n === HOUSING || ['Rent', 'Loan interest & fees', 'Loan repayment', 'Property taxes', 'Running costs', 'Home purchase (deposit and costs)'].includes(n)) return C.u[2];
     if (n === 'Living costs' || n === 'Other costs') return C.u[3];
     if (n === 'Invested') return C.u[4];

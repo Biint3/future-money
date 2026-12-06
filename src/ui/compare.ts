@@ -48,7 +48,7 @@ const yrs = (n: number) => `${n} year${n === 1 ? '' : 's'}`;
 export function sideBySide(plans: SidePlan[], atAge: number, real: boolean, money: (dkk: number) => string, onAge = false): SideRow[] {
   const endAge = plans[0].res.inputs.endAge;
   const nw = (R: RunResult, age: number) => { const r = R.years.find(y => y.age === age); return r ? (real ? r.netWorth / r.deflator : r.netWorth) : null; };
-  const taxes = (R: RunResult) => R.years.reduce((t, r) => t + (r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax) / (real ? r.priceIndex : 1), 0);
+  const taxes = (R: RunResult) => R.years.reduce((t, r) => t + (r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax + (r.wealthTax ?? 0)) / (real ? r.priceIndex : 1), 0);
   const ms = plans.map(p => milestones(p.res, real));
   // `neutral`: a difference with no better or worse (taxes: less tax can also mean less income)
   const moneyRow = (label: string, get: (i: number) => number | null, neutral = false): SideRow => ({
