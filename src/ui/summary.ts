@@ -131,9 +131,17 @@ let miniShown = '';
 let editAt = 0, fadeTimer = 0;
 export const CHIP_MS = 10_000, FADE_MS = 1_000;
 
-function renderMini(f: MiniFacts, nums: MiniNums, plan: string | undefined, inputs: string, v: View): void {
+/** The chip of one change, as in the strip; also drawn on the key figures under the headline. */
+const chipHtml = (c: MiniChange | undefined) => {
+  if (!c) return '';
+  const how = c.better === true ? 'better' : c.better === false ? 'worse' : '';
+  return `<em class="md${c.better === true ? ' pos' : c.better === false ? ' loss' : ''}" title="${how ? `${how[0].toUpperCase()}${how.slice(1)} since` : 'Since'} your last change">${esc(c.text)}<span class="sr"> since your last change${how ? `, ${how}` : ''}</span></em>`;
+};
+
+/** Draws the strip and returns what the last edit changed (empty once its chips have gone). */
+function renderMini(f: MiniFacts, nums: MiniNums, plan: string | undefined, inputs: string, v: View): Partial<Record<MiniKey, MiniChange>> {
   const el = document.getElementById('miniK');
-  if (!el) return;
+  if (!el) return {};
   if (plan !== undefined) {
     const before = miniState.last;
     miniState = trackMini(miniState, plan, inputs, nums);
@@ -148,19 +156,24 @@ function renderMini(f: MiniFacts, nums: MiniNums, plan: string | undefined, inpu
   miniShown = sig;
   el.innerHTML = miniItems(f).map(it => {
     const c = ch[it.key];
-    const how = c?.better === true ? 'better' : c?.better === false ? 'worse' : '';
-    const chip = c ? `<em class="md${c.better === true ? ' pos' : c.better === false ? ' loss' : ''}" title="${how ? `${how[0].toUpperCase()}${how.slice(1)} since` : 'Since'} your last change">${esc(c.text)}<span class="sr"> since your last change${how ? `, ${how}` : ''}</span></em>` : '';
+    const chip = chipHtml(c);
     return `<span class="mk${c && fresh ? ' flash' : ''}${c ? ' moved' : ''}"${it.title ? ` title="${esc(it.title)}"` : ''}><small>${esc(it.label)}</small><span class="mv"><b>${esc(it.value)}</b>${chip}</span></span>`;
   }).join('');
   clearTimeout(fadeTimer);
   if (sig !== '{}') {
+    // the chips go from the strip and the key figures together
+    const all = (sel: string) => document.querySelectorAll(`#miniK ${sel}, #kpis ${sel}`);
     fadeTimer = window.setTimeout(() => {
-      el.querySelectorAll('.md').forEach(m => m.classList.add('fade'));
+      all('.md').forEach(m => m.classList.add('fade'));
       el.querySelectorAll('.mk.moved').forEach(m => m.classList.remove('moved'));
-      fadeTimer = window.setTimeout(() => { el.querySelectorAll('.md').forEach(m => m.remove()); miniShown = ''; }, FADE_MS);
+      fadeTimer = window.setTimeout(() => { all('.md').forEach(m => m.remove()); miniShown = ''; }, FADE_MS);
     }, Math.max(0, left));
   }
+  return ch;
 }
+
+/** Which strip figure each key figure under the headline is, in their order (net worth, chance, FI, goal, debt-free). */
+export const KPI_MINI: MiniKey[] = ['atRetire', 'chance', 'fi', 'million', 'debtFree'];
 
 export function setHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined, goal?: string): void {
   // one unit per milestone, so a line never breaks inside one (on a phone: one per line)
@@ -202,11 +215,11 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
     [ms.debtFree ? `Age ${ms.debtFree}` : (Y.some(r => r.debt > 1) ? `After ${I.endAge}` : 'No loans'), 'Debt-free', 'kpi'],
   ];
   const hasDebt = Y.some(r => r.debt > 1), fresh = !!s && !mc.stale;
-  renderMini({ atRetire: atRet, retireAge: I.retireAge, retired, chance: fresh ? fmtPct(s!.pLasts) : null, endAge: I.endAge, ageNow,
+  const moved = renderMini({ atRetire: atRet, retireAge: I.retireAge, retired, chance: fresh ? fmtPct(s!.pLasts) : null, endAge: I.endAge, ageNow,
     fi: ms.fiAge, million: ms.millionEur, stop, debtFree: ms.debtFree, hasDebt, goal },
   { atRetire: v.basis(ret, ret.netWorth), chance: fresh ? s!.pLasts : undefined, million: ms.millionEur, fi: ms.fiAge, stop: retired ? null : stop, debtFree: hasDebt ? ms.debtFree : null },
   plan?.id, plan?.inputs ?? '', v);
-  byId('kpis').innerHTML = kp.map(([b, t, c], i) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(t)}</span>${deltaHtml(deltas?.[i])}</div>`).join('');
+  byId('kpis').innerHTML = kp.map(([b, t, c], i) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}${chipHtml(moved[KPI_MINI[i]])}</b><span>${esc(t)}</span>${deltaHtml(deltas?.[i])}</div>`).join('');
 
   const al: string[] = [];
   if (res.gap) {
