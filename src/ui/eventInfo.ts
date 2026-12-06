@@ -11,7 +11,7 @@ export type Fact = { text: string; amounts: Amount[] };
 export interface EventInfo {
   facts: Fact[];
   /** The other plan and what it is called ("without buying Home 1"). */
-  alt: { label: string; diff: DiffRow[]; lastsA: number | null; lastsB: number | null } | null;
+  alt: { label: string; diff: DiffRow[]; lastsA: number | null; lastsB: number | null; res: RunResult } | null;
 }
 
 const rowOf = (res: RunResult, date: string) => res.years.find(r => r.year === +date.slice(0, 4)) ?? res.years[0];
@@ -129,6 +129,6 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
     }
   }
   if (!alt) return { facts, alt: null };
-  const other = run(alt.inputs);
-  return { facts, alt: { label: alt.label, diff: scenarioDiff(res, other, real), lastsA: res.ranOutRetired, lastsB: other.ranOutRetired } };
+  const other = run(alt.inputs, { points: true }); // with month ends, to draw it on the chart
+  return { facts, alt: { label: alt.label, diff: scenarioDiff(res, other, real), lastsA: res.ranOutRetired, lastsB: other.ranOutRetired, res: other } };
 }

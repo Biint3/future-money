@@ -55,4 +55,5 @@
 - ✅ **Exit tax** on moving from Denmark (shares worth 100.000 kr or more): recorded on the move and in the year's share tax.
 - ✅ **Stop working early**: the earliest age the money carries you to the end in median markets, with a button to use it (`src/ui/stopWork.ts`); the retirement event shows how withdrawals, pensions and state pension pay for living after you stop.
 - ✅ **Guardrails** (Spending: "In retirement, when markets fall"): in simulated markets where the ASK and free account fall more than 20% below the median path, retirement living costs are cut by 10% a year down to a floor (80% by default), and go back up once they are within 10%. The range of outcomes says how often and how deep; the median path is unchanged (`spendRule`, `tests/guardrails.test.ts`).
+- ✅ With one event open, the plan without it is drawn on the net worth chart as the dashed line (in place of a compared saved plan while the panel is open).
 - Open: deferral of the exit tax.

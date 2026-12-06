@@ -114,11 +114,11 @@ function update(): void {
     if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
   }
   renderZoomBar(...planYears(res)); renderZoomNotes();
-  const cmp = compareRun();
+  const saved = compareRun(), cmp = eventCompare(res) ?? saved;
   byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp)) + (cmp ? `<span><i style="background:repeating-linear-gradient(90deg,var(--ink) 0 5px,transparent 5px 8px);height:2px"></i>Compared: ${esc(cmp.name)} (dashed)</span>` : '');
   byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
   renderNetWorth(c1, res, ms, v, wrapperShort(S.inp), cmp);
-  renderCompare(res, cmp, v);
+  renderCompare(res, saved, v);
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
   renderSk(res, v);
@@ -208,8 +208,25 @@ function drawSens(): void {
 
 // ---- timeline events: click one to see what it does ----
 let evOpen: string[] = []; // kind|name of the events shown
-let evFrom: HTMLElement | null = null; // the key button that opened the panel, for focus on close
+let evFrom: string | null = null; // data-ev of the key button that opened the panel, for focus (the key is redrawn)
+const evButton = (k: string | null) => (k === null ? null : byId('ev1').querySelector<HTMLElement>(`[data-ev="${k}"]`));
 const evId = (e: E.PlanEvent) => `${e.kind}|${e.name}`;
+/** eventInfo re-runs the plan without the event: keep the answer while the plan and view stay the same. */
+let evCache: { res: E.RunResult; real: boolean; id: string; info: ReturnType<typeof eventInfo> }[] = [];
+function infoFor(res: E.RunResult, e: E.PlanEvent): ReturnType<typeof eventInfo> {
+  const id = evId(e), hit = evCache.find(c => c.res === res && c.real === S.real && c.id === id);
+  if (hit) return hit.info;
+  const info = eventInfo(res, e, S.real);
+  evCache = [...evCache.filter(c => c.res === res), { res, real: S.real, id, info }].slice(-8);
+  return info;
+}
+/** With one event open, the plan without it is drawn on the net worth chart as the dashed line. */
+function eventCompare(res: E.RunResult): { name: string; res: E.RunResult } | null {
+  if (evOpen.length !== 1) return null;
+  const e = res.events.find(x => evId(x) === evOpen[0]);
+  const alt = e ? infoFor(res, e).alt : null;
+  return alt ? { name: alt.label[0].toUpperCase() + alt.label.slice(1), res: alt.res } : null;
+}
 function renderEvInfo(): void {
   const box = byId('evInfo');
   const res = last?.res, evs = res ? evOpen.map(id => res.events.find(e => evId(e) === id)).filter((e): e is E.PlanEvent => !!e) : [];
@@ -230,7 +247,7 @@ function renderEvInfo(): void {
   const val = (x: number | null, kind: 'money' | 'age', na = '–') => (x === null ? na : kind === 'money' ? esc(v.money(x)) : String(x));
   const lasts = (x: number | null) => (x === null ? `to ${S.inp.endAge}` : `runs out at ${x}`);
   box.innerHTML = evs.map(e => {
-    const info = eventInfo(res, e, S.real), n = res.events.indexOf(e);
+    const info = infoFor(res, e), n = res.events.indexOf(e);
     const num = circled(n + 1); // the key numbers events in date order
     const facts = info.facts.map(fa => `<li>${esc(fa.text).replace(/\{(\d)\}/g, (_, i: string) => (fa.amounts[+i] ? amount(fa.amounts[+i]) : ''))}</li>`).join('');
     const cap = info.alt ? `Compared with ${esc(info.alt.label)}${S.real ? " (today's money)" : ''}` : '';
@@ -246,14 +263,15 @@ function openEvents(ks: number[], from: HTMLElement | null = null): void {
   const ids = ks.map(k => last!.res.events[k]).filter(Boolean).map(evId);
   // clicking the event that is already open closes it
   if (ids.length && ids.every(id => evOpen.includes(id)) && evOpen.length === ids.length) { closeEvents(); return; }
-  evOpen = ids; evFrom = from;
-  renderEvInfo();
+  evOpen = ids; evFrom = from?.dataset.ev ?? null;
+  update();
+  if (from) evButton(evFrom)?.focus();
   byId('evInfo').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 function closeEvents(): void {
   const wasOpen = evOpen.length > 0;
-  evOpen = []; renderEvInfo();
-  if (wasOpen && evFrom?.isConnected) evFrom.focus();
+  evOpen = []; update();
+  if (wasOpen) evButton(evFrom)?.focus();
   evFrom = null;
 }
 byId('ev1').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ev]'); if (b) openEvents([+b.dataset.ev!], b); });
