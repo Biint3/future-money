@@ -4,6 +4,7 @@ import { ageOn, birthday, dayOf, isIsoDate, isoOf } from '../engine';
 import { esc, fmtDate } from './format';
 import { S, pushHistory, save } from './state';
 import { byId, setError } from './inputs';
+import { countriesLivedIn } from './schema';
 
 const kid = (i: number) => `k${i}`;
 
@@ -22,7 +23,7 @@ export function renderChildren(): void {
   const max = `${+S.inp.startDate.slice(0, 4) + 40}-12-31`;
   box.innerHTML = C.length
     ? C.map((d, i) => `<div class="f kid"><label for="${kid(i)}">Child ${i + 1}, born</label><input type="date" id="${kid(i)}" min="1950-01-01" max="${max}" required aria-describedby="e_${kid(i)} r_${kid(i)}"><p class="note kidnote"><span id="r_${kid(i)}">${esc(readout(d))}</span><button type="button" class="btn small" data-kid-rm="${i}" aria-label="Remove child ${i + 1}">Remove</button></p><div class="ferr" id="e_${kid(i)}" role="alert" hidden></div></div>`).join('')
-    : '<p class="note">No children. Add one (or a planned one, with a future date) to count their costs and, in Denmark, the børne- og ungeydelse (child benefit).</p>';
+    : `<p class="note">No children. Add one (or a planned one, with a future date) to count their costs${countriesLivedIn(S.inp).has('dk') ? ' and, in Denmark, the børne- og ungeydelse (child benefit)' : ''}.</p>`;
   C.forEach((d, i) => { (byId(kid(i)) as HTMLInputElement).value = d; });
 }
 

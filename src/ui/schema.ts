@@ -332,15 +332,15 @@ function homeChecks(I: Inputs, h: Home, i: number): Issue[] {
   if (!h.ownedNow) {
     if (h.buyDate < first) warn(['buyDate'], `the purchase date is before today, so it is never bought. If you own it already, tick "I own it today".`);
     else if (h.buyDate > last) warn(['buyDate'], `the purchase date is after the plan (${span}), so it is never bought.`);
-    if (h.downPct + h.mortgagePct > 1 + 1e-9) warn(['downPct', 'mortgagePct'], 'down payment plus realkredit loan is more than 100% of the price: you pay for more than the home costs.');
-    if (h.downPct < 0.05 - 1e-9) warn(['downPct'], 'Danish rules require at least 5% udbetaling (down payment) of your own money.');
+    if (h.downPct + h.mortgagePct > 1 + 1e-9) warn(['downPct', 'mortgagePct'], `down payment plus ${h.country === 'dk' ? 'realkredit loan' : 'mortgage'} is more than 100% of the price: you pay for more than the home costs.`);
+    if (h.country === 'dk' && h.downPct < 0.05 - 1e-9) warn(['downPct'], 'Danish rules require at least 5% udbetaling (down payment) of your own money.');
     const cap = h.use === 'holiday' ? 0.6 : 0.8;
     if (h.country === 'dk' && h.mortgagePct > cap + 1e-9) warn(['mortgagePct'], `realkredit loans are limited to ${cap * 100}% of the value of ${h.use === 'holiday' ? 'a summer house' : 'a home'}; the rest is normally a bank loan.`);
   } else if (h.mortgageDebt + h.bankDebt > h.price) {
     warn(['mortgageDebt', 'bankDebt'], 'the loans are larger than the value today.');
   }
   if ((h.ownedNow ? h.mortgageDebt > 0 : h.mortgagePct > 0) && h.ioYears >= h.mortgageTerm)
-    warn(['ioYears'], 'the interest-only period covers the whole realkredit term, so the loan is never repaid.');
+    warn(['ioYears'], `the interest-only period covers the whole ${h.country === 'dk' ? 'realkredit' : 'mortgage'} term, so the loan is never repaid.`);
   if (h.sell) {
     if (!h.ownedNow && h.sellDate <= h.buyDate) warn(['sellDate'], 'the sale date must be after the purchase date, so it is never sold.');
     else if (h.sellDate < first || h.sellDate > last) warn(['sellDate'], `the sale date is outside the plan (${span}), so it is never sold.`);

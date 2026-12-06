@@ -43,7 +43,7 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
     const dk = h.country === 'dk';
     const parts: [string, number][] = [[dk ? 'fællesudgifter + insurance' : 'charges + insurance', h.ownerCosts], ['utilities', h.utilities], ['maintenance', maint],
       ...(dk ? [['ejendomsværdiskat', pt.evs / 12], ['grundskyld', pt.grund / 12]] as [string, number][] : [['property tax', (pt.evs + pt.grund) / 12]] as [string, number][])];
-    return `≈ ${m(monthly)} a month at today's prices: ${parts.filter(([, x]) => x > 0.5).map(([n, x]) => `${n} ${m(x)}`).join(', ')}. Loan interest and bidrag come on top (under Loans).`;
+    return `≈ ${m(monthly)} a month at today's prices: ${parts.filter(([, x]) => x > 0.5).map(([n, x]) => `${n} ${m(x)}`).join(', ')}. Loan interest and ${dk ? 'bidrag' : 'lender margin'} come on top (under Loans).`;
   }
   if (id === 'costs') {
     const parts: string[] = [];
@@ -202,7 +202,7 @@ export function renderHomeReadouts(res: RunResult, v: View): void {
       else if (h.mortgageDebt + h.bankDebt === 0) lines.push('No loans entered: the whole value counts as equity.');
     }
     const cost = y0.interest + y0.bidrag + y0.principal + y0.evs + y0.grund + y0.running;
-    const parts = [['interest', y0.interest], ['bidrag', y0.bidrag], ['repayment', y0.principal], ['property taxes', y0.evs + y0.grund], ['running costs', y0.running]] as const;
+    const parts = [['interest', y0.interest], [h.country === 'dk' ? 'bidrag' : 'lender margin', y0.bidrag], ['repayment', y0.principal], ['property taxes', y0.evs + y0.grund], ['running costs', y0.running]] as const;
     const mo = Math.max(y0.months, 1e-9), whole = mo > 12 - 1e-6;
     lines.push(`<b>${r0.year}${whole ? '' : ` (${fmtDecimal(mo, 1)} months owned)`}, per month:</b> ${e(cost / mo)} (${parts.filter(([, x]) => x > 0).map(([n, x]) => `${n} ${e(x / mo)}`).join(', ')})${y0.rentIncome ? `; rent received ${e(y0.rentIncome / mo)}` : ''}.`);
     // value growth, and what it is after inflation (the charts default to today's money)
@@ -229,7 +229,7 @@ function resultHtml(res: RunResult, i: number, v: View): string {
   if (!R) return '';
   const rows: [string, number][] = [
     ['Price change', R.change],
-    ['Buying costs', -R.buyCosts], ['Selling costs', -R.sellCosts], ['Interest and bidrag', -R.interest],
+    ['Buying costs', -R.buyCosts], ['Selling costs', -R.sellCosts], [res.inputs.homes[i].country === 'dk' ? 'Interest and bidrag' : 'Interest and lender margin', -R.interest],
     ['Property taxes', -R.taxes], ['Running costs and upkeep', -R.running], ['Refinancing', -R.refi], ['Rent received', R.rent],
     ['Loan repaid in cheaper money (inflation)', R.loanInflation],
   ];
