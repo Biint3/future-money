@@ -72,6 +72,7 @@ function renderMc(): void {
   byId('undo').setAttribute('aria-label', uw ? `Undo ${uw}` : 'Undo');
   byId('fig3').classList.toggle('stale', stale);
   if (mc) renderFan(c3, mc, S.inp, v);
+  if (S.inp.homes.length) byId('c7cap').innerHTML = housingLine(S.inp, last.res, v, stale ? null : mc);
   renderTable(last.res, v, stale ? null : mc);
 }
 
@@ -176,7 +177,7 @@ function renderHs(res: E.RunResult, v: ReturnType<typeof view>): void {
   byId('hsPick').hidden = H.length < 2;
   byId('hsSel').innerHTML = H.map((h, i) => `<option value="${i}"${i === HS.i ? ' selected' : ''}>${esc(h.name)}</option>`).join('');
   byId('keys7').innerHTML = housingKeys(S.inp);
-  byId('c7cap').innerHTML = housingLine(S.inp, res, v);
+  byId('c7cap').innerHTML = housingLine(S.inp, res, v, mc && mcKey === pendingKey ? mc : null);
   renderHousing(c7, res, v);
 }
 byId('hsSel').addEventListener('change', e => { HS.i = +(e.target as HTMLSelectElement).value; if (last) renderHs(last.res, view()); });

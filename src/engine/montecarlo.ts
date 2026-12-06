@@ -29,6 +29,8 @@ export interface McSummary {
   pFi: number;
   /** Financial-independence age at the 10th / 50th / 90th percentile; null = not reached by then. */
   fiP10: number | null; fiP50: number | null; fiP90: number | null;
+  /** Per home: its value's 10th / 50th / 90th percentile each year, nominal DKK; null in years it is not owned. */
+  homes: { p10: (number | null)[]; p50: (number | null)[]; p90: (number | null)[] }[];
 }
 
 /**
@@ -58,11 +60,13 @@ export class McAccumulator {
   private ages: number[] = [];
   private years: number[] = [];
   private deflator: number[] = [];
+  private hv: Float64Array[];   // per home, run-major like nw; NaN when not owned
   count = 0;
 
   constructor(private inputs: Inputs, readonly runs: number = MC_RUNS) {
     this.nYears = run(inputs).years.length;
     this.nw = new Float64Array(runs * this.nYears);
+    this.hv = inputs.homes.map(() => new Float64Array(runs * this.nYears));
   }
 
   /** Adds one run with the given seed. */
@@ -71,7 +75,10 @@ export class McAccumulator {
     const res = run(this.inputs, { seed });
     const Y = res.years, off = this.count * this.nYears;
     if (this.count === 0) { this.ages = Y.map(r => r.age); this.years = Y.map(r => r.year); this.deflator = Y.map(r => r.deflator); }
-    for (let i = 0; i < this.nYears; i++) this.nw[off + i] = Y[i].netWorth;
+    for (let i = 0; i < this.nYears; i++) {
+      this.nw[off + i] = Y[i].netWorth;
+      for (let h = 0; h < this.hv.length; h++) { const hy = Y[i].homes[h]; this.hv[h][off + i] = hy?.owned ? hy.value : NaN; }
+    }
     this.fi.push(fiAgeOf(res) ?? Infinity);
     if (res.ranOutRetired === null) this.lasts++;
     if (res.gap) this.gaps++;
@@ -92,6 +99,16 @@ export class McAccumulator {
         real[keys[j]].push(x / this.deflator[i]);
       });
     }
+    const homes = this.hv.map(hv => {
+      const b = { p10: [] as (number | null)[], p50: [] as (number | null)[], p90: [] as (number | null)[] };
+      for (let i = 0; i < this.nYears; i++) {
+        for (let k = 0; k < n; k++) col[k] = hv[k * this.nYears + i];
+        const owned = n > 0 && Number.isFinite(col[0]);
+        if (owned) col.sort();
+        b.p10.push(owned ? percentile(col, 0.1) : null); b.p50.push(owned ? percentile(col, 0.5) : null); b.p90.push(owned ? percentile(col, 0.9) : null);
+      }
+      return b;
+    });
     const fi = [...this.fi].sort((a, b) => a - b);
     const age = (p: number) => { const a = nearestRank(fi, p); return Number.isFinite(a) ? a : null; };
     return {
@@ -100,6 +117,7 @@ export class McAccumulator {
       pGap: n ? this.gaps / n : NaN,
       pFi: n ? fi.filter(Number.isFinite).length / n : NaN,
       fiP10: age(0.1), fiP50: age(0.5), fiP90: age(0.9),
+      homes,
     };
   }
 }

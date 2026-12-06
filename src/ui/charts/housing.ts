@@ -1,7 +1,7 @@
 // Chart 7: what one home costs each year (interest, fees, property taxes, running costs, repayment),
 // with a read-out of its loans and of the plan without it.
 import type { ECharts } from 'echarts';
-import type { Inputs, RunResult, HomeYear } from '../../engine';
+import type { Inputs, McSummary, RunResult, HomeYear } from '../../engine';
 import { axisFmt, esc, fmtDecimal, fmtMoneyExact, type View } from '../format';
 import { homeStory, withoutHome } from '../housing';
 import { dataZoom, zoomSpan } from '../zoom';
@@ -27,7 +27,7 @@ export function housingKeys(I: Inputs): string {
 const pc = (x: number) => `${fmtDecimal(x * 100, 0)}%`;
 
 /** The read-out above the chart: loans over time, totals, and the plan without this home. */
-export function housingLine(I: Inputs, res: RunResult, v: View): string {
+export function housingLine(I: Inputs, res: RunResult, v: View, mc: McSummary | null = null): string {
   const h = I.homes[HS.i];
   if (!h) return '';
   const s = homeStory(res, HS.i);
@@ -45,7 +45,18 @@ export function housingLine(I: Inputs, res: RunResult, v: View): string {
     const instead = h.use === 'home' ? `renting instead at ${fmtMoneyExact(I.rent, v.cur, I.eurDkk)} a month (your rent input, today's money) and investing the difference` : 'not buying it';
     alt = `Buying it leaves you ${at(w.diffRetire, w.retireAge)} at ${w.retireAge} and ${at(w.diffEnd, I.endAge)} at ${I.endAge} than ${instead}${v.real ? ", in today's money" : ''}. The answer depends most on that rent.`;
   }
-  return `${loans} ${paid} ${alt}`;
+  // its value at retirement (or the last year owned) across the simulated markets
+  let band = '';
+  const hb = mc?.homes[HS.i];
+  if (hb && mc.years.length === res.years.length) {
+    let k = res.years.findIndex(r => r.age === I.retireAge);
+    if (k < 0 || hb.p50[k] === null) { k = -1; hb.p50.forEach((x, j) => { if (x !== null) k = j; }); }
+    if (k >= 0 && hb.p10[k] !== null) {
+      const r = res.years[k], m = (x: number) => v.money(v.basis(r, x));
+      band = `Its value at ${r.age}: ${m(hb.p50[k]!)} in the middle of the simulated markets, between ${m(hb.p10[k]!)} and ${m(hb.p90[k]!)} in 8 of 10${v.real ? " (today's money)" : ''}.`;
+    }
+  }
+  return `${loans} ${band} ${paid} ${alt}`;
 }
 
 export function renderHousing(chart: ECharts, res: RunResult, v: View): void {

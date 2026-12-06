@@ -154,6 +154,17 @@ describe('Monte Carlo summary', () => {
     expect(m.nominal.p90[i - 1] - m.nominal.p10[i - 1]).toBeCloseTo(0, 6);
     expect(m.nominal.p90.at(-1)!).toBeGreaterThan(m.nominal.p10.at(-1)!);
   });
+  it('gives each home its value band: none before buying, a point with fixed prices, wider with volatility', () => {
+    const det = run({ ...D, homeVol: 0 }), flat = monteCarlo({ ...D, homeVol: 0 }, 20).homes[0];
+    const k = det.years.findIndex(r => r.homes[0].owned), last = det.years.length - 1;
+    expect(k).toBeGreaterThan(0);
+    expect(flat.p50[k - 1]).toBeNull();
+    expect(flat.p10[last]).toBeCloseTo(det.years[last].homes[0].value, 2);
+    expect(flat.p90[last]).toBeCloseTo(det.years[last].homes[0].value, 2);
+    const vol = monteCarlo({ ...D, homeVol: 0.1 }, 200).homes[0];
+    expect(vol.p10[last]!).toBeLessThan(vol.p50[last]!);
+    expect(vol.p50[last]!).toBeLessThan(vol.p90[last]!);
+  });
   it('reports 0% when spending is impossible in every market', () => {
     expect(monteCarlo({ ...D, living: 80000, homes: [] }, 50).pLasts).toBe(0);
   });

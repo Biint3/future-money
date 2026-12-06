@@ -41,3 +41,4 @@ Order:
 - 00:58 v3.5: prefill from a spreadsheet (.xlsx via Import a file; built-in zip/XML reader, label matching, a dialog to tick each value).
 - 01:05 Export: the yearly table as CSV (every year, 29 columns, semicolon-separated, in the chosen currency and basis).
 - 01:15 Children: dates of birth (planned too), costs to 18, børne- og ungeydelse by age band with the income cut (tests by hand).
+- 01:25 Housing: each home's value range across the simulated markets (McSummary.homes), as a sentence in the housing card.
