@@ -155,6 +155,8 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .nwkeys{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin:6px 0}.nwkeys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
 .cknow{border:1px solid var(--rule);border-radius:8px;padding:8px 12px;margin:8px 0;background:var(--bg)}
 .ccard{border:1px solid var(--rule);border-radius:8px;padding:4px 10px;margin:8px 0;background:var(--panel)}.ccard>summary{font-size:14px;cursor:pointer}.ccard .csum{color:var(--mute);font-size:13px;font-weight:400}.ccard[open]>summary{margin-bottom:4px}
+.skbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.skbar input{flex:1 1 220px;min-height:28px;padding:0;border:0;background:transparent;accent-color:var(--ink)}.skbar output{font-weight:700;font-variant-numeric:tabular-nums}
+.fig.sk{height:460px}@media(max-width:560px){.fig.sk{height:560px}}
 .cmpsel{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:4px 0}.cmpsel select{width:auto}
 .trackverdict{font-size:16px;margin:6px 0 10px}
 .todaymore summary{cursor:pointer;font-size:14px;color:var(--mute);margin:4px 0}
@@ -192,6 +194,12 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <p class="note zoomnote" data-zn hidden></p>
     <div class="keys" id="keys2"></div>
     <div class="fig small"><div id="chart2" role="img" aria-label="Stacked bar chart of yearly income use"></div></div>
+  </div>
+  <div class="card">
+    <h2>Where the money went in one year</h2>
+    <p class="cap">Money coming in on the left, where it went on the right; pension contributions go straight to the pension. Pick a year with the slider.</p>
+    <div class="skbar"><label for="skYear">Year</label><input type="range" id="skYear" min="2026" max="2090" step="1"><output id="skOut" for="skYear"></output></div>
+    <div class="fig sk"><div id="chart5" role="img" aria-label="Sankey diagram of one year's money flows"></div></div>
   </div>
   <div class="card" id="trackCard">
     <h2>Plan vs. reality</h2>
