@@ -88,10 +88,10 @@ const runner = new McRunner({
   progress: (done, runs) => status(`Simulating ${runs.toLocaleString('da-DK')} markets… ${Math.round(done / runs * 100)}%`),
   done: (summary, ms, where) => {
     mc = summary; mcKey = pendingKey;
-    mcCache.delete(mcKey); mcCache.set(mcKey, { summary, alt: null });
-    if (mcCache.size > MC_CACHE) mcCache.delete(mcCache.keys().next().value!);
+    mcCache.delete(mcKey); mcCache.set(mcKey, { summary, alt: null }); trimCache();
     status(''); void ms; void where; mcAlt = null;
     renderMc();
+    queueBg();
   },
   alt: p => { mcAlt = p; const c = mcCache.get(mcKey); if (c) c.alt = p; renderMc(); },
 });
@@ -99,6 +99,30 @@ let mcAlt: number | null = null; // the chance the money lasts with the other sp
 /** Simulated markets of recent inputs (by their JSON), so switching between plans shows them at once. */
 const mcCache = new Map<string, { summary: E.McSummary; alt: number | null }>();
 const MC_CACHE = 12;
+/**
+ * The other plans' markets, simulated one at a time in the background once the plan shown is done: the
+ * baseline (for the KPI comparison) and the plans compared. Any change to the plan shown stops it first.
+ */
+let bgKey = '';
+const bgRunner = new McRunner({
+  progress: () => { /* quiet: the plan shown's progress is the one reported */ },
+  done: summary => { mcCache.set(bgKey, { summary, alt: null }); trimCache(); bgKey = ''; if (last) renderMc(); queueBg(); },
+});
+function trimCache(): void { while (mcCache.size > MC_CACHE) mcCache.delete(mcCache.keys().next().value!); }
+/** Inputs of the plans whose markets the page shows besides the plan shown, most useful first. */
+function bgWanted(): E.Inputs[] {
+  const out: E.Inputs[] = inScenario() ? [S.base] : [];
+  for (const id of S.scen.compare) if (id !== S.scen.active && (id === BASE || findScenario(S.scen, id))) out.push(inputsOf(id));
+  if (cmpCache) out.push(cmpCache.res.inputs);
+  return out;
+}
+function queueBg(): void {
+  if (bgKey || mcKey !== pendingKey) return; // one at a time, and the plan shown first
+  const next = bgWanted().find(I => !mcCache.has(keyOf(I)));
+  if (!next) return;
+  bgKey = keyOf(next);
+  bgRunner.request(next);
+}
 /** The same text for the same inputs whatever the order of their keys (undo and loading reorder them). */
 const keyOf = (x: unknown): string => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v));
 
@@ -118,7 +142,12 @@ function renderMc(): void {
   byId('undo').title = uw ? `Undo ${uw}` : 'Nothing to undo';
   byId('undo').setAttribute('aria-label', uw ? `Undo ${uw}` : 'Undo');
   byId('fig3').classList.toggle('stale', stale);
-  if (mc) renderFan(c3, mc, S.inp, v);
+  if (mc) {
+    // compared plans whose markets are done: their medians, in their line patterns
+    const others = comparedPlans().map((p, k) => ({ name: p.name, k, mc: mcCache.get(keyOf(p.inputs))?.summary })).filter((o): o is { name: string; k: number; mc: E.McSummary } => !!o.mc);
+    byId('keys3').innerHTML = fanKeys() + others.map(o => `<span class="dashkey">${dashSwatch(o.k)}Median, ${esc(o.name)}</span>`).join('');
+    renderFan(c3, mc, S.inp, v, others);
+  }
   { const g = mc && !stale ? guardrailLine(S.inp, mc, mcAlt) : null, el = byId('mcSpend'); el.hidden = !g; el.textContent = g ?? ''; }
   if (S.inp.homes.length) byId('c7cap').innerHTML = housingLine(S.inp, last.res, v, stale ? null : mc);
   renderTable(last.res, v, stale ? null : mc);
@@ -141,8 +170,9 @@ function update(): void {
     pendingKey = key;
     const hit = mcCache.get(key);
     if (hit) { runner.cancel(); mc = hit.summary; mcKey = key; mcAlt = hit.alt; status(''); }
-    else if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
+    else if (key !== mcKey) { bgRunner.cancel(); bgKey = ''; status('Simulating…'); runner.request(S.inp); }
   }
+  queueBg();
   renderZoomBar(...planYears(res)); renderZoomNotes();
   const plans = comparedPlans(), evAlt = eventCompare(res);
   const cmp = [...plans.map(p => ({ name: p.name, res: p.res })), ...(evAlt ? [evAlt] : [])];
@@ -234,7 +264,7 @@ function renderSide(res: E.RunResult, plans: CmpPlan[], v: ReturnType<typeof vie
   ];
   box.innerHTML = `<h3 class="sub3">Side by side</h3><div class="tablewrap"><table class="sidetab"><thead><tr><th scope="col"><span class="sr">Figure</span></th>${head}</tr></thead><tbody>${
     rows.map(r => `<tr><th scope="row">${esc(r.label)}</th>${r.cells.map((x, i) => cell(x, !!cols[i].on)).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="note">Differences are against the first column${S.real ? ", in today's money" : ''}; median markets. ▲ better, ▼ worse. The chance shows once a plan's 1.000 markets have been simulated: switch to it once.${plans.some(p => p.frozen) ? ' A saved plan is frozen: its inputs as saved, re-run from today.' : ''}</p>
+    <p class="note">Differences are against the first column${S.real ? ", in today's money" : ''}; median markets. ▲ better, ▼ worse. The chance fills in as each plan's 1.000 markets are simulated, the plan you're on first.${plans.some(p => p.frozen) ? ' A saved plan is frozen: its inputs as saved, re-run from today.' : ''}</p>
     ${btns.length ? `<div class="btns">${btns.join('')}</div>` : ''}`;
 }
 byId('cmpWith').addEventListener('change', e => {

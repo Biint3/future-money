@@ -37,8 +37,8 @@ describe('plans side by side', () => {
     const d = o65.netWorth / o65.deflator - r65.netWorth / r65.deflator;
     expect(d).toBeLessThan(0);
     expect(R[0].cells[1]).toEqual({ text: money(o65.netWorth / o65.deflator), delta: { text: `▼ −${money(-d)}`, better: false } });
-    // the chance in whole points; not simulated yet says so
-    expect(R[6].cells.map(c => c.text)).toEqual(['93%', '60%', 'not simulated yet']);
+    // the chance in whole points; one not simulated yet says so
+    expect(R[6].cells.map(c => c.text)).toEqual(['93%', '60%', 'simulating…']);
     expect(R[6].cells[1].delta).toEqual({ text: '▼ 33 points', better: false });
   });
 

@@ -85,7 +85,7 @@ export function sideBySide(plans: SidePlan[], atAge: number, real: boolean, mone
   rows.push({
     label: `Chance the money lasts to ${endAge}`,
     cells: ch.map((c, i) => {
-      if (c === null) return { text: 'not simulated yet', delta: null };
+      if (c === null) return { text: 'simulating…', delta: null };
       const text = `${Math.round(c * 100)}%`, b = ch[0];
       if (i === 0 || b === null) return { text, delta: null };
       const pts = Math.round(c * 100) - Math.round(b * 100);
