@@ -32,6 +32,18 @@ describe('home result', () => {
     const r = homeResult(run(plan({ price: 2_000_000 }, { rent: 10_000 })), 0)!;
     expect(r.rentInstead).toBeCloseTo(10_000 * 60, 0);
   });
+  it('the profit or loss is what came back less what went in; nominal, the parts add up to it exactly', () => {
+    const r = homeResult(run(plan({ price: 3_000_000 })), 0)!;
+    expect(r.result).toBeCloseTo(r.gotBack - r.putIn, 6);
+    expect(Math.abs(r.loanInflation)).toBeLessThan(1);
+  });
+  it("in today's money, repaying the loan in cheaper money is a gain of its own", () => {
+    const res = run(plan({ price: 3_000_000 }, { inflation: 0.03 }));
+    const pi = (y: number) => res.years.find(r => r.year === y)!.priceIndex;
+    const r = homeResult(res, 0, (row, x) => x / row.priceIndex, (row, x) => x / pi(row.year))!;
+    expect(r.result).toBeCloseTo(r.gotBack - r.putIn, 6);
+    expect(r.loanInflation).toBeGreaterThan(0);
+  });
   it('none when the home is not sold', () => {
     expect(homeResult(run(plan({ sell: false })), 0)).toBeNull();
   });
