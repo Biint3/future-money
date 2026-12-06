@@ -67,8 +67,11 @@ is slow. Deploys are by hand: `npm run deploy` (a guard that the checkout has `o
 **Recommended: its own subdomain, `plan.kontoro.app`, as a second Worker** (this repository's `wrangler.jsonc`):
 - Nothing in Kontoro changes, and Kontoro's content policy, service worker, "unknown address → app" rule and
   `localStorage` can't touch the planner (and the other way round): a subdomain is another origin.
-- Same tools as Kontoro: `npx wrangler login` once (the account that holds kontoro.app), then `npm run deploy`
-  (tests, build, `wrangler deploy`). Cloudflare makes the DNS record and the certificate on the first deploy.
+- Deploys itself: every push to `main` runs `.github/workflows/deploy.yml` (tests, typecheck, build with the public
+  check, then `wrangler deploy`). It needs two repository secrets, `CLOUDFLARE_API_TOKEN` (a token from the "Edit
+  Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`; without them it deploys nothing and says so. By hand,
+  as before: `npx wrangler login` once (the account that holds kontoro.app), then `npm run deploy`. Cloudflare
+  made the DNS record and the certificate on the first deploy.
 - The build writes `dist/_headers` (`scripts/headers.mjs`): a strict content policy (the page's inline scripts by
   hash, the Monte Carlo worker as `blob:`, the font as `data:`, no connections out), no framing, no referrer.
   Checked in Chromium with those headers: no violations, the simulations run, the font loads.
