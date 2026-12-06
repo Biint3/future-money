@@ -11,7 +11,7 @@ import { careerClick, renderCareerReadouts } from './career';
 import { childClick } from './children';
 import { initScenarioBar, renderScenarioBar, sayInBar, showPlan } from './scenarioBar';
 import { decorateForm, goToChange, lockedControl, scenarioFormClick } from './scenarioForm';
-import { kpiDeltas } from './scenarioText';
+import { changeLines, kpiDeltas } from './scenarioText';
 import { BASE, MAX_COMPARE, applyScenario, withBaseline, changeCount, findScenario, planName, promoteScenario, toggleCompare } from './scenarios';
 import { dashSwatch, solidSwatch } from './charts/dashes';
 import { S, activeName, canUndo, editBaseline, inScenario, inputsFrom, loadIntoBaseline, reapply, resetInputs, save, saveListeners, savedPart, undo, undoWhat, view, pushHistory } from './state';
@@ -337,17 +337,44 @@ byId('wideBtn').addEventListener('click', e => {
 byId('cmpTable').addEventListener('click', e => {
   const t = e.target as HTMLElement, sw = t.closest<HTMLElement>('[data-switch]'), pr = t.closest<HTMLElement>('[data-promote]');
   if (sw) { showPlan(sw.dataset.switch!); return; }
-  if (pr) {
-    const name = activeName(), r = promoteScenario(S.base, S.scen, pr.dataset.promote!);
-    if (!r) return;
-    pushHistory(`making "${name}" the baseline`, false);
-    S.base = r.base; S.scen = r.st; reapply(); save();
-    planChanged();
-    sayInBar(`"${name}" is now the baseline, and you're on it. The old baseline is kept as the scenario "${planName(S.scen, pr.dataset.promote!)}", and the other scenarios run the same plans as before.`, true);
-    // the button is gone: the focus goes to the message's Undo (shown on the next frame)
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('#sbMsg [data-sb=undo]')?.focus());
-  }
+  if (pr) confirmPromote(pr.dataset.promote!);
 });
+
+/**
+ * Making a scenario the baseline changes what every other plan is measured against, so it asks first: what becomes
+ * the baseline (the scenario's changes, listed) and what happens to the current one. Cancel has the focus.
+ */
+function confirmPromote(id: string): void {
+  const s = findScenario(S.scen, id);
+  if (!s) return;
+  const dlg = byId<HTMLDialogElement>('promoteDlg'), lines = changeLines(S.base, s, S.cur);
+  byId('promoteTitle').textContent = `Make "${s.name}" the baseline?`;
+  byId('promoteWhat').textContent = lines.length
+    ? `${lines.length === 1 ? 'This change becomes' : `These ${lines.length} changes become`} part of the baseline:`
+    : 'It changes nothing from the baseline yet, so the plan stays the same.';
+  byId('promoteList').innerHTML = lines.slice(0, 12).map(l => `<li>${esc(l.text)}</li>`).join('') + (lines.length > 12 ? `<li>and ${lines.length - 12} more</li>` : '');
+  byId('promoteList').hidden = !lines.length;
+  byId('promoteAfter').textContent = 'The current baseline is kept as a scenario, so nothing is lost. Every other scenario keeps the same plan it has now. You can undo this.';
+  byId('promoteOk').textContent = `Make it the baseline`;
+  dlg.returnValue = '';
+  dlg.onclose = () => {
+    if (dlg.returnValue === 'apply') promote(id);
+    else document.querySelector<HTMLElement>('#cmpTable [data-promote]')?.focus();
+  };
+  dlg.showModal();
+  byId('promoteCancel').focus();
+}
+
+function promote(id: string): void {
+  const name = activeName(), r = promoteScenario(S.base, S.scen, id);
+  if (!r) return;
+  pushHistory(`making "${name}" the baseline`, false);
+  S.base = r.base; S.scen = r.st; reapply(); save();
+  planChanged();
+  sayInBar(`"${name}" is now the baseline, and you're on it. The old baseline is kept as the scenario "${planName(S.scen, id)}", and the other scenarios run the same plans as before.`, true);
+  // the button is gone: the focus goes to the message's Undo (shown on the next frame)
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('#sbMsg [data-sb=undo]')?.focus());
+}
 
 // ---- how you get there: today to retirement (or to the end once retired) ----
 function renderWf(res: E.RunResult, v: ReturnType<typeof view>): void {
