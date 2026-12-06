@@ -47,5 +47,5 @@
 ## Later ideas
 - Couples: two incomes, joint progression limits (aktieindkomst 158,800 kr for spouses), shared housing.
 - Children costs and børnepenge (child benefit).
-- Export: CSV of the yearly table, PNG of charts, PDF summary.
+- Export: ✅ CSV of the yearly table (2026-12-06, `src/ui/csv.ts`; Table tab). Still open: PNG of charts, PDF summary (printing from the browser works outside Claude).
 - Installable PWA with offline support.

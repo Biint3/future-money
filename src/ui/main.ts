@@ -8,6 +8,7 @@ import { careerClick, renderCareerReadouts } from './career';
 import { S, canUndo, undoWhat, inputsFrom, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
 import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { readXlsx } from './xlsx';
+import { csvName, tableCsv } from './csv';
 import { findInputs, type Found } from './sheetImport';
 import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, fieldError, wrapperShort } from './schema';
 import { renderSummary, type McView } from './summary';
@@ -204,7 +205,10 @@ const zoomTo = (t: HTMLElement) => {
 byId('zoombar').addEventListener('click', e => zoomTo(e.target as HTMLElement));
 byId('zoombar').addEventListener('change', e => zoomTo(e.target as HTMLElement));
 document.querySelectorAll('[data-zn]').forEach(n => n.addEventListener('click', e => zoomTo(e.target as HTMLElement)));
-byId('panelT').addEventListener('click', e => zoomTo(e.target as HTMLElement));
+byId('panelT').addEventListener('click', e => {
+  if ((e.target as HTMLElement).closest('[data-csv]') && last) { const r = last.res; void saveFile(csvName(new Date().toISOString().slice(0, 10)), '\uFEFF' + tableCsv(r, view()), 'text/csv', m => { byId('csvMsg').textContent = m; }); return; }
+  zoomTo(e.target as HTMLElement);
+});
 let zoomTimer: ReturnType<typeof setTimeout> | null = null;
 function onChartZoom(): void {
   if (!last) return;
@@ -297,21 +301,24 @@ interface Downloads { save(r: { filename: string; data: string }): Promise<unkno
 let downloads: Downloads | null = null;
 void claudeUse().then(u => (u ? u('downloads') : null)).then(d => { downloads = d as Downloads | null; }).catch(() => { /* not in Claude */ });
 const ioMsg = (t: string) => { byId('ioMsg').textContent = t; };
-byId('exportBtn').onclick = async () => {
-  const today = new Date().toISOString().slice(0, 10), name = backupName(today), data = backupText(S, today);
+/** Saves a text file: through Claude's downloads when the app runs there, else an ordinary browser download. */
+async function saveFile(name: string, data: string, type: string, say: (m: string) => void): Promise<void> {
   if (downloads) {
-    try { await downloads.save({ filename: name, data }); ioMsg(`Saved ${name}.`); }
+    try { await downloads.save({ filename: name, data }); say(`Saved ${name}.`); }
     catch (e) {
       const code = (e as { code?: string })?.code;
-      ioMsg(code === 'declined' ? 'Not saved.' : code === 'rate_limited' ? 'A save is already waiting for you to confirm.' : code === 'host_unavailable' ? 'This app cannot save files here; open it in a browser or on a computer.' : 'Could not save the file here.');
+      say(code === 'declined' ? 'Not saved.' : code === 'rate_limited' ? 'A save is already waiting for you to confirm.' : code === 'host_unavailable' ? 'This app cannot save files here; open it in a browser or on a computer.' : 'Could not save the file here.');
     }
     return;
   }
-  // outside Claude: an ordinary browser download
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name;
+  a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  ioMsg(`Saved ${name}.`);
+  say(`Saved ${name}.`);
+}
+byId('exportBtn').onclick = () => {
+  const today = new Date().toISOString().slice(0, 10);
+  void saveFile(backupName(today), backupText(S, today), 'application/json', ioMsg);
 };
 byId('importBtn').onclick = () => byId<HTMLInputElement>('importFile').click();
 byId('importFile').addEventListener('change', async e => {
