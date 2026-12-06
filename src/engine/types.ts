@@ -83,7 +83,9 @@ export interface Inputs {
   // balances today
   cash: number; ask: number; depot: number; pension: number;
   // investing
-  invest: number; investGrowth: number; bufferMonths: number; sweep: boolean;
+  invest: number;
+  /** Denmark: each 1 January (and today), move the investment account into the ASK while it has room. */
+  fillAsk: boolean; investGrowth: number; bufferMonths: number; sweep: boolean;
   /**
    * Where the investment account's gains can be taxed either way (Denmark): the share taxed each year on its gains
    * (lagerbeskatning: ETFs, accumulating funds); the rest is taxed when sold (realisation: shares, distributing funds).

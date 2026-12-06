@@ -80,3 +80,4 @@ A baseline and up to 8 what-ifs, each kept as the inputs it changes, compared up
 ## v6: overnight improvements (2026-12-06)
 
 - ✅ **A net worth goal of your own** (Timeline group: `goal`, `goalAge`): the 1 M€ milestone becomes any amount (0 keeps 1 M€), named so in the headline, key figures, top strip, chart marker and side-by-side table; with an age, the key figure adds the chance of reaching it in time from the simulated markets (`pGoal`). Tests in `tests/million.test.ts`.
+- ✅ **Fill the ASK from the investment account** (Savings & investing, `fillAsk`; Denmark): today and each 1 January the investment account moves into the ASK while it has room. An insight says what it adds at the end of the plan and the tax on gains it saves, with "Do this in the plan" (shown only when the plan comes out ahead). Tests in `tests/fillask.test.ts`, `tests/insights.test.ts`.

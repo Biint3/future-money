@@ -12,7 +12,11 @@ export type Insight =
   | { kind: 'save'; step: number; age: number; gain: number }
   | { kind: 'retire'; years: number; age: number; endAge: number; diffEnd: number; lasts: boolean; lastsBase: boolean }
   | { kind: 'home'; name: string; fiWith: number | null; fiWithout: number | null }
-  | { kind: 'spend'; pct: number; fiBase: number | null; fiLess: number | null };
+  | { kind: 'spend'; pct: number; fiBase: number | null; fiLess: number | null }
+  | { kind: 'ask'; endAge: number; diffEnd: number; taxLess: number };
+
+/** Tax on share gains (investment account and ASK) over the plan, in today's money. */
+const gainsTax = (R: RunResult) => R.years.reduce((t, r) => t + (r.shareTax + r.askTax) / r.priceIndex, 0);
 
 /** `step`: a monthly amount to save on top (spent less, so it ends up invested), DKK of today's money. */
 export function insights(I: Inputs, step: number): Insight[] {
@@ -31,6 +35,11 @@ export function insights(I: Inputs, step: number): Insight[] {
     if (h.ownedNow) return;
     out.push({ kind: 'home', name: h.name, fiWith: fiAgeOf(base), fiWithout: fiAgeOf(run({ ...I, homes: I.homes.filter((_, j) => j !== i) })) });
   });
+  // Denmark: moving the investment account into the ASK as it has room, shown when it adds at least 0,1% at the end
+  if (!I.fillAsk && I.taxSystem === 'dk') {
+    const on = run({ ...I, fillAsk: true }), diffEnd = nwAt(on, I.endAge) - nwAt(base, I.endAge);
+    if (diffEnd > Math.max(5_000, 0.001 * Math.abs(nwAt(base, I.endAge)))) out.push({ kind: 'ask', endAge: I.endAge, diffEnd, taxLess: gainsTax(base) - gainsTax(on) });
+  }
   // spending 10% less
   out.push({ kind: 'spend', pct: 0.1, fiBase: fiAgeOf(base), fiLess: fiAgeOf(run({ ...I, living: I.living * 0.9, yearly: I.yearly * 0.9, partnerLiving: I.partnerLiving * 0.9, partnerYearly: I.partnerYearly * 0.9 })) });
   return out;
@@ -50,6 +59,7 @@ export function insightText(x: Insight, money: (dkk: number) => string, exact: (
       const d = x.fiWith - x.fiWithout;
       return `Buying ${x.name} moves financial independence ${Math.abs(d)} year${Math.abs(d) === 1 ? '' : 's'} ${d > 0 ? 'later' : 'earlier'} (${fi(x.fiWith)} instead of ${x.fiWithout}).`;
     }
+    case 'ask': return `Moving the investment account into the ASK as it has room (each 1 January) leaves about ${money(x.diffEnd)} more at ${x.endAge}${x.taxLess > 0 ? `, with ${money(x.taxLess)} less tax on gains` : ''}. The shares are sold to do it, so a gain on them is taxed that year.`;
     case 'spend': return x.fiLess === x.fiBase
       ? `Spending ${Math.round(x.pct * 100)}% less on living and yearly costs does not change financial independence (${fi(x.fiBase)}).`
       : `Spending ${Math.round(x.pct * 100)}% less on living and yearly costs brings financial independence to ${fi(x.fiLess)}${x.fiBase === null ? ', where now it is not reached within the plan' : ` instead of ${x.fiBase}`}.`;

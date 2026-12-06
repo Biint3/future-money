@@ -31,3 +31,19 @@ describe('insights', () => {
     expect(late).not.toContain('save'); expect(late).not.toContain('retire');
   });
 });
+
+describe('the ASK insight', () => {
+  const I = { ...DEFAULTS, startDate: '2026-12-06', taxSystem: 'dk' as const, ask: 0, depot: 400_000, invest: 0, sweep: true };
+  it('a large investment account and an empty ASK: moving it in leaves more, re-run with the option on', () => {
+    const x = insights(I, 1000).find(i => i.kind === 'ask');
+    if (x?.kind !== 'ask') throw new Error('missing');
+    const nw = (R: ReturnType<typeof run>) => { const r = R.years.find(y => y.age === I.endAge)!; return r.netWorth / r.deflator; };
+    expect(x.diffEnd).toBeCloseTo(nw(run({ ...I, fillAsk: true })) - nw(run(I)), 4);
+    expect(x.diffEnd).toBeGreaterThan(0);
+    expect(x.taxLess).toBeGreaterThan(0);
+  });
+  it('not offered once on, or outside Denmark', () => {
+    expect(insights({ ...I, fillAsk: true }, 1000).some(i => i.kind === 'ask')).toBe(false);
+    expect(insights({ ...I, taxSystem: 'flat' }, 1000).some(i => i.kind === 'ask')).toBe(false);
+  });
+});
