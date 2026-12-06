@@ -3,8 +3,9 @@
 Set up 6 December 2026 with the first deploy to Cloudflare.
 
 - **The page's tags** (`index.html` `<head>`): title and meta description aimed at "net worth planner / projection
-  Denmark" searches; canonical `https://plan.kontoro.app/`; Open Graph and Twitter card with `public/og.png`
-  (1200×630); icons `public/favicon.svg` and `public/apple-touch-icon.png`; light and dark `theme-color`.
+  Denmark, Spain, Switzerland" searches; canonical `https://plan.kontoro.app/`; Open Graph and Twitter card tags
+  (X reads its own `twitter:*` ones first) with `public/og.png` (1200×630), linked as `og.png?v=2`: raise the number
+  when the picture changes, since X and others keep a shared link's picture for days; icons `public/favicon.svg` and `public/apple-touch-icon.png`; light and dark `theme-color`.
 - **Structured data**: one JSON-LD `WebApplication` (free, `FinanceApplication`, feature list) published by Kontoro's
   organization, with the same `@id` as kontoro.app's own (`https://kontoro.app/#organization`), so search engines
   join the two sites. Only describe what the page visibly offers: no FAQ markup without a visible FAQ.
