@@ -91,7 +91,7 @@ function resetDays(h: Home, day: number, mortMonths: number, end: number): numbe
 
 const emptyHomeYear = (): HomeYear => ({
   owned: false, value: 0, mortgage: 0, bankLoan: 0, months: 0, interest: 0, bidrag: 0, principal: 0,
-  evs: 0, grund: 0, running: 0, rentIncome: 0, purchaseCash: 0, purchasePrice: 0, saleNet: 0, salePrice: 0, saleCost: 0, taxableGain: 0, refi: 0, liquidBefore: 0, bought: false, sold: false,
+  evs: 0, grund: 0, running: 0, rentIncome: 0, purchaseCash: 0, purchasePrice: 0, saleNet: 0, salePrice: 0, saleCost: 0, taxableGain: 0, refi: 0, interestRelief: 0, liquidBefore: 0, bought: false, sold: false,
 });
 
 /** The first day after the plan: 1 January after the year you turn `endAge`. */
@@ -674,13 +674,13 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     // if it ran all year, then cut to its months (as a short first year is). Capital income is shared
     // by months; a sale gain goes to the country you lived in on the day of the sale.
     const act: IncomeTaxResult = { total: 0, am: 0, kommune: 0, state: 0, pi: 0 };
-    let pTax = 0, capBase = 0, capTax = 0, dkSourceTax = 0, taxRoom: SavingsRoom | undefined;
+    let pTax = 0, interestRelief = 0, capBase = 0, capTax = 0, dkSourceTax = 0, taxRoom: SavingsRoom | undefined;
     const ageEnd = ageOn(birth, dayFrom(year, 12, 31));
     for (const [id, b] of buckets) {
       const k = Math.min(1, b.m / 12);
       if (k <= 0) continue;
       const Tb = sys(id), nkiB = months > 0 ? nki * b.m / months : 0;
-      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionOwn: b.own / kk, pensionTaxed: b.alder / kk, year, pensionPay: b.penPay / kk, pensionGain: b.penGain / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, age: ageEnd, interest: (months > 0 ? cashInterest * b.m / months : 0) / kk, foreignTax: b.dkSrc > 0 ? { tax: dkNonResidentPensionTax(b.dkSrc / kk, f, year), income: b.dkSrc / kk } : undefined, kommune: I.kommune, kirke: I.kirke, f });
+      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionOwn: b.own / kk, pensionTaxed: b.alder / kk, year, pensionPay: b.penPay / kk, pensionGain: b.penGain / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, age: ageEnd, interest: (months > 0 ? cashInterest * b.m / months : 0) / kk, foreignTax: b.dkSrc > 0 ? { tax: dkNonResidentPensionTax(b.dkSrc / kk, f, year), income: b.dkSrc / kk } : undefined, spouses: married, kommune: I.kommune, kirke: I.kirke, f });
       let r: IncomeTaxResult, full: IncomeTaxResult;
       if (k >= 1 - 1e-9) r = full = Tb.incomeTax(ctx(1, b.gain));
       else {
@@ -689,6 +689,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const sc = (x: 'total' | 'am' | 'kommune' | 'state' | 'pi' | 'capBase' | 'capTax') => (base[x] ?? 0) * k + ((withGain[x] ?? 0) - (base[x] ?? 0));
         r = { total: sc('total'), am: sc('am'), kommune: sc('kommune'), state: sc('state'), pi: sc('pi'), capBase: sc('capBase'), capTax: sc('capTax') };
       }
+      // the tax the loan interest saved: the same year taxed again as if it had not been paid
+      const intB = months > 0 ? interestPaid * b.m / months : 0;
+      if (intB > 0) interestRelief += (Tb.incomeTax({ ...ctx(k, b.gain), nki: (nkiB + intB) / k }).total - full.total) * k;
       // Denmark's own tax on those pensions (Spain has credited it above, up to its average rate)
       const dkSrcTax = b.dkSrc > 0 ? dkNonResidentPensionTax(b.dkSrc / k, f, year) * k : 0;
       r.total += dkSrcTax; r.state += dkSrcTax; dkSourceTax += dkSrcTax;
@@ -732,6 +735,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     let home = 0, mort = 0, bank = 0;
     homes.forEach((s, i) => {
       Object.assign(hy[i], { value: s.value, mortgage: s.mort, bankLoan: s.bank });
+      if (interestPaid > 0) hy[i].interestRelief = interestRelief * (hy[i].interest + hy[i].bidrag) / interestPaid;
       home += s.value; mort += s.mort; bank += s.bank;
     });
     const debt = mort + bank, equity = home - debt;
@@ -740,7 +744,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT + payFT, pensionAbroad: penF, penPayFree: penFreeT, pension53: pS, pension53Return: nki53,
       partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, exitDeferred: exitD.balance, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT, statePenEs: statePenEsT,
       incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2 + taxF, propTax: propTaxT, wealthTax, wealthTaxFull, dkSourceTax,
-      housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
+      housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, interestRelief, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
       cash, ask, depot, pension: pen + pen2 + penF, home, mortgage: mort, bankLoan: bank, debt, equity,
       netWorth: cash + ask + depot + pen + pen2 + penF + equity, liquid: cash + ask + depot, homes: hy,

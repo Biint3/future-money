@@ -230,6 +230,7 @@ function resultHtml(res: RunResult, i: number, v: View): string {
   const rows: [string, number][] = [
     ['Price change', R.change],
     ['Buying costs', -R.buyCosts], ['Selling costs', -R.sellCosts], [res.inputs.homes[i].country === 'dk' ? 'Interest and bidrag' : 'Interest and lender margin', -R.interest],
+    [res.years.some(r => r.country === 'dk' && r.homes[i]?.interestRelief > 0.5) ? 'Tax saved on the interest (rentefradrag)' : 'Tax saved on the interest', R.relief],
     ['Property taxes', -R.taxes], ['Running costs and upkeep', -R.running], ['Refinancing', -R.refi], ['Rent received', R.rent],
     ['Loan repaid in cheaper money (inflation)', R.loanInflation],
   ];
@@ -237,17 +238,18 @@ function resultHtml(res: RunResult, i: number, v: View): string {
   const big = (label: string, x: number) => `<div class="pnl"><span>${label}</span><b class="${tone(x)}">${signed(v, x)}</b></div>`;
   const h = res.inputs.homes[i], lines: string[] = [];
   lines.push(big(`Profit or loss on this home`, R.result));
-  lines.push(`<p>${R.fromToday ? `Owned from today to ${fmtDate(h.sellDate)}` : `Bought ${fmtDate(h.buyDate)}, sold ${fmtDate(h.sellDate)}`} (${span(R.months)}). You put in ${v.money(R.putIn)} (${R.fromToday ? 'your equity in it today' : 'the cash at purchase'} and every payment on it) and get ${v.money(R.gotBack)} back${R.rent > 0.5 ? ' from the sale and the rent' : ' from the sale'}. Price ${v.money(R.bought)} → ${v.money(R.sold)}.</p>`);
+  lines.push(`<p>${R.fromToday ? `Owned from today to ${fmtDate(h.sellDate)}` : `Bought ${fmtDate(h.buyDate)}, sold ${fmtDate(h.sellDate)}`} (${span(R.months)}). You put in ${v.money(R.putIn)} (${R.fromToday ? 'your equity in it today' : 'the cash at purchase'} and every payment on it) and get ${v.money(R.gotBack)} back from ${['the sale', R.rent > 0.5 ? 'the rent' : '', R.relief > 0.5 ? 'the tax the interest saved' : ''].filter(Boolean).join(R.rent > 0.5 && R.relief > 0.5 ? ', ' : ' and ').replace(/, ([^,]*)$/, ' and $1')}. Price ${v.money(R.bought)} → ${v.money(R.sold)}.</p>`);
   lines.push(`<p class="hresh">Where it comes from:</p><ul class="hres">${rows.filter(([, x], k) => k === 0 || Math.abs(x) > 0.5).map(([n, x]) => `<li><span>${n}</span><span>${signed(v, x)}</span></li>`).join('')}<li class="tot"><span>Profit or loss</span><span>${signed(v, R.result)}</span></li></ul>`);
   if (R.rentInstead > 0.5) {
     const d = R.vsRenting, plain = R.result + R.rentInstead;
     lines.push(big('Compared with renting and investing', d));
-    lines.push(`<p>Renting instead at your rent under Housing (${v.money(R.rentInstead)} over the time), you would invest ${R.fromToday ? 'your equity in the home' : 'the cash put in at purchase'} and, each month, what owning costs above the rent, at ${pct(R.investReturn)} a year (your stock return less ${pct(INVEST_TAX, 0)} tax). On ${fmtDate(res.inputs.homes[i].sellDate)} that comes to ${v.money(R.renterHas)}, against ${v.money(R.gotBack - R.rent)} from the sale: buying comes out ${v.money(Math.abs(d))} ${d >= 0 ? 'better' : 'worse'}.</p>`);
+    lines.push(`<p>Renting instead at your rent under Housing (${v.money(R.rentInstead)} over the time), you would invest ${R.fromToday ? 'your equity in the home' : 'the cash put in at purchase'} and, each month, what owning costs above the rent${R.relief > 0.5 ? ' (after the tax saved on the interest)' : ''}, at ${pct(R.investReturn)} a year (your stock return less ${pct(INVEST_TAX, 0)} tax). On ${fmtDate(res.inputs.homes[i].sellDate)} that comes to ${v.money(R.renterHas)}, against ${v.money(R.gotBack - R.rent - R.relief)} from the sale: buying comes out ${v.money(Math.abs(d))} ${d >= 0 ? 'better' : 'worse'}.</p>`);
     lines.push(`<p class="note">Without the investing, just the rent: buying comes out ${v.money(Math.abs(plain))} ${plain >= 0 ? 'better' : 'worse'}.</p>`);
   }
   const notes = ['Repayments are part of what you put in but not a cost: the sale gets them back, as it repays less loan.'];
   if (R.taxableGain > 0.5) notes.push(`A gain of ${v.money(R.taxableGain)} is taxed as income in ${R.to}, not counted here.`);
   else if (R.change > 0.01 * R.bought) { notes.push(h.use === 'home' && h.country === 'dk' ? 'The gain is tax-free: the parcelhusregel (the home you live in).' : 'The gain is not taxed in this plan.'); }
-  if (res.inputs.homes[i].country === 'dk' && R.interest > 0.5) notes.push('Interest is shown before tax relief: in Denmark the rentefradrag (interest deduction) gives back about a quarter to a third of it, counted in your taxes.');
+  if (R.relief > 0.5) notes.push(`The tax saved is ${pct(R.relief / R.interest, 0)} of the interest: ${res.years.some(r => r.country === 'dk') ? 'in Denmark the rentefradrag (interest deduction) is worth your kommune tax rate, plus 8% on the first 50.000 kr a year (100.000 kr for a married couple)' : 'interest deducted from your income tax'}.`);
+  else if (R.interest > 0.5) notes.push('The interest saved no income tax in this plan.');
   return lines.join('') + notes.map(n => `<p class="note">${n}</p>`).join('');
 }

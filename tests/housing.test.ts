@@ -158,3 +158,26 @@ describe('property taxes from a sales prospectus', () => {
     expect(go([H({ use: 'rental', evsYear: 8_000 })]).years[0].homes[0].evs).toBe(0);
   });
 });
+
+describe('rentefradrag (interest deduction)', () => {
+  // one year, a salary of 600,000 kr (below the mellemskat threshold), an interest-only loan of 2,000,000 kr at 4% and 1% bidrag:
+  // 100,000 kr of negative capital income, worth the kommune rate on all of it and 8% more on 50,000 kr
+  const loan = (over: Partial<Inputs> = {}) => go([H({ mortgageDebt: 2_000_000, mortgageRate: 0.04, bidrag: 0.01, ioYears: 10, mortgageTerm: 30 })],
+    { salary: 600_000, retireAge: 99, endAge: 60, ...over }).years[0];
+  it('saves the kommune rate on the interest, plus 8% on the first 50,000 kr', () => {
+    const y = loan();
+    expect(y.interestPaid).toBeCloseTo(100_000, 6);
+    expect(y.interestRelief).toBeCloseTo(100_000 * 0.2339 + 50_000 * R.negKapNedslag, 0);
+    expect(y.homes[0].interestRelief).toBeCloseTo(y.interestRelief, 6);
+  });
+  it('married with a partner: 8% more on all 100,000 kr', () => {
+    const y = loan({ partner: true, married: true, partnerBirth: '1967-01-01', partnerSalary: 0, partnerRetireAge: 60 });
+    expect(y.interestRelief).toBeCloseTo(100_000 * (0.2339 + R.negKapNedslag), 0);
+  });
+  it('is split between homes by their interest', () => {
+    const y = go([H({ mortgageDebt: 1_500_000, mortgageRate: 0.04, bidrag: 0, ioYears: 10 }), H({ use: 'holiday', mortgageDebt: 500_000, mortgageRate: 0.04, bidrag: 0, ioYears: 10 })],
+      { salary: 600_000, retireAge: 99, endAge: 60 }).years[0];
+    expect(y.homes[0].interestRelief).toBeCloseTo(0.75 * y.interestRelief, 6);
+    expect(y.homes[1].interestRelief).toBeCloseTo(0.25 * y.interestRelief, 6);
+  });
+});

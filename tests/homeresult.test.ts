@@ -24,8 +24,11 @@ describe('home result', () => {
     const paid = Y.reduce((a, y) => { const h = y.homes[0]; return a + h.interest + h.bidrag + h.evs + h.grund + h.running + h.refi; }, 0);
     const cashIn = Y.reduce((a, y) => a + y.homes[0].saleNet, 0), cashOut = Y.reduce((a, y) => a + y.homes[0].purchaseCash, 0);
     const repaid = Y.reduce((a, y) => a + y.homes[0].principal, 0);
-    // the sale repays what is left of the loans: everything repaid along the way comes back
-    expect(r.result).toBeCloseTo(cashIn - cashOut - paid - repaid, 0);
+    const relief = Y.reduce((a, y) => a + y.homes[0].interestRelief, 0);
+    // the sale repays what is left of the loans: everything repaid along the way comes back, and so does the tax the interest saved
+    expect(relief).toBeGreaterThan(0.25 * r.interest);
+    expect(r.relief).toBeCloseTo(relief, 6);
+    expect(r.result).toBeCloseTo(cashIn - cashOut - paid - repaid + relief, 0);
     expect(r.refi).toBeGreaterThan(0);
     expect(r.sellCosts).toBeCloseTo(r.sold * 0.02, 6);
   });
