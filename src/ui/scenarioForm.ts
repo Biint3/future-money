@@ -8,8 +8,8 @@ import { byId } from './inputs';
 import { S, inScenario } from './state';
 import { BASE, TODAY_HOME_KEYS, changedKeys, childChanges, findScenario, itemChanges, removedItems, sharedKeys, type ListKey } from './scenarios';
 import { CAREER_FIELD_BY_KEY, FIELD_BY_KEY, GROUPS, HOME_FIELD_BY_KEY, labelOf, type Field } from './schema';
-import { valueText } from './scenarioText';
-import { revert as revertChange, sayInBar, showPlan } from './scenarioBar';
+import { valueText, type Revert } from './scenarioText';
+import { onlyChanges, revert as revertChange, sayInBar, showPlan } from './scenarioBar';
 const DEC = 'sbdec';
 
 /** Inserts a decoration into a field's box: after its error box, before its help line. */
@@ -55,7 +55,24 @@ function clear(): void {
   document.querySelectorAll<HTMLElement>('#fields [data-sbhide]').forEach(e => { e.hidden = false; delete e.dataset.sbhide; });
 }
 
-const hide = (el: Element | null | undefined) => { if (el instanceof HTMLElement) { el.hidden = true; el.dataset.sbhide = '1'; } };
+// (already hidden ones, such as another country's settings, are left as they are)
+const hide = (el: Element | null | undefined) => { if (el instanceof HTMLElement && !el.hidden) { el.hidden = true; el.dataset.sbhide = '1'; } };
+
+/** What marks a change in the form: a changed input, an added item, a removed one's stub. */
+const MARK = '.chg, .addbadge, .stub';
+/**
+ * "Only the changes": hides everything in a box that shows no change. Headings (group and country
+ * summaries, a card's name) and the decorations stay; a changed input or an added card stays whole.
+ */
+function prune(box: Element): void {
+  if (box instanceof HTMLDetailsElement) box.open = true;
+  for (const c of [...box.children]) {
+    if (c.matches('summary, .hhead') || (c.matches(`.${DEC}`) && !c.matches('.locknote'))) continue;
+    if (c.matches('.chg') || (c.matches('.hcard') && c.querySelector(':scope > .addbadge'))) continue;
+    if (c.matches('.f, .chk')) { if (!c.querySelector('.addbadge')) hide(c); continue; }
+    if (c.querySelector(MARK)) prune(c); else hide(c);
+  }
+}
 
 const LIST = {
   homes: { prefix: 'h', fields: HOME_FIELD_BY_KEY as Map<string, Field<unknown>>, box: 'homes', noun: 'home' },
@@ -137,6 +154,29 @@ export function decorateForm(): void {
     if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg"><span class="vh">, </span>${n} changed</span>`);
     if (n && opening) sum.parentElement?.setAttribute('open', '');
   });
+  if (onlyChanges()) document.querySelectorAll('#fields > details').forEach(g => { if (g.querySelector(MARK)) prune(g); else hide(g); });
+}
+
+/** Opens the form where a change is (its group, country card) and puts the focus on its input. */
+export function goToChange(r: Revert): void {
+  let el: HTMLElement | null;
+  if (r.kind === 'input') el = document.getElementById('f_' + r.key);
+  else if (r.kind === 'item') {
+    const i = (S.inp[r.list] as { id?: string }[]).findIndex(x => x.id === r.id);
+    // a removed item: its stub's "Bring it back"
+    el = i >= 0 ? document.getElementById(`${LIST[r.list].prefix}${i}_${r.field ?? 'name'}`)
+      : document.querySelector<HTMLElement>(`#${LIST[r.list].box} [data-ri="${CSS.escape(`${r.list}:${r.id}`)}"]`);
+  } else {
+    const i = S.inp.children.indexOf(r.date);
+    el = i >= 0 ? document.getElementById(`k${i}`) : document.querySelector<HTMLElement>(`[data-rc="${CSS.escape(r.date)}"]`);
+  }
+  if (!el) return;
+  for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+  // a setting this plan does not use (another country's) is hidden: its group's heading instead
+  const to = el.offsetParent ? el : el.closest('#fields > details')?.querySelector<HTMLElement>(':scope > summary');
+  if (!to) return;
+  to.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  to.focus({ preventScroll: true });
 }
 
 /** Clicks on the chips, stubs and "Edit it there". Returns true when it handled the click. */

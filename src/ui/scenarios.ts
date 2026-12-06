@@ -396,6 +396,16 @@ export function toggleCompare(st: ScenarioState, id: string): ScenarioState | nu
   return { ...st, compare: [...st.compare, id] };
 }
 
+/**
+ * In a scenario, the baseline is drawn next to it: added to the comparison (first) unless it is there
+ * already, the comparison is full, or `off` (the user took it out). On the baseline: unchanged.
+ */
+export function withBaseline(st: ScenarioState, off = false): ScenarioState {
+  if (off || st.active === BASE || st.compare.includes(BASE)) return st;
+  if (st.compare.filter(c => c !== st.active).length >= MAX_COMPARE - 1) return st;
+  return { ...st, compare: [BASE, ...st.compare] };
+}
+
 /** The plans shown together, the active one first. */
 export const shownPlans = (st: ScenarioState): string[] => [st.active, ...st.compare.filter(c => c !== st.active && exists(st, c))];
 
