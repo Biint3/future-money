@@ -22,6 +22,7 @@ Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold
 | PAL-skat | 15.3% | skat.dk, "Skat af pensionsafkast" |
 | Ratepension cap | 68,700 kr a year (deductible); contributions above it go to a livrente | skat.dk/pensionsfradrag, "Fradrag for indbetalinger til pension" (2026) |
 | Aldersopsparing cap | 9,900 kr a year (64,200 kr within 7 years of state pension age); no deduction, AM-bidrag withheld, tax-free payout | skat.dk, "Aldersopsparing" (2026) |
+| Børne- og ungeydelse (child benefit) | 5,370 kr a quarter at 0–2, 4,248 at 3–6, 3,342 at 7–14; 1,114 kr a month at 15–17; tax-free; cut by 2% of income above 961,100 kr (borger.dk; another borger.dk page says 961,000 kr). The app approximates the income as gross salary + employer pension + pension payouts + state pension, and cuts the total for all children. Indexed like the tax thresholds. | borger.dk, "Børne- og ungeydelse" and "Når din børne- og ungeydelse er nedsat" (2026) |
 | Ejendomsværdiskat | 5.1‰ up to 10,018,000 kr, 14‰ above, on 80% of valuation | themis.dk; property-tax summaries of the 2024 reform |
 | Grundskyld | municipal promille of land value × 80% (user input) | skat.dk |
 | Tinglysning | deed 1,850 kr + 0.6%; mortgage 1,825 kr + 1.45% | standard tinglysningsafgift (verify) |

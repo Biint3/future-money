@@ -11,7 +11,7 @@ export function renderTable(res: RunResult, v: View, mc: McSummary | null): void
   const Y = res.years, I = res.inputs;
   const m = (r: YearRow, x: number) => v.money(v.basis(r, x)), fl = (r: YearRow, x: number) => v.money(v.flow(r, x));
   const cols: [string, (r: YearRow, i: number) => string | number][] = [
-    ['Age', r => r.age], ['Year', r => (r.months < 12 - 1e-9 ? `${r.year}*` : r.year)], ['Net worth', r => m(r, r.netWorth)], ['Income', r => fl(r, r.gross + r.penPay + r.statePen + r.rentalIncome)],
+    ['Age', r => r.age], ['Year', r => (r.months < 12 - 1e-9 ? `${r.year}*` : r.year)], ['Net worth', r => m(r, r.netWorth)], ['Income', r => fl(r, r.gross + r.penPay + r.statePen + r.rentalIncome + r.childBenefit)],
     ['Taxes', r => fl(r, r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax)], ['Housing', r => fl(r, r.housing)], ['Living', r => fl(r, r.living)],
     ['Invested', r => fl(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], [wrapperShort(I), r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
     ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)],
@@ -69,6 +69,7 @@ export function renderStaticPanels(): void {
    <li>Home purchase is now in the cash flow and in net worth (the old Asset block was disconnected).</li>
    <li>Starting balances are inputs, not hard-coded cells.</li>
    <li>Pension contributions are a share of each year's salary, paid before income tax with 8% AM-bidrag (labour market contribution), and returns pay 15,3% PAL-skat (pension return tax).</li>
+   <li>Børne- og ungeydelse (child benefit), tax-free, per child: 5.370 kr a quarter at 0–2, 4.248 kr at 3–6, 3.342 kr at 7–14 and 1.114 kr a month at 15–17; cut by 2% of income above 961.100 kr. Half if you share it with the other parent.</li>
    <li>Ratepension (instalment pension) is deductible up to 68.700 kr a year; contributions above that go to a livrente (life annuity), paid until the plan ends. Choose "For life" to pay the whole pension as a livrente. Aldersopsparing (age savings) takes up to 9.900 kr a year of your own contribution (64.200 kr in the last 7 years before folkepension): no deduction, and paid out tax-free over the payout period.</li>
    <li>Income tax uses the 2026 brackets instead of a flat 37%.</li>
    <li>Retirement is modelled: salary stops, spending changes, pensions pay out, investments are drawn down.</li>

@@ -31,6 +31,12 @@ export interface Inputs {
   statePension: number; statePensionAge: number; // monthly, today's money
   // spending (monthly unless stated)
   living: number; yearly: number; retireSpend: number;
+  /** Children's dates of birth (ISO; a future date is a planned child). Their costs run from birth to 18. */
+  children: string[];
+  /** Extra costs per child per month, today's money, from birth to 18 (not scaled down in retirement). */
+  childCost: number;
+  /** Denmark: the børne- og ungeydelse (child benefit) you receive: all of it, half (shared with the other parent), or none. */
+  childBenefit: 'full' | 'half' | 'none';
   // balances today
   cash: number; ask: number; depot: number; pension: number;
   // investing
@@ -216,6 +222,8 @@ export interface YearRow {
   gross: number; salary: number; pensionContrib: number; penPay: number; statePen: number;
   /** Of penPay: the tax-free part (aldersopsparing). */
   penPayFree: number;
+  /** Children's costs (part of living) and the tax-free child benefit received. */
+  childCost: number; childBenefit: number;
   incomeTax: number; am: number; shareTax: number; askTax: number; palTax: number; propTax: number;
   /** Rent + all owned homes' running costs, property taxes, interest, bidrag and repayments. */
   housing: number; interestPaid: number; principalPaid: number; rentPaid: number;

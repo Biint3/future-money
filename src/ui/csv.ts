@@ -19,11 +19,11 @@ export function tableCsv(res: RunResult, v: View): string {
   const cols: Col[] = [
     ['Year', r => r.year], ['Age', r => r.age], ['Months in plan', r => (Number.isInteger(r.months) ? r.months : r.months.toFixed(2).replace('.', ','))],
     f('Gross salary and employer pension', r => r.gross), f('Pension contributions', r => r.pensionContrib),
-    f('Pension payouts', r => r.penPay), f('of which tax-free', r => r.penPayFree), f('State pension', r => r.statePen), f('Rent received', r => r.rentalIncome),
+    f('Pension payouts', r => r.penPay), f('of which tax-free', r => r.penPayFree), f('State pension', r => r.statePen), f('Child benefit', r => r.childBenefit), f('Rent received', r => r.rentalIncome),
     f('Income tax', r => r.incomeTax), f('of which AM-bidrag', r => r.am), f('Share tax', r => r.shareTax), f(`${wrapperShort(res.inputs)} tax`, r => r.askTax),
     f('Pension return tax', r => r.palTax), f('Property taxes', r => r.propTax),
     f('Housing', r => r.housing), f('Loan interest', r => r.interestPaid), f('Loan repayments', r => r.principalPaid), f('Rent paid', r => r.rentPaid),
-    f('Living costs', r => r.living), f('Invested', r => r.invested), f('Withdrawn', r => r.withdrawn),
+    f('Living costs', r => r.living), f('of which children', r => r.childCost), f('Invested', r => r.invested), f('Withdrawn', r => r.withdrawn),
     b('Cash', r => r.cash), b(wrapperShort(res.inputs), r => r.ask), b('Free account', r => r.depot), b('Pension', r => r.pension),
     b('Homes', r => r.home), b('Loans', r => r.debt), b('Net worth', r => r.netWorth),
   ];

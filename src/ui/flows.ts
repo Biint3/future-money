@@ -16,7 +16,7 @@ export const PENSION = 'Pension savings';
 export function yearFlows(r: YearRow, prevCash: number, taxName = 'Income tax'): Link[] {
   const emp = Math.max(0, r.gross - r.salary), own = Math.max(0, r.pensionContrib - emp);
   const inflow: [string, number][] = [
-    ['Salary after own pension', r.salary - own], ['Pension payout', r.penPay], ['State pension', r.statePen],
+    ['Salary after own pension', r.salary - own], ['Pension payout', r.penPay], ['State pension', r.statePen], ['Child benefit', r.childBenefit],
     ['Rent received', r.rentalIncome], ['Home sale (after loans)', r.saleNet], ['Investments sold', r.withdrawn],
   ];
   const outflow: [string, number][] = [

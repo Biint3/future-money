@@ -17,7 +17,7 @@ export function waterfall(res: RunResult, real: boolean, toAge: number): Step[] 
   for (let k = 0; k <= end; k++) {
     const r = Y[k];
     // pension payouts move money out of the pension: not new money
-    income += fl(k, r.gross + r.statePen + r.rentalIncome);
+    income += fl(k, r.gross + r.statePen + r.rentalIncome + r.childBenefit);
     tax += fl(k, r.incomeTax); living += fl(k, r.living);
     housing += fl(k, r.housing - r.principalPaid); // repayments only move cash into equity
     invTax += fl(k, r.shareTax + r.askTax + r.palTax);

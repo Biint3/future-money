@@ -6,6 +6,7 @@ import { TAX_SYSTEM_NAMES, type TaxSystemId } from '../engine';
 import { S, pushHistory, save } from './state';
 import { renderHomes, homeChanged } from './homes';
 import { careerChanged, renderCareer } from './career';
+import { childChanged, renderChildren } from './children';
 
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const unitOf = <T>(f: NumField<T>) => (f.kind === 'money' ? unitSymbol(S.cur) : f.kind === 'pct' ? '%' : '');
@@ -88,7 +89,7 @@ function groupFields(fields: Field[]): string {
 }
 
 export function renderFields(): void {
-  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${groupFields(g.fields)}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
+  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${groupFields(g.fields)}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.children ? '<h3 class="sub3">Children</h3><div id="kids"></div><button type="button" class="btn" id="addKid">+ Add a child</button>' : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
   fillFields();
 }
 
@@ -99,6 +100,7 @@ export function fillFields(): void {
   document.querySelectorAll<HTMLElement>('.u[data-k=money]').forEach(u => { u.textContent = unitSymbol(S.cur); });
   renderHomes();
   renderCareer();
+  renderChildren();
   refreshShown();
 }
 
@@ -133,6 +135,8 @@ export function readField(el: HTMLInputElement | HTMLSelectElement): boolean {
   if (m) return homeChanged(+m[1], m[2] as keyof Home, el);
   const c = /^c(\d+)_(\w+)$/.exec(el.id);
   if (c) return careerChanged(+c[1], c[2] as keyof CareerStep, el);
+  const k = /^k(\d+)$/.exec(el.id);
+  if (k) return childChanged(+k[1], el as HTMLInputElement);
   const key = el.id.slice(2), f = FIELD_BY_KEY.get(key);
   if (!f) return false;
   const r = readControl(f, el);

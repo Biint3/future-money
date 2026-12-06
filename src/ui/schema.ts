@@ -22,6 +22,7 @@ export interface FieldGroup {
   title: string; open: boolean; fields: Field[];
   /** render the homes list after the fields */ homes?: boolean;
   /** render the breaks and job changes after the fields */ career?: boolean;
+  /** render the children's dates of birth after the fields */ children?: boolean;
   /** a line of text under the title */ note?: (I: Inputs) => string;
 }
 
@@ -71,10 +72,12 @@ export const GROUPS: FieldGroup[] = [
     num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
     num('statePensionAge', 'State pension age', 'int', 60, 80),
   ] },
-  { title: 'Spending', open: true, fields: [
+  { title: 'Spending', open: true, children: true, fields: [
     num('living', 'Living costs per month (excl. housing)', 'money', 0, M),
     num('yearly', 'Yearly costs (travel, sport)', 'money', 0, 10 * M),
     num('retireSpend', 'Spending in retirement vs. now', 'pct', 0, 2),
+    num('childCost', 'Extra costs per child per month, until 18', 'money', 0, M, I => (I.children ?? []).length > 0),
+    { key: 'childBenefit', label: 'Børne- og ungeydelse (child benefit) you receive', kind: 'sel', show: I => (I.children ?? []).length > 0 && countriesLivedIn(I).has('dk'), options: [['full', 'All of it'], ['half', 'Half (shared with the other parent)'], ['none', 'None']] },
   ] },
   { title: 'Savings & investing', open: true, fields: [
     num('cash', 'Cash today', 'money', 0, 1000 * M),
@@ -328,6 +331,7 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
   const src = migrateInputs((raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>);
   const out = sanitizeObject(src, FIELDS, defaults);
   out.homes = Array.isArray(src.homes) ? src.homes.map((h, i) => sanitizeHome(h, `Home ${i + 1}`)) : defaults.homes.map(h => ({ ...h }));
+  out.children = Array.isArray(src.children) ? src.children.filter(isIsoDate).slice(0, 12) : [...defaults.children];
   out.career = Array.isArray(src.career) ? src.career.slice(0, 20).map(sanitizeCareerStep) : defaults.career.map(c => ({ ...c }));
   if (typeof src.taxSystem === 'string' && src.taxSystem in TAX_SYSTEM_NAMES) out.taxSystem = src.taxSystem as Inputs['taxSystem'];
   // homes saved before homes had a country are in the country you lived in

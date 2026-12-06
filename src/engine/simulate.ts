@@ -156,7 +156,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   let R = T;  // that country's rules
   let si = 0, segYear = -1, segSalary = 0;
   // days on which something changes, inside the plan
-  const eventDays = [...new Set([retireDay, payoutDay, stateDay, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
+  // children: birth to 18, with the child benefit's age bands (3, 7, 15) as events
+  const kids = (I.children ?? []).map(dayOf).filter(Number.isFinite);
+  const kidDays = kids.flatMap(k => [k, birthday(k, 3), birthday(k, 7), birthday(k, 15), birthday(k, 18)]);
+  const eventDays = [...new Set([retireDay, payoutDay, stateDay, ...kidDays, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
     .filter(d => Number.isFinite(d) && d > start && d < end).sort((a, b) => a - b);
   const years: YearRow[] = [], points: Point[] = [], events: PlanEvent[] = [];
   let ei = 0; // next entry of eventDays
@@ -213,6 +216,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     setPayout(yearStart);
 
     // totals for the year
+    let kidCostT = 0, benefitT = 0;
     let months = 0, salaryT = 0, ownT = 0, empT = 0, penDepT = 0, penPayT = 0, statePenT = 0, penFreeT = 0, livingT = 0, rentPaidT = 0;
     let housingFixedT = 0, propTaxT = 0, rentalT = 0, rentalSurplusT = 0, withheld = 0;
     let interestPaid = 0, cashInterest = 0, principalPaid = 0, investedYear = 0, withdrawnYear = 0, realisedGain = 0;
@@ -339,7 +343,22 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         }
         const statePen = a >= stateDay ? statePenR : 0;
         const penPay = a >= payoutDay ? penPayR + penLifeR : 0, penFree = a >= payoutDay ? penFreeR : 0;
-        const living = livingBase * (working ? 1 : I.retireSpend);
+        // children at home: their costs, and (living in Denmark) the child benefit by age band
+        let kidCost = 0, benefit = 0;
+        for (const k of kids) {
+          if (k > a || a >= birthday(k, 18)) continue;
+          kidCost += I.childCost * 12 * pi;
+          if (R.id === 'dk' && I.childBenefit !== 'none') {
+            const cb = DK_2026.childBenefit, age = ageOn(k, a);
+            benefit += (age < 3 ? cb.y0 : age < 7 ? cb.y3 : age < 15 ? cb.y7 : cb.y15) * f;
+          }
+        }
+        if (benefit > 0) {
+          const cb = DK_2026.childBenefit;
+          benefit = Math.max(0, benefit - cb.cut * Math.max(0, salary + emp + penPay + statePen - cb.limit * f));
+          if (I.childBenefit === 'half') benefit /= 2;
+        }
+        const living = livingBase * (working ? 1 : I.retireSpend) + kidCost;
         let rentPaid = rentR, housingFixed = 0, propTax = 0, rentalIncome = 0, rentalSurplus = 0;
         for (const s of homes) {
           if (!s.owned) continue;
@@ -354,7 +373,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const q = fm / 12;
         cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penPay * q; cb.alder += alder * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
         salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFree * q; statePenT += statePen * q;
-        livingT += living * q; rentPaidT += rentPaid * q; housingFixedT += housingFixed * q; propTaxT += propTax * q;
+        livingT += living * q; kidCostT += kidCost * q; benefitT += benefit * q; rentPaidT += rentPaid * q; housingFixedT += housingFixed * q; propTaxT += propTax * q;
         rentalT += rentalIncome * q; rentalSurplusT += rentalSurplus * q; withheld += est * q;
         for (let i = 0; i < homes.length; i++) {
           const s = homes[i];
@@ -367,7 +386,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const re = ret(eqRate, z ? z[0] : null, fm), rp = ret(penRate, z ? z[1] : null, fm);
         ask *= 1 + re; depot *= 1 + re; pen *= 1 + rp; pL *= 1 + rp; pA *= 1 + rp;
         if (cash > 0) { const ci = cash * I.cashRate / 12 * fm; cash += ci; cashInterest += ci; }
-        cash += (cashSalary + penPay + penFree + statePen - est) / 12 * fm - living / 12 * fm - housingFixed / 12 * fm + rentalIncome / 12 * fm;
+        cash += (cashSalary + penPay + penFree + statePen + benefit - est) / 12 * fm - living / 12 * fm - housingFixed / 12 * fm + rentalIncome / 12 * fm;
         pen += penDeposit / 12 * fm - (penPay + penFree) / 12 * fm;
         const dF = R.pensionDepositFactor();
         pL = Math.max(0, pL + (toLife * dF - (a >= payoutDay ? penLifeR : 0)) / 12 * fm);
@@ -460,7 +479,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const debt = mort + bank, equity = home - debt;
     years.push({
       year, age, working: yearStart < retireDay, country: R.id, months, priceIndex: pi, deflator,
-      gross: salaryT + empT, salary: salaryT, pensionContrib: ownT + empT, penPay: penPayT, penPayFree: penFreeT, statePen: statePenT,
+      gross: salaryT + empT, salary: salaryT, pensionContrib: ownT + empT, penPay: penPayT, penPayFree: penFreeT, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT,
       incomeTax: act.total, am: act.am, shareTax, askTax, palTax, propTax: propTaxT,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,

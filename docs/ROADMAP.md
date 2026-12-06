@@ -46,6 +46,6 @@
 
 ## Later ideas
 - Couples: two incomes, joint progression limits (aktieindkomst 158,800 kr for spouses), shared housing.
-- Children costs and børnepenge (child benefit).
+- ✅ Done (2026-12-06): **Children**: dates of birth (planned ones too), a monthly cost per child to 18 (in living costs, not scaled down in retirement) and, in Denmark, børne- og ungeydelse by age band with the income cut, all, half or none. Tests in `tests/children.test.ts`.
 - Export: ✅ CSV of the yearly table (2026-12-06, `src/ui/csv.ts`; Table tab). Still open: PNG of charts, PDF summary (printing from the browser works outside Claude).
 - Installable PWA with offline support.

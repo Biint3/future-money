@@ -5,6 +5,7 @@ import { esc, fmtDate, fmtMoneyExact } from './format';
 import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
+import { childClick } from './children';
 import { S, canUndo, undoWhat, inputsFrom, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
 import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { readXlsx } from './xlsx';
@@ -237,9 +238,9 @@ byId('basisReal').onclick = () => { S.real = true; setSeg(); save(); update(); }
 byId('basisNom').onclick = () => { S.real = false; setSeg(); save(); update(); };
 byId('fields').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement | null;
-  if (t?.id && /^(f_|h\d+_|c\d+_)/.test(t.id) && readField(t)) update();
+  if (t?.id && /^(f_|h\d+_|c\d+_|k\d+$)/.test(t.id) && readField(t)) update();
 });
-byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (homeClick(t) || careerClick(t)) update(); });
+byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (homeClick(t) || careerClick(t) || childClick(t)) update(); });
 byId('fields').addEventListener('toggle', e => homeToggle(e.target as HTMLElement), true);
 byId('undo').onclick = () => { if (undo()) { taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); } };
 byId('reset').onclick = () => { resetInputs(); taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); };

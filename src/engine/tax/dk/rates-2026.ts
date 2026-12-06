@@ -25,6 +25,9 @@ export const DK_2026 = {
   rateCap: 68700,           // ratepension: deductible contributions a year; above it goes to livrente
   alderCap: 9900,           // aldersopsparing: yearly contributions
   alderCapLate: 64200,      // aldersopsparing when at most 7 years remain to folkepension age
+  // børne- og ungeydelse (child benefit), kr a year per child by age: 5.370 / 4.248 / 3.342 kr a quarter,
+  // 1.114 kr a month from 15 to 17. Tax-free; cut by 2% of income above 961.100 kr.
+  childBenefit: { y0: 21480, y3: 16992, y7: 13368, y15: 13368, limit: 961100, cut: 0.02 },
   evsLow: 0.0051, evsHigh: 0.014, evsGr: 10018000, // ejendomsværdiskat (on assessed value)
   assessFactor: 0.8,        // tax base = 80% of the public valuation
   tinglysSkoede: [1850, 0.006] as const,
