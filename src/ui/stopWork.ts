@@ -1,5 +1,5 @@
 // Stopping work early and living from savings, investment withdrawals and later pensions. Pure, unit-tested.
-import { ageOn, dayOf, run, type Inputs, type RunResult } from '../engine';
+import { ageOn, dayOf, run, type Inputs, type McSummary, type RunResult } from '../engine';
 
 /** The plan carries you when the money lasts from retirement to the end and there is no cash gap before it. */
 export const carries = (r: RunResult): boolean => r.ranOutRetired === null && r.gap === null;
@@ -50,4 +50,20 @@ export function retirementView(res: RunResult): Retirement | null {
     rate: inv > 0 ? Math.max(0, r.withdrawn - r.invested) / inv : 0,
     runsOut: res.ranOutRetired,
   };
+}
+
+/** "62%" (whole percent). */
+const pc = (x: number) => `${Math.round(x * 100)}%`;
+
+/**
+ * Under the range of outcomes: how often the guardrails cut retirement spending and how deep, or, with
+ * the fixed rule and a shaky plan, a pointer to them. Null when there is nothing to say.
+ */
+export function guardrailLine(I: Inputs, s: McSummary): string | null {
+  if (!Number.isFinite(s.pLasts)) return null;
+  if (I.spendRule === 'guardrails') {
+    if (!(s.pCut > 0)) return 'Guardrails: spending never needs cutting in these markets.';
+    return `Guardrails: retirement spending is cut at some point in ${pc(s.pCut)} of markets; in the worst tenth it falls to ${pc(s.lowSpendP10)} of the plan at its lowest (floor ${pc(I.spendFloor)}).`;
+  }
+  return s.pLasts < 0.9 ? 'Spending less while markets are down (guardrails, under Spending) often raises the chance your money lasts.' : null;
 }

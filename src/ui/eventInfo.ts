@@ -95,6 +95,7 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
           const first = Math.min(...[I.payoutAge, I.statePensionAge].filter(x => x > I.retireAge + 1));
           facts.push(f(`From ${I.retireAge} to ${first} you live on savings and investments alone; ${later.join(' and ')} then lower the withdrawals.`));
         }
+        if (I.spendRule === 'guardrails') facts.push(f(`Guardrails: in markets where your investments fall more than 20% below this path, living costs are cut by 10% a year, to no less than ${Math.round(I.spendFloor * 100)}% of the plan, and rise again as they recover. The range of outcomes shows how often.`));
         facts.push(f(rv.runsOut === null ? `The money lasts to ${I.endAge} in median markets.` : `The money runs out at ${rv.runsOut} in median markets.`));
       }
       if (I.retireAge + 1 <= I.endAge) alt = { label: 'working one more year', inputs: { ...I, retireAge: I.retireAge + 1 } };

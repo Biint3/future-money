@@ -54,4 +54,5 @@
 - ✅ **Clickable events**: purchases, sales, refinancing, moves, job changes, breaks, retirement, pension and state pension starts, children and a partner stopping work are numbered on the net worth chart and listed under it. Clicking a line or an item explains what the event does that day and compares the plan with a re-run without it (`src/ui/eventInfo.ts`).
 - ✅ **Exit tax** on moving from Denmark (shares worth 100.000 kr or more): recorded on the move and in the year's share tax.
 - ✅ **Stop working early**: the earliest age the money carries you to the end in median markets, with a button to use it (`src/ui/stopWork.ts`); the retirement event shows how withdrawals, pensions and state pension pay for living after you stop.
-- Open: deferral of the exit tax; a withdrawal rule other than "sell what you need" (e.g. a fixed share of investments a year).
+- ✅ **Guardrails** (Spending: "In retirement, when markets fall"): in simulated markets where the ASK and free account fall more than 20% below the median path, retirement living costs are cut by 10% a year down to a floor (80% by default), and go back up once they are within 10%. The range of outcomes says how often and how deep; the median path is unchanged (`spendRule`, `tests/guardrails.test.ts`).
+- Open: deferral of the exit tax.

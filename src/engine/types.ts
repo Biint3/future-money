@@ -32,6 +32,16 @@ export interface Inputs {
   // spending (monthly unless stated)
   living: number; yearly: number; retireSpend: number;
   /**
+   * How retirement spending follows the markets. 'fixed': spend the plan and sell what is needed.
+   * 'guardrails' (plan-relative): at each 1 January in retirement, when the ASK and free account are
+   * more than 20% below what the plan expects on the median path, retirement living costs are cut by
+   * 10%, not below `spendFloor` of the plan; once they are back within 10%, spending goes up by 10% a
+   * year, up to the plan. On the median path itself nothing changes.
+   */
+  spendRule: 'fixed' | 'guardrails';
+  /** The lowest share of planned retirement living costs the guardrails cut to. */
+  spendFloor: number;
+  /**
    * A partner in the household: their own salary, pension and income tax, in the country you live in.
    * Spending, homes, savings and investments are shared. Their job runs from today to their retirement.
    */
@@ -235,6 +245,8 @@ export interface YearRow {
   penPayFree: number;
   /** Of shareTax: tax on unrealised share gains when moving abroad (Denmark: 100.000 kr or more in shares). */
   exitTax: number;
+  /** Retirement living costs as a share of the plan this year (1 unless the guardrails cut them). */
+  spendLevel: number;
   /** Of salary, gross, pensionContrib, penPay, statePen and incomeTax: the partner's part. */
   partnerSalary: number; partnerTax: number;
   /** Children's costs (part of living) and the tax-free child benefit received. */

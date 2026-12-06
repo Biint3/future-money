@@ -88,6 +88,11 @@ export const GROUPS: FieldGroup[] = [
     num('living', 'Living costs per month (excl. housing)', 'money', 0, M),
     num('yearly', 'Yearly costs (travel, sport)', 'money', 0, 10 * M),
     num('retireSpend', 'Spending in retirement vs. now', 'pct', 0, 2),
+    { key: 'spendRule', label: 'In retirement, when markets fall', kind: 'sel', options: [
+      ['fixed', 'Keep spending as planned (sell what you need)'],
+      ['guardrails', 'Spend less until they recover (guardrails)'],
+    ] },
+    num('spendFloor', 'Lowest spending in bad years (share of the plan)', 'pct', 0.3, 1, I => I.spendRule === 'guardrails'),
     num('childCost', 'Extra costs per child per month, until 18', 'money', 0, M, I => (I.children ?? []).length > 0),
     { key: 'childBenefit', label: 'Børne- og ungeydelse (child benefit) you receive', kind: 'sel', show: I => (I.children ?? []).length > 0 && countriesLivedIn(I).has('dk'), options: [['full', 'All of it'], ['half', 'Half (shared with the other parent)'], ['none', 'None']] },
   ] },

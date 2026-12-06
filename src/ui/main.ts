@@ -25,7 +25,7 @@ import { sensitivity } from './sensitivity';
 import { rerunFrom, scenarioDiff, type DiffRow } from './scenario';
 import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
-import { earliestStop } from './stopWork';
+import { earliestStop, guardrailLine } from './stopWork';
 import { eventInfo } from './eventInfo';
 import { renderWaterfall, waterfallKeys } from './charts/waterfall';
 import { McRunner } from './mc';
@@ -75,6 +75,7 @@ function renderMc(): void {
   byId('undo').setAttribute('aria-label', uw ? `Undo ${uw}` : 'Undo');
   byId('fig3').classList.toggle('stale', stale);
   if (mc) renderFan(c3, mc, S.inp, v);
+  { const g = mc && !stale ? guardrailLine(S.inp, mc) : null, el = byId('mcSpend'); el.hidden = !g; el.textContent = g ?? ''; }
   if (S.inp.homes.length) byId('c7cap').innerHTML = housingLine(S.inp, last.res, v, stale ? null : mc);
   renderTable(last.res, v, stale ? null : mc);
 }

@@ -31,6 +31,11 @@ export interface McSummary {
   fiP10: number | null; fiP50: number | null; fiP90: number | null;
   /** Per home: its value's 10th / 50th / 90th percentile each year, nominal DKK; null in years it is not owned. */
   homes: { p10: (number | null)[]; p50: (number | null)[]; p90: (number | null)[] }[];
+  /**
+   * Guardrails: share of runs in which retirement spending is ever cut, and the lowest spending level
+   * (share of the plan) reached in the worst tenth of runs. 0 and 1 with the 'fixed' rule.
+   */
+  pCut: number; lowSpendP10: number;
 }
 
 /**
@@ -61,6 +66,7 @@ export class McAccumulator {
   private years: number[] = [];
   private deflator: number[] = [];
   private hv: Float64Array[];   // per home, run-major like nw; NaN when not owned
+  private low: number[] = [];  // lowest spending level of each run
   count = 0;
 
   constructor(private inputs: Inputs, readonly runs: number = MC_RUNS) {
@@ -80,6 +86,7 @@ export class McAccumulator {
       for (let h = 0; h < this.hv.length; h++) { const hy = Y[i].homes[h]; this.hv[h][off + i] = hy?.owned ? hy.value : NaN; }
     }
     this.fi.push(fiAgeOf(res) ?? Infinity);
+    this.low.push(Y.reduce((m, r) => Math.min(m, r.spendLevel), 1));
     if (res.ranOutRetired === null) this.lasts++;
     if (res.gap) this.gaps++;
     this.count++;
@@ -118,6 +125,8 @@ export class McAccumulator {
       pFi: n ? fi.filter(Number.isFinite).length / n : NaN,
       fiP10: age(0.1), fiP50: age(0.5), fiP90: age(0.9),
       homes,
+      pCut: n ? this.low.filter(x => x < 1 - 1e-9).length / n : NaN,
+      lowSpendP10: n ? nearestRank([...this.low].sort((a, b) => a - b), 0.1) : NaN,
     };
   }
 }

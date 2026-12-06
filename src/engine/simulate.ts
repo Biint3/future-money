@@ -50,6 +50,11 @@ export function correlatedShocks(randn: () => number, rhoPen: number, rhoHome = 
 
 export interface RunOptions {
   seed?: number;
+  /**
+   * Guardrails: cash-free investments (ASK + free account) the plan expects at each year's 1 January,
+   * by year index. Defaults to the median path's (computed once per inputs object) in a seeded run.
+   */
+  guardRef?: number[];
   /** Also record month-end balances (for the charts). */
   points?: boolean;
 }
@@ -101,6 +106,18 @@ export function planEnd(I: Pick<Inputs, 'birthDate' | 'endAge'>): number {
  * correlated stock, pension and home price shocks (for Monte Carlo), one draw per piece, with the
  * variance scaled to its length (so a split month has the same spread as a whole one).
  */
+/** Investments at each year's 1 January on the median path, per inputs object (one Monte Carlo batch). */
+const refCache = new WeakMap<object, number[]>();
+function medianInvestments(inp: Partial<Inputs>, I: Inputs): number[] {
+  let r = refCache.get(inp);
+  if (!r) {
+    const Y = run(inp).years;
+    r = Y.map((_, k) => (k === 0 ? I.ask + I.depot : Y[k - 1].ask + Y[k - 1].depot));
+    refCache.set(inp, r);
+  }
+  return r;
+}
+
 export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const I: Inputs = { ...DEFAULTS, ...inp };
   I.homes = (I.homes ?? []).map(h => ({ ...HOME_DEFAULTS, ...h }));
@@ -202,8 +219,18 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     else if (c.kind === 'job' && sg.step !== prev.step) events.push({ date: isoOf(sg.from), age: ageOn(birth, sg.from), kind: 'job', name: c.name });
   }
 
+  // guardrails: the share of planned retirement living costs, against the investments the plan expects
+  let guard = 1;
+  const guardRef = I.spendRule === 'guardrails' ? (opts.guardRef ?? (opts.seed != null ? medianInvestments(inp, I) : null)) : null;
   for (let year = startY; dayFrom(year, 1, 1) < end; year++) {
     const yearStart = Math.max(start, dayFrom(year, 1, 1));
+    const retiredYear = yearStart >= retireDay;
+    const ref = guardRef && retiredYear ? guardRef[years.length] ?? 0 : 0;
+    if (ref > 0) {
+      const ratio = (ask + depot) / ref;
+      if (ratio < 0.8) guard = Math.max(I.spendFloor, guard * 0.9);
+      else if (ratio >= 0.9) guard = Math.min(1, guard * 1.1);
+    }
     const age = year - birthY;
     const f = Math.pow(1 + I.thresholdIndex, year - T.baseYear);
     const f27 = Math.pow(1 + I.thresholdIndex, Math.max(0, year - 2027));
@@ -393,7 +420,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           benefit = Math.max(0, benefit - cb.cut * Math.max(0, salary + emp + penPay + statePen - cb.limit * f));
           if (I.childBenefit === 'half') benefit /= 2;
         }
-        const living = livingBase * (working ? 1 : I.retireSpend) + kidCost;
+        const living = livingBase * (working ? 1 : I.retireSpend * guard) + kidCost;
         let rentPaid = rentR, housingFixed = 0, propTax = 0, rentalIncome = 0, rentalSurplus = 0;
         for (const s of homes) {
           if (!s.owned) continue;
@@ -530,7 +557,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     });
     const debt = mort + bank, equity = home - debt;
     years.push({
-      year, age, working: yearStart < retireDay, country: R.id, months, priceIndex: pi, deflator,
+      year, age, working: yearStart < retireDay, spendLevel: retiredYear ? guard : 1, country: R.id, months, priceIndex: pi, deflator,
       gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT, penPayFree: penFreeT,
       partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT,
       incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2, propTax: propTaxT,
