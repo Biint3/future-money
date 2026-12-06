@@ -35,19 +35,17 @@ export function millionKpi(ms: Milestones, s: McSummary | null, stale: boolean, 
 }
 
 /**
- * The headline: the plan's milestones in one line: reaching 1 M€, financial independence and the
- * earliest age you could stop working (undefined while it is being worked out: left out).
+ * The headline: the plan's milestones in one line: the earliest age you could stop working (pensions counted), then
+ * reaching 1 M€. While the stop age is worked out (undefined), or once retired, financial independence (investments
+ * alone pay the costs) stands in for it: side by side the two read as a contradiction, so the KPI below keeps it.
  */
 export function milestoneHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined): string {
   const I = res.inputs, ageNow = Math.floor(res.points[0]?.age ?? res.years[0].age);
-  const parts = [
-    ms.millionEur !== null ? (ms.millionEur <= ageNow ? 'Over 1 M€ already' : `1 M€ at ${ms.millionEur}`) : `1 M€ not reached by ${I.endAge}`,
-    ms.fiAge !== null ? `Financially independent at ${ms.fiAge}` : `Not financially independent by ${I.endAge}`,
-  ];
+  const million = ms.millionEur !== null ? (ms.millionEur <= ageNow ? 'Over 1 M€ already' : `1 M€ at ${ms.millionEur}`) : `1 M€ not reached by ${I.endAge}`;
   if (I.retireAge > ageNow && stop !== undefined) {
-    parts.push(stop === null ? `Money runs short before ${I.endAge}` : stop <= I.retireAge ? `Could stop working at ${stop}` : `Work until ${stop} for the money to last`);
+    return [stop === null ? `Money runs short before ${I.endAge}` : stop <= I.retireAge ? `Could stop working at ${stop}` : `Work until ${stop} for the money to last`, million].join(' · ');
   }
-  return parts.join(' · ');
+  return [million, ms.fiAge !== null ? `Financially independent at ${ms.fiAge}` : `Not financially independent by ${I.endAge}`].join(' · ');
 }
 /** The compact strip shown at the top once the header has scrolled away: the same figures, short. */
 export interface MiniFacts {
@@ -89,7 +87,7 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
   const cls = stale ? 'kpi stale' : 'kpi';
   const age = (a: number | null) => (a === null ? `after ${I.endAge}` : String(a));
   const fiTxt = ms.fiAge ? `Age ${ms.fiAge}` : 'Not reached';
-  const rule = `Financial independence (${fmtDecimal(I.swr * 100, 1)}% rule)`;
+  const rule = `Financial independence: investments alone pay your costs (${fmtDecimal(I.swr * 100, 1)}% rule)`;
   const fiSub = !s || mc.stale || s.fiP10 === null ? rule
     : ms.fiAge ? `${rule}; ${age(s.fiP10)} in good markets, ${age(s.fiP90)} in bad`
     : `${rule}; only in good markets, by ${s.fiP10}`;

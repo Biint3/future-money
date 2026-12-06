@@ -87,6 +87,28 @@ const pointLabel = (p: Point, i: number) => (i === 0 ? `today, ${fmtDate(p.date)
 export interface Compare { name: string; res: RunResult; k?: number; event?: boolean }
 
 /** `cmp`: other plans drawn as lines; `name`: the plan shown, labelled at the end of its total when there are some. */
+type Box = [number, number, number, number];
+/**
+ * Where each label goes, as a vertical shift: above its point (8 px up, 20 px tall), or one or two rows (24 px) higher,
+ * whichever comes first without covering a label already placed, a point or a `taken` box (4 px apart) and stays
+ * within `0..height`; null where none fits (the label is left out). `x`, `y`: the point in pixels; `w`: the label's
+ * width; `right`: it ends at the point, else it is centred on it.
+ */
+export function placeLabels(items: { x: number; y: number; w: number; right: boolean }[], taken: Box[] = [], height = Infinity): (number | null)[] {
+  const dots = items.map(it => [it.x - 5, it.x + 5, it.y - 5, it.y + 5] as Box), placed: Box[] = [...taken];
+  return items.map((it, k) => {
+    const a = it.right ? it.x - it.w : it.x - it.w / 2, b = it.right ? it.x : it.x + it.w / 2;
+    const free = (dy: number) => {
+      const top = it.y - 28 + dy, bottom = it.y - 8 + dy;
+      return top >= 0 && bottom <= height && ![...placed, ...dots.filter((_, j) => j !== k)].some(([x0, x1, y0, y1]) => a < x1 + 4 && b > x0 - 4 && top < y1 + 4 && bottom > y0 - 4);
+    };
+    const dy = [0, -24, -48].find(free);
+    if (dy === undefined) return null;
+    placed.push([a, b, it.y - 28 + dy, it.y - 8 + dy]);
+    return dy;
+  });
+}
+
 export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v: View, wrapper = 'ASK', cmp: Compare[] = [], name = ''): void {
   const P = res.points, C = palette();
   const total = P.map(p => v.disp(p, p.netWorth)); const maxT = Math.max(...total);
@@ -100,12 +122,13 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const mark = (name: string, age: number | null) => { const c = age === null ? null : yearEnd(age); if (c) mk.push({ name, coord: c }); };
   mark('Financial independence', ms.fiAge); mark('1 M€', ms.millionEur);
   { const c = ms.debtFree === null ? null : yearEnd(ms.debtFree); if (c && c[1] > 0) mk.push({ name: 'Debt-free', coord: c }); }
-  // markers close together get their labels stacked, so they don't cover each other
+  const narrow = chart.getDom().clientWidth < 520, gridRight = narrow ? 16 : cmp.length ? 170 : 128;
+  // labels above their dots, those near the right end ending at the dot; once the axes are laid out (below), a label
+  // that would cover another, a dot or an event's number, moves up, or is left out where none fits
   mk.sort((x, y) => x.coord[0] - y.coord[0]);
-  const near = Math.max(1, P.length * 0.12);
-  let lastX = -Infinity, lift = 8;
-  const mkData = mk.map(m => { lift = m.coord[0] - lastX < near ? lift + 24 : 8; lastX = m.coord[0]; return { ...m, label: m.coord[0] > P.length * 0.75 ? { position: 'left' as const, distance: 8 } : { distance: lift } }; });
-  const narrow = chart.getDom().clientWidth < 520;
+  const ends = mk.map(m => m.coord[0] > P.length * 0.75);
+  const mkLabels = (dys: (number | null)[]) => mk.map((m, k) => ({ ...m, label: { show: dys[k] !== null, align: ends[k] ? 'right' as const : 'center' as const, offset: [ends[k] ? 6 : 0, dys[k] ?? 0] } }));
+  const mkData = mkLabels(mk.map(() => 0));
   // the compared plan's points by date (both start today, so the month ends match)
   const cmpNames = cmp.map(c => `Compared: ${c.name}`);
   const swatchOf = (c: Compare, k: number) => (c.event ? solidSwatch(18, true) : dashSwatch(c.k ?? k, 18));
@@ -128,7 +151,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const lands = countryStretches(res), landAt = (i: number) => lands.find(x => i >= x.from && i <= x.to)?.name;
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
-    grid: { left: 56, right: narrow ? 16 : cmp.length ? 170 : 128, top: 56, bottom: span <= 12 ? 78 : 62 },
+    grid: { left: 56, right: gridRight, top: 56, bottom: span <= 12 ? 78 : 62 },
     dataZoom: dataZoom(C, years, true, true, narrow),
     tooltip: {
       ...tooltipBase(C, v),
@@ -188,4 +211,18 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
     ],
   };
   chart.setOption(opt, true);
+  if (mk.length > 1) {
+    const px = (c: number[]) => chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, c) as unknown as number[];
+    // the event numbers over the plot: 16 px a number, 18 px tall, their distance above its top
+    const gridTop = 56, events: Box[] = ev.lines.map(l => {
+      const x = px([l.xAxis, 0])[0], w = 16 * [...l.label.formatter].length, d = (l.label as { distance?: number }).distance ?? 4;
+      return [x - w / 2, x + w / 2, gridTop - d - 18, gridTop - d];
+    });
+    const dys = placeLabels(mk.map((m, k) => { const [x, y] = px(m.coord); return { x, y, w: m.name.length * 6.6 + 12, right: ends[k] }; }), events, chart.getHeight());
+    const tot = (opt.series as { name?: string; markPoint?: { data: unknown } }[]).find(x => x.name === 'Total');
+    // drawn again with them in place (a partial update leaves the labels where they were); a marker's own label takes
+    // no distance, so the shift is an offset. A label with no room is left out: the KPIs above give every age
+    if (dys.some(d => d !== 0) && tot?.markPoint) { tot.markPoint.data = mkLabels(dys); chart.setOption({ ...opt, animation: false }, true); }
+  }
+
 }
