@@ -26,6 +26,25 @@ export function taxKeys(res: RunResult): string {
 
 const pc = (x: number) => `${fmtDecimal(x * 100, 1)}%`;
 
+/** How much Spain's límite conjunto took off a year's wealth tax (0 when it did not apply; rounding ignored). */
+export const capCut = (r: YearRow): number => {
+  const cut = (r.wealthTaxFull ?? r.wealthTax) - r.wealthTax;
+  return cut > Math.max(1, 0.005 * (r.wealthTaxFull ?? 0)) ? cut : 0;
+};
+
+/**
+ * A note under the chart when Spain's cap on income and wealth tax together lowers the wealth tax in some year:
+ * the rule in one sentence and when it applies. Empty otherwise.
+ */
+export function wealthCapNote(Y: YearRow[]): string {
+  const capped = Y.filter(r => capCut(r) > 0);
+  if (!capped.length) return '';
+  const first = capped[0].age, last = capped.at(-1)!.age, n = capped.length;
+  const when = n === 1 ? `at ${first}` : n === last - first + 1 ? `from ${first} to ${last}` : `in ${n} years, from ${first}`;
+  const floor = capped.some(r => r.wealthTax <= 0.2 * (r.wealthTaxFull ?? 0) + 1);
+  return `Spain's wealth tax is capped ${when}: income tax and wealth tax together may take at most 60% of the year's taxable income, and gains on investments held over a year don't count as income.${floor ? ' In years with little such income it falls to a fifth of the full amount, the least that is always paid.' : ''} Hover a bar for the full amount.`;
+}
+
 /** "Today: 31,2% of your salary goes in income tax, and 40,4% of a raise. 126.000 kr more salary reaches mellemskat." */
 export function taxLine(I: Inputs, v: View): string {
   if (I.salary <= 0) return '';
@@ -48,7 +67,11 @@ export function renderTaxes(chart: ECharts, res: RunResult, v: View): void {
       formatter: (ps: unknown) => {
         const items = tipItems(ps), r = Y[items[0].dataIndex];
         const tot = items.reduce((s, p) => s + p.value, 0);
-        return `<b>Age ${r.age} · ${r.year}</b>${mix === 'both' ? ` · ${esc(countryShort(r.country))}'s rules` : ''}<br>` + items.filter(p => Math.abs(p.value) > 0.5).map(p => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`).join('<br>') + `<br>Total: <b>${v.money(tot * v.rate)}</b>`;
+        // the wealth tax: what Spain's cap took off, in the same basis as the bar
+        const cut = capCut(r), full = cut ? v.dispFlow(r, r.wealthTaxFull ?? 0) * v.rate : 0;
+        const line = (p: (typeof items)[number]) => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`
+          + (p.seriesName === 'Wealth tax' && cut ? `<br><span style="display:inline-block;max-width:230px;white-space:normal;opacity:.75;padding-left:14px">cut from ${v.money(full)} by Spain's cap on income and wealth tax together</span>` : '');
+        return `<b>Age ${r.age} · ${r.year}</b>${mix === 'both' ? ` · ${esc(countryShort(r.country))}'s rules` : ''}<br>` + items.filter(p => Math.abs(p.value) > 0.5).map(line).join('<br>') + `<br>Total: <b>${v.money(tot * v.rate)}</b>`;
       },
     },
     xAxis: ageAxis(C, Y.map(r => r.age), narrow, true, years, span),

@@ -57,7 +57,7 @@ describe('Spain: wealth taxes (Impuesto sobre el Patrimonio, solidarity tax)', (
     expect(r.wealth).toBeCloseTo(8949.53 + 0.01365 * (1_500_000 - 1_336_999.51), 1);
   });
   it('Madrid: no wealth tax below the solidarity tax (100% bonificación)', () => {
-    expect(esWealthTax({ region: 'madrid', financial: 3_000_000, ...none })).toEqual({ wealth: 0, solidarity: 0, base: 3_000_000 });
+    expect(esWealthTax({ region: 'madrid', financial: 3_000_000, ...none })).toEqual({ wealth: 0, solidarity: 0, base: 3_000_000, full: 0 });
   });
   it('the solidarity tax above 3.700.000 € of net wealth, less the wealth tax paid', () => {
     // 5 M€: base 4.300.000 → 1,7% × 1.300.000 = 22.100. Madrid pays it all; elsewhere the regional tax is deducted
@@ -85,7 +85,11 @@ describe('Spain: wealth taxes (Impuesto sobre el Patrimonio, solidarity tax)', (
     const ip = 2506.86 + 0.009 * (1_300_000 - 668_499.75);
     expect(esWealthTax({ region: 'other', financial: 2_000_000, pension: 0, homes: [], capBase: 10_000, capTax: 1_000 }).wealth).toBeCloseTo(5_000, 6);
     // no income at all: 20% of the tax is always due
-    expect(esWealthTax({ region: 'other', financial: 2_000_000, pension: 0, homes: [], capBase: 0, capTax: 0 }).wealth).toBeCloseTo(0.2 * ip, 2);
+    const none0 = esWealthTax({ region: 'other', financial: 2_000_000, pension: 0, homes: [], capBase: 0, capTax: 0 });
+    expect(none0.wealth).toBeCloseTo(0.2 * ip, 2);
+    // what it would have been without the cap, for the chart's tooltip
+    expect(none0.full).toBeCloseTo(ip, 2);
+    expect(esWealthTax({ region: 'other', financial: 2_000_000, pension: 0, homes: [], capBase: 1e9, capTax: 0 }).full).toBeCloseTo(ip, 2);
   });
   it('in a plan: the tax is paid from cash at the end of each year in Spain, in DKK', () => {
     const ES = makeES({ fx: 7.46, region: 'other' });

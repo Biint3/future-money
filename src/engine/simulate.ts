@@ -699,7 +699,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const shareTax = R.shareIncomeTax(sNet, married && R.id === 'dk' ? 2 * f : f, taxRoom, year) + exitTaxYear; // spouses share a doubled threshold; exit tax already paid
     // a wealth tax where you live on 31 December (Spain), on the balances before this year's taxes are paid.
     // Spouses are taxed each on half (the partner's income is taken as like yours for the income cap).
-    let wealthTax = 0;
+    let wealthTax = 0, wealthTaxFull = 0;
     if (R.wealthTax) {
       const share = P && married ? 0.5 : 1;
       let mainSeen = false;
@@ -712,6 +712,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         income: { base: capBase, tax: capTax },
       });
       wealthTax = (w.wealth + w.solidarity) / share;
+      wealthTaxFull = Math.max(wealthTax, (w.full ?? w.wealth + w.solidarity) / share);
     }
     cash -= shareTax - exitTaxYear + (act.total - withheld) + wealthTax; lastNki = cover > 0 ? nki / cover : 0;
     if (cash < 0) cash += takeInvest(-cash);
@@ -732,7 +733,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       year, age, working: yearStart < retireDay, spendLevel: retiredYear ? guard : 1, country: R.id, months, priceIndex: pi, deflator,
       gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT + payFT, pensionAbroad: penF, penPayFree: penFreeT, pension53: pS, pension53Return: nki53,
       partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, exitDeferred: exitD.balance, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT, statePenEs: statePenEsT,
-      incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2 + taxF, propTax: propTaxT, wealthTax, dkSourceTax,
+      incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2 + taxF, propTax: propTaxT, wealthTax, wealthTaxFull, dkSourceTax,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
       cash, ask, depot, pension: pen + pen2 + penF, home, mortgage: mort, bankLoan: bank, debt, equity,
