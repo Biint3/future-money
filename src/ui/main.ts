@@ -5,6 +5,7 @@ import * as E from '../engine';
 import { esc, fmtDate, fmtMoneyExact, rulesAsOf } from './format';
 import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
+import { spendingHtml, spendingYears } from './spending';
 import { careerClick, renderCareerReadouts } from './career';
 import { childClick } from './children';
 import { initScenarioBar, renderScenarioBar, sayInBar, showPlan } from './scenarioBar';
@@ -223,6 +224,8 @@ function update(): void {
   scheduleSens();
   renderWf(res, v);
   renderHomeReadouts(res, v);
+  { const rowOf = new Map(res.years.map(r => [r.year, r]));
+    byId('spendSum').innerHTML = spendingHtml(spendingYears(res.years, S.inp), (x, y) => v.money(v.dispFlow(rowOf.get(y)!, x) * v.rate), S.inp.retireAge); }
   renderCareerReadouts();
   byId('keys3').innerHTML = fanKeys();
   byId('c3cap').textContent = fanCaption(S.inp, E.MC_RUNS);
