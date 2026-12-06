@@ -182,6 +182,8 @@ export const GROUPS: FieldGroup[] = [
     num('investGrowth', 'Increase in monthly investing per year', 'pct', -0.2, 0.5),
     { ...num('bufferMonths', 'Cash buffer (months of spending)', 'num', 0, 60), help: 'Kept in retirement too: investments are sold to refill it (investment account first, then ASK).' },
     bool('sweep', 'Invest cash above the buffer'),
+    { ...bool('fillAsk', 'Each year, move the investment account into the ASK while it has room'), show: I => countriesLivedIn(I).has('dk'),
+      help: 'Today and each 1 January, while you live in Denmark. The shares are sold, so a gain on them is taxed that year; in the ASK the gains are taxed at 17%.' },
     { ...num('depotLager', I => (countriesLivedIn(I).has('dk') ? 'Investment account: how its gains are taxed (Denmark)' : 'Investment account: how its gains are taxed'), 'pct', 0, 1, I => countriesLivedIn(I).has('dk') || countriesLivedIn(I).has('flat')),
       slider: { step: 0.05, text: (v, I) => { const y = Math.round(v * 100), dk = countriesLivedIn(I).has('dk'); return `${y}% yearly on gains (ETFs${dk ? ', lagerbeskatning' : ''})\n${100 - y}% when sold (shares${dk ? ', realisation' : ''})`; } },
       help: 'Set it to the mix you hold. ETFs and accumulating funds are taxed each year on their gains, sold or not; shares and distributing funds only when sold. Deposits and sales are split the same way.' },

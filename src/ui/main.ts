@@ -221,7 +221,7 @@ function update(): void {
   renderTaxes(c6, res, v);
   renderHs(res, v);
   renderEvInfo();
-  { const ok = byId('stopDone'); if (!ok.hidden && +ok.dataset.age! !== S.inp.retireAge) ok.hidden = true; }
+  { const ok = byId('stopDone'); if (!ok.hidden && (ok.dataset.age ? +ok.dataset.age !== S.inp.retireAge : !S.inp.fillAsk)) ok.hidden = true; }
   scheduleSens();
   renderWf(res, v);
   renderHomeReadouts(res, v);
@@ -413,7 +413,7 @@ function drawSens(): void {
       : stopAge > I.retireAge
         ? `<li>To have the money last to ${I.endAge}, work until <b>${stopAge}</b> (median markets). <button type="button" class="btn small" data-retire="${stopAge}">Stop working at ${stopAge}</button></li>`
         : `<li>${I.retireAge} is the earliest age you can stop working and still have the money last to ${I.endAge} (median markets).</li>`;
-  byId('insights').innerHTML = stopLine + ins.map(x => `<li>${esc(insightText(x, d => v.money(d), d => fmtMoneyExact(d, S.cur, S.inp.eurDkk)))}</li>`).join('');
+  byId('insights').innerHTML = stopLine + ins.map(x => `<li>${esc(insightText(x, d => v.money(d), d => fmtMoneyExact(d, S.cur, S.inp.eurDkk)))}${x.kind === 'ask' ? ' <button type="button" class="btn small" data-fillask="1">Do this in the plan</button>' : ''}</li>`).join('');
 }
 
 // ---- timeline events: click one to see what it does ----
@@ -579,6 +579,14 @@ document.addEventListener('keydown', e => {
   if (t.closest('#evInfo, #ev1') || t === document.body) closeEvents();
 });
 byId('insights').addEventListener('click', e => {
+  if ((e.target as HTMLElement).closest('[data-fillask]')) {
+    pushHistory('filling the ASK from the investment account');
+    S.inp = { ...S.inp, fillAsk: true }; save(); fillFields(); update();
+    const ok = byId('stopDone');
+    ok.textContent = 'The plan now moves the investment account into the ASK as it has room (Savings & investing). Undo takes it back.';
+    delete ok.dataset.age; ok.hidden = false; ok.focus();
+    return;
+  }
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-retire]');
   if (!b) return;
   const was = S.inp.retireAge, age = +b.dataset.retire!;

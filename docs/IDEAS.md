@@ -90,7 +90,6 @@ source and written into `docs/RATES.md` when the idea is built.
 - **Linked scenarios** (L): a scenario built on another that keeps following it (design notes in `docs/ROADMAP.md`).
 - **Kontoro** (`docs/KONTORO.md`): Kontoro's export button, then a Connect popup on plan.kontoro.app, then spending as a
   suggested living cost.
-- **Insights**: moving money from the free account to ASK, with the tax it saves over your life (M).
 - **Inputs in other languages** (L): Danish and Spanish labels, with the same terms glossed.
 
 ## Project

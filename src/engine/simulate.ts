@@ -363,19 +363,26 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       const a = Math.min(amt, askRoom); askRoom -= a; ask += a; y0.askDep += a; askDepCum += a;
       depot += amt - a; addBasis(amt - a); depotCost += amt - a; y0.depotDep += amt - a; investedYear += amt;
     };
+    /** Sells `s` (at most the balance) of the investment account. */
+    const sellDepot = (s: number) => {
+      // the part taxed when sold realises its gain; the part taxed yearly is taxed on its value at the year's end
+      realisedGain += s * (1 - lag) - s * basisR / depot; basisR -= s * basisR / depot; basisL -= s * basisL / depot; depotCost -= s * depotCost / depot;
+      // selling shares you left Denmark with repays the deferred exit tax on them
+      if (exitD.balance > 0) { const r = repayOnSale(exitD, s, depot); exitD = r.next; cash -= r.repay; exitTaxYear += r.repay; }
+      depot -= s; y0.depotDep -= s;
+    };
     const takeInvest = (need: number) => { // sell investment account first, then ASK
       let got = 0;
-      if (depot > 0) {
-        const s = Math.min(need, depot);
-        // the part taxed when sold realises its gain; the part taxed yearly is taxed on its value at the year's end
-        realisedGain += s * (1 - lag) - s * basisR / depot; basisR -= s * basisR / depot; basisL -= s * basisL / depot; depotCost -= s * depotCost / depot;
-        // selling shares you left Denmark with repays the deferred exit tax on them
-        if (exitD.balance > 0) { const r = repayOnSale(exitD, s, depot); exitD = r.next; cash -= r.repay; exitTaxYear += r.repay; }
-        depot -= s; y0.depotDep -= s; got += s;
-      }
+      if (depot > 0) { const s = Math.min(need, depot); sellDepot(s); got += s; }
       if (got < need && ask > 0) { const s = Math.min(need - got, ask); ask -= s; y0.askDep -= s; askDepCum = Math.max(0, askDepCum - s); got += s; }
       withdrawnYear += got; return got;
     };
+    // Denmark: today and each 1 January, the investment account moves into the ASK while it has room (shares sold,
+    // so a gain on them is taxed that year; the cash goes in at once)
+    if (I.fillAsk && R.id === 'dk' && askRoom > 0 && depot > 0) {
+      const s = Math.min(askRoom, depot);
+      sellDepot(s); askRoom -= s; ask += s; y0.askDep += s; askDepCum += s;
+    }
 
     // Events on a day: sales first (their cash can fund a purchase the same day), then purchases.
     // the § 53 A pension taken out at once and invested in the investment account at its value (its cost for a country
