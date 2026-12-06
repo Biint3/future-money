@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Net Worth Planner for Denmark: pension, ASK, home and tax</title>
-<meta name="description" content="Free net worth projection for life in Denmark: salary, pension, ASK and free investing, buying a home and retiring, simulated month by month under Danish tax rules. In € or DKK; nothing leaves your browser.">
+<title>Net Worth Planner for Denmark, Spain and Switzerland: pension, investing, home and tax</title>
+<meta name="description" content="Free net worth projection for life in Denmark, Spain or Switzerland: salary, pension, investing, buying a home and retiring, simulated month by month under each country's tax rules, even if you move between them. In € or DKK; nothing leaves your browser.">
 <link rel="canonical" href="https://plan.kontoro.app/">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#bfe3ee" media="(prefers-color-scheme: light)">
@@ -14,17 +14,22 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kontoro">
 <meta property="og:url" content="https://plan.kontoro.app/">
-<meta property="og:title" content="Net Worth Planner for Denmark">
-<meta property="og:description" content="Salary, pension, ASK, a home and retirement, simulated month by month under Danish tax rules. Free, no sign-up, nothing leaves your browser.">
-<meta property="og:image" content="https://plan.kontoro.app/og.png">
+<meta property="og:title" content="Net Worth Planner for Denmark, Spain and Switzerland">
+<meta property="og:description" content="Salary, pension, investing, a home and retirement, month by month under Danish, Spanish and Swiss tax rules. Free, no sign-up, nothing leaves your browser.">
+<meta property="og:image" content="https://plan.kontoro.app/og.png?v=2">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Net worth planner: a stacked chart of savings, investments, pension and home equity growing over a lifetime">
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Net Worth Planner for Denmark, Spain and Switzerland">
+<meta name="twitter:description" content="Salary, pension, investing, a home and retirement, month by month under Danish, Spanish and Swiss tax rules. Free, no sign-up, nothing leaves your browser.">
+<meta name="twitter:image" content="https://plan.kontoro.app/og.png?v=2">
+<meta name="twitter:image:alt" content="Net worth planner: a stacked chart of savings, investments, pension and home equity growing over a lifetime">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"WebApplication","@id":"https://plan.kontoro.app/#app","name":"Net Worth Planner","alternateName":"Kontoro Plan","url":"https://plan.kontoro.app/","description":"A net worth projection for life in Denmark: salary, pension, spending, investing (aktiesparekonto and investment account), a home purchase and retirement, simulated month by month under Danish tax rules, in € or DKK, in today's money or nominal. Inputs stay in the browser.","applicationCategory":"FinanceApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"image":"https://plan.kontoro.app/og.png","featureList":["Monthly simulation of salary, taxes, spending and savings","Danish income tax, AM-bidrag, aktiesparekonto (ASK) and pension rules","Buying a home: mortgage, fællesudgifter and home equity","Retirement and folkepension","Scenarios side by side and Monte Carlo ranges","Plan vs. reality check-ins, with balances from Kontoro"],"publisher":{"@id":"https://kontoro.app/#organization"},"isRelatedTo":{"@type":"SoftwareApplication","name":"Kontoro","url":"https://kontoro.app/"}},
+{"@type":"WebApplication","@id":"https://plan.kontoro.app/#app","name":"Net Worth Planner","alternateName":"Kontoro Plan","url":"https://plan.kontoro.app/","description":"A net worth projection for life in Denmark, Spain or Switzerland: salary, pension, spending, investing (in Denmark aktiesparekonto and investment account), a home purchase and retirement, simulated month by month under each country's tax rules, including moves between them, in € or DKK, in today's money or nominal. Inputs stay in the browser.","applicationCategory":"FinanceApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"image":"https://plan.kontoro.app/og.png?v=2","featureList":["Monthly simulation of salary, taxes, spending and savings","Danish income tax, AM-bidrag, aktiesparekonto (ASK) and pension rules","Spanish and Swiss income, wealth and home taxes, and moving between countries","Buying a home: mortgage, fællesudgifter and home equity","Retirement and folkepension","Scenarios side by side and Monte Carlo ranges","Plan vs. reality check-ins, with balances from Kontoro"],"publisher":{"@id":"https://kontoro.app/#organization"},"isRelatedTo":{"@type":"SoftwareApplication","name":"Kontoro","url":"https://kontoro.app/"}},
 {"@type":"Organization","@id":"https://kontoro.app/#organization","name":"Kontoro","url":"https://kontoro.app/"}
 ]}
 </script>
@@ -166,7 +171,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
 <div class="mini" id="mini" hidden><div class="wrap"><p class="minik" id="miniK" aria-label="Key figures"></p><div class="minictl"><div class="seg" role="group" aria-label="Currency"><button id="curEUR2" aria-pressed="true">€</button><button id="curDKK2" aria-pressed="false">DKK</button></div><div class="seg" role="group" aria-label="Value basis"><button id="basisReal2" aria-pressed="true">Today's money</button><button id="basisNom2" aria-pressed="false">Nominal</button></div></div></div></div>
 <header class="top"><div class="wrap">
   <div class="toprow">
-    <div><p class="eyebrow" id="eyebrow" hidden></p><h1 id="headline">Projecting your net worth…</h1><p class="sub" id="subline">Monthly simulation with Danish tax, pension and housing rules.</p><noscript><p class="sub">This planner needs JavaScript. It projects your net worth for life in Denmark: salary, pension, ASK and free investing, buying a home and retiring, month by month under Danish tax rules, in € or DKK. Everything is worked out in your browser and nothing is sent anywhere.</p></noscript></div>
+    <div><p class="eyebrow" id="eyebrow" hidden></p><h1 id="headline">Projecting your net worth…</h1><p class="sub" id="subline">Monthly simulation with Danish, Spanish and Swiss tax, pension and housing rules.</p><noscript><p class="sub">This planner needs JavaScript. It projects your net worth for life in Denmark, Spain or Switzerland: salary, pension, investing, buying a home and retiring, month by month under each country's tax rules, in € or DKK. Everything is worked out in your browser and nothing is sent anywhere.</p></noscript></div>
     <div class="ctrls">
       <div class="seg" role="group" aria-label="Currency"><button id="curEUR" aria-pressed="true">€</button><button id="curDKK" aria-pressed="false">DKK</button></div>
       <div class="seg" role="group" aria-label="Value basis"><button id="basisReal" aria-pressed="true">Today's money</button><button id="basisNom" aria-pressed="false">Nominal</button></div>
