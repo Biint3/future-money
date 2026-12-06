@@ -30,10 +30,10 @@ const RULES: [string, string][] = [
   ['Mellemskat (middle bracket)', '7,5% above 641.200 kr'], ['Topskat', '7,5% above 777.900 kr'], ['Top-topskat', '5% above 2.592.700 kr'],
   ['Beskæftigelsesfradrag (employment deduction)', '12,75%, max 63.300 kr; jobfradrag 4,5% above 235.200 kr, max 3.100 kr'],
   ['Negative capital income', 'Deducted at the municipal rate, plus 8% extra on the first 50.000 kr'],
-  ['Aktieindkomst (share income)', '27% up to 79.400 kr, 42% above'], ['ASK', '17% on yearly gains; cap 174.200 kr (2026), 257.300 kr (2027), 334.300 kr (2028), 514.600 kr from 2029, as agreed in November 2026: not law yet (bill expected February 2027); until it passes the cap stays 174.200 kr'],
-  ['PAL-skat', '15,3% on yearly pension returns'],
-  ['Pension under § 53 A (no deduction)', 'Contributions taxed as salary; the yearly return is capital income on your tax bill while you live in Denmark (losses carried forward), no PAL-skat; payouts tax-free. Abroad, that country\'s rule on pension returns applies. A partner\'s pension is always ordinary'], ['Ejendomsværdiskat (home value tax)', '5,1‰ of 80% of value up to 10.018.000 kr, 14‰ above'],
-  ['Grundskyld', 'Your promille × land value × 80%'], ['Tinglysning (registration fees)', 'Deed 1.850 kr + 0,6%; mortgage 1.825 kr + 1,45%'],
+  ['Aktieindkomst (share income)', '27% up to 79.400 kr, 42% above'], ['ASK', '17% on yearly gains; cap 174.200 kr (2026), 257.300 kr (2027), 334.300 kr (2028), 514.600 kr from 2029, as agreed in November 2026: not law yet (bill expected February 2027); until it passes the cap stays 174.200 kr and the plan is too optimistic'],
+  ['PAL-skat (pension return tax)', '15,3% on yearly pension returns'],
+  ['§ 53 A pension', 'Contributions taxed as salary; the yearly return is capital income on your tax bill while you live in Denmark (losses carried forward), no PAL-skat; payouts tax-free. Abroad, that country\'s rule on pension returns applies. A partner\'s pension is always ordinary'], ['Ejendomsværdiskat (home value tax)', '5,1‰ of 80% of value up to 10.018.000 kr, 14‰ above'],
+  ['Grundskyld (land tax)', 'Your promille × land value × 80%'], ['Tinglysning (registration fees)', 'Deed 1.850 kr + 0,6%; mortgage 1.825 kr + 1,45%'],
   ['Selling your home or summer house', 'Gain tax-free (parcelhusreglen / sommerhusreglen) if you have used it yourself and the plot is under 1.400 m²'],
   ['Letting a home all year', 'Rent minus running costs and grundskyld is personal income with AM-bidrag; loan interest is negative capital income; no ejendomsværdiskat; a sale gain is capital income'],
 ];
@@ -79,9 +79,9 @@ export function renderStaticPanels(): void {
   </ul>`;
   byId('panelA').innerHTML = `<p>The plan runs from today to 31 December of the year you reach the last age, month by month. A month is split on the day of any event (a purchase, a sale, a birthday that starts retirement or a pension) and every amount is prorated by days. Prices, rents and salary move each 1 January; taxes are settled each 31 December, and the short first year is taxed as if its income had run all year, cut to the months covered.</p>
   <h3>Denmark (2026)</h3><p>2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group.</p>
-  <div class="scroll"><table><thead><tr><th>Rule</th><th>Value used</th></tr></thead><tbody>${RULES.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">The ASK caps from 2027 are the agreed ones and change if the bill does. Not yet modelled: senior employment deduction, freezes on property tax increases, the 10.000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>
-  ${OTHER_RULES.map(([t, rows, note]) => `<h3>${t}</h3><div class="scroll"><table><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div><p class="note">${note}</p>`).join('')}
+  <div class="scroll"><table><thead><tr><th>Rule</th><th>Value used</th></tr></thead><tbody>${RULES.map(r => `<tr><td class="rk">${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note">Not yet modelled: senior employment deduction, freezes on property tax increases, the 10.000 kr yearly allowance and improvements in the taxable gain on a let home. State pension is an estimate you can edit.</p>
+  ${OTHER_RULES.map(([t, rows, note]) => `<h3>${t}</h3><div class="scroll"><table><tbody>${rows.map(r => `<tr><td class="rk">${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div><p class="note">${note}</p>`).join('')}
   <h3>Other country</h3><p class="note">One income tax rate (social contributions included), one rate on gains when sold, a property tax and buying costs, all set by you under Tax.</p>
   <p class="note">Moving: income is taxed where you live when you earn it; investments by where you live at the year's end; a tax-advantaged account is closed when you leave its country. Amounts in $ and CHF use the exchange rates under Tax.</p>`;
 }

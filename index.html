@@ -197,8 +197,12 @@ html{scroll-padding-top:calc(var(--sbh,0px) + 8px)}
 .hread{font-size:13px;margin:6px 0;padding:8px 10px;border-radius:6px;background:var(--panel);border:1px solid var(--rule)}
 .hread p{margin:0 0 4px}.hread p.note{margin:0}
 .presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute);margin:4px 0 6px}
-.foot{border-top:1px solid var(--rule);color:var(--mute);font-size:13px;padding-block:14px 28px}.foot p{margin:0 0 8px;max-width:110ch}.foot b{color:var(--ink)}.foot a{color:inherit}.foot .meta{margin-top:12px}
-.pageerr{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;max-width:min(640px,calc(100vw - 32px));background:var(--panel);color:var(--ink);border:2px solid var(--route);border-radius:8px;padding:12px 14px;font-size:14px;box-shadow:0 4px 18px rgb(0 0 0 / .18)}.pageerr #pageErrMsg{color:var(--mute);font-size:13px;overflow-wrap:anywhere}.pageerr .btn{margin-left:6px}
+.foot{border-top:1px solid var(--rule);color:var(--mute);font-size:13px;padding-block:14px 28px}.foot p{margin:0 0 8px;max-width:80ch}.foot b{color:var(--ink)}.foot a,.pageerr a{color:inherit;text-decoration:underline}
+.foot .meta{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin-top:12px}.foot .meta a{display:inline-flex;align-items:center;min-height:32px}@media(pointer:coarse),(max-width:600px){.foot .meta a{min-height:44px}}
+.linkbtn{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+.rk{white-space:normal!important;min-width:9em;width:38%}
+.fhelp{margin-bottom:6px}
+.pageerr{position:fixed;left:16px;right:16px;bottom:16px;margin-inline:auto;width:auto;z-index:50;max-width:640px;background:var(--panel);color:var(--ink);border:2px solid var(--route);border-radius:8px;padding:12px 14px;font-size:14px;box-shadow:0 4px 18px rgb(0 0 0 / .18)}.pageerr #pageErrMsg{color:var(--mute);font-size:13px;overflow-wrap:anywhere}.pageerr .btn{margin-left:6px}
 </style>
 <nav class="phonebar" aria-label="Jump to"><div><b id="pbFig"></b><span id="pbSub"></span></div><div class="btns" style="margin:0"><a class="btn small" href="#legend">Edit inputs</a><a class="btn small" href="#results">Results</a></div></nav>
 <div class="wrap main">
@@ -387,11 +391,13 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
 </section>
 </div>
 <footer class="foot"><div class="wrap">
-  <p><b>A planning model, not financial advice.</b> It simplifies the tax rules (see <i>Rules used</i>) and cannot know everything about your situation. <span id="rulesAsOf"></span> Check with skat.dk or an adviser before you act on a figure.</p>
-  <p><b>Your data.</b> Your inputs are kept in this browser; the page sends them nowhere and loads nothing from other sites. Opened in Claude while signed in, it also keeps a private copy in your Claude account that only you can see. <i>Export to a file</i> keeps a copy; <i>Reset to defaults</i> and clearing this site's data in your browser remove it.</p>
-  <p class="meta"><a href="https://github.com/biint3/future-money" target="_blank" rel="noopener">Source code</a> · <a href="https://github.com/biint3/future-money/issues" target="_blank" rel="noopener">Report a problem</a> · <span id="buildInfo"></span> · Charts: Apache ECharts (Apache-2.0). Font: Overpass (SIL OFL 1.1). <a href="https://github.com/biint3/future-money/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Notices</a></p>
+  <p><b>A planning model, not financial advice.</b> It simplifies the tax rules (see <button type="button" class="linkbtn" id="footRules">Rules used</button>) and cannot know everything about your situation. <span id="rulesAsOf"></span> Check with <span id="checkWith">skat.dk</span> or an adviser before you act on a figure.</p>
+  <p><b>Your data.</b> Your inputs are kept in this browser; the page sends them nowhere and loads nothing from other sites. Opened in Claude while signed in, it also keeps a private copy in your Claude account that only you can see. <i>Export to a file</i> saves a copy; <i>Reset to defaults</i>, or clearing this site's data, deletes the copy in this browser.</p>
+  <p class="meta"><a href="https://github.com/biint3/future-money" target="_blank" rel="noopener">Source code<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/issues" target="_blank" rel="noopener">Report a problem<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party notices<span class="sr"> (opens in a new tab)</span></a><span id="buildInfo"></span></p>
+  <p>Charts: Apache ECharts (Apache-2.0) · Font: Overpass (SIL OFL 1.1)</p>
 </div></footer>
-<div class="pageerr" id="pageErr" role="alert" hidden><b>Something went wrong on this page.</b> Reloading usually helps. If it keeps happening, please <a href="https://github.com/biint3/future-money/issues/new" target="_blank" rel="noopener">report it</a> with what you did just before. <span id="pageErrMsg"></span> <button type="button" class="btn small" id="pageErrX">Close</button></div>
+<div class="pageerr" id="pageErr" hidden><b>Something went wrong on this page.</b> Reloading usually helps. If it keeps happening, please <a href="https://github.com/biint3/future-money/issues/new" target="_blank" rel="noopener">report it on GitHub<span class="sr"> (opens in a new tab)</span></a> with what you did just before. <span id="pageErrMsg"></span><div class="btns" style="margin:8px 0 0"><button type="button" class="btn small" id="pageErrReload">Reload page</button><button type="button" class="btn small" id="pageErrX">Close</button></div></div>
+<div class="sr" id="pageErrLive" role="alert"></div>
 <script>
 // any error the app does not handle itself: say so instead of leaving the page half drawn
 (function () {
@@ -403,7 +409,13 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     if (!b) return;
     document.getElementById('pageErrMsg').textContent = msg ? '(' + String(msg).slice(0, 200) + ')' : '';
     b.hidden = false;
-    document.getElementById('pageErrX').onclick = function () { b.hidden = true; };
+    // an always-present live region, so screen readers announce it
+    document.getElementById('pageErrLive').textContent = 'Something went wrong on this page. Reloading usually helps.';
+    var close = function () { b.hidden = true; document.removeEventListener('keydown', esc); };
+    var esc = function (e) { if (e.key === 'Escape') close(); };
+    document.getElementById('pageErrX').onclick = close;
+    document.getElementById('pageErrReload').onclick = function () { location.reload(); };
+    document.addEventListener('keydown', esc);
   }
   window.addEventListener('error', function (e) { if (e.error || e.message) show(e.message || String(e.error)); });
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; show(r && r.message ? r.message : String(r)); });

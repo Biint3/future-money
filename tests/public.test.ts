@@ -6,7 +6,7 @@ import { EXAMPLE_DEFAULTS, RULES_YEAR, type Inputs } from '../src/engine';
 
 describe('rules as of', () => {
   it('names the rules year while the plan starts in it', () => {
-    expect(rulesAsOf(2026, 2026)).toEqual({ text: 'Tax rules as of 2026, later years indexed by the rate you set.', behind: false });
+    expect(rulesAsOf(2026, 2026)).toEqual({ text: 'Tax rules: 2026.', behind: false });
   });
   it('says so when the plan starts after the newest built-in rules', () => {
     const r = rulesAsOf(2027, 2026);

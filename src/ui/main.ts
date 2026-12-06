@@ -17,7 +17,7 @@ import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { readXlsx } from './xlsx';
 import { csvName, tableCsv } from './csv';
 import { findInputs, type Found } from './sheetImport';
-import { ASK_CAP_PENDING, COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, countriesLivedIn, fieldError, wrapperShort } from './schema';
+import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, countriesLivedIn, fieldError, wrapperShort } from './schema';
 import { renderSummary, setHeadline, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
 import { circled, eventText, lineEvents, netWorthKeys, renderNetWorth } from './charts/netWorth';
@@ -163,10 +163,11 @@ function renderMc(): void {
 
 /** The footer's rules line: which year's amounts, and the pending ASK caps when Denmark is in the plan. */
 function renderFootNote(): void {
-  const r = rulesAsOf(+S.inp.startDate.slice(0, 4), E.RULES_YEAR);
-  byId('rulesAsOf').textContent = r.text + (countriesLivedIn(S.inp).has('dk') ? ` ASK: ${ASK_CAP_PENDING[0].toLowerCase()}${ASK_CAP_PENDING.slice(1)}` : '');
+  byId('rulesAsOf').textContent = rulesAsOf(+S.inp.startDate.slice(0, 4), E.RULES_YEAR).text;
+  byId('checkWith').textContent = countriesLivedIn(S.inp).has('dk') ? 'skat.dk' : 'your tax authority';
 }
-byId('buildInfo').textContent = `Version ${__BUILD__.date}${__BUILD__.commit ? ` (${__BUILD__.commit})` : ''}`;
+byId('buildInfo').textContent = `Version ${fmtDate(__BUILD__.date)}${__BUILD__.commit ? ` (${__BUILD__.commit})` : ''}`;
+byId('footRules').onclick = () => { selectTab('tabA'); byId('tabA').scrollIntoView({ block: 'start' }); byId('tabA').focus(); };
 
 function update(): void {
   refreshShown();

@@ -71,7 +71,7 @@ export const GROUPS: FieldGroup[] = [
     { key: 'pensionScheme', label: 'Pension scheme (Denmark)', kind: 'sel', show: I => countriesLivedIn(I).has('dk') || I.pensionScheme === '53a', options: [
       ['ordinary', 'Ordinary'],
       ['53a', '§ 53 A'],
-    ], help: I => (I.pensionScheme === '53a' ? PENSION_53A_HELP : 'Ordinary: contributions deductible, 15,3% PAL-skat on returns, payouts taxed. § 53 A: no deduction, returns taxed yearly as capital income, payouts tax-free.') },
+    ], help: I => (I.pensionScheme === '53a' ? PENSION_53A_HELP : 'Ordinary: contributions lower your income tax now; returns pay 15,3% PAL-skat (pension return tax); payouts are taxed. § 53 A: no deduction, payouts tax-free.') },
     { key: 'pensionPayout', label: 'Pension paid out as (Denmark; above 68.700 kr a year goes to livrente either way)', kind: 'sel', show: I => countriesLivedIn(I).has('dk') && ordinaryPart(I), options: [['rate', 'Ratepension (instalments over the payout period)'], ['life', 'Livrente (life annuity, for life)']] },
     num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
     num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
@@ -107,7 +107,7 @@ export const GROUPS: FieldGroup[] = [
       help: I => (I.taxSystem === 'dk' ? ASK_CAP_PENDING : '') },
     num('depot', 'Free investment account (frie midler) today', 'money', 0, 1000 * M),
     num('pension', 'Pension savings today', 'money', 0, 1000 * M),
-    num('ordinaryNow', 'Of which still in an ordinary pension scheme (from before § 53 A)', 'money', 0, 1000 * M, I => I.pensionScheme === '53a'),
+    num('ordinaryNow', 'Of which in an ordinary scheme (from before § 53 A)', 'money', 0, 1000 * M, I => I.pensionScheme === '53a'),
     num('alderNow', 'Of which in aldersopsparing (age savings)', 'money', 0, 1000 * M, I => (countriesLivedIn(I).has('dk') && ordinaryPart(I)) || I.alderNow > 0),
     num('invest', 'Monthly investing', 'money', 0, M),
     num('investGrowth', 'Increase in monthly investing per year', 'pct', -0.2, 0.5),
@@ -168,10 +168,10 @@ export function countrySummary(id: TaxSystemId, I: Inputs): string {
   }
 }
 /** The ASK caps from 2027 are agreed, not law yet (see docs/RATES.md); said wherever the cap is used. */
-export const ASK_CAP_PENDING = 'From 2027 the plan uses the higher caps agreed in November 2026 (257.300 kr in 2027, more later). They are not law yet: the bill is expected in February 2027, and until it passes the cap stays 174.200 kr.';
+export const ASK_CAP_PENDING = 'From 2027 the plan uses the higher deposit caps agreed in November 2026 (amounts under Rules used). They are not law yet: the bill is expected in February 2027, and until it passes the cap stays at the 2026 level.';
 /** Whether part of your pension is in an ordinary scheme (all of it, unless the plan uses § 53 A). */
 const ordinaryPart = (I: Inputs) => I.pensionScheme !== '53a' || (I.ordinaryNow ?? 0) > 0;
-const PENSION_53A_HELP = 'Pensionsbeskatningsloven § 53 A, often chosen by people who expect to move abroad; your employer must agree. Contributions are taxed as salary. While you live in Denmark the yearly return is capital income on your tax bill (up to about 42%) instead of PAL-skat; losses are carried forward. Payouts are tax-free if you can show no deduction was given here or abroad. Applies to your own pension; a partner\'s stays ordinary.';
+const PENSION_53A_HELP = '§ 53 A of the Pension Tax Act (pensionsbeskatningsloven), common for people who expect to retire abroad. Choose it only if your pension is set up this way (your employer and pension company must agree). No deduction on contributions; while you live in Denmark each year\'s return is taxed as capital income (up to about 42%) instead of PAL-skat; payouts are tax-free. A partner\'s pension stays ordinary.';
 export const FIELD_BY_KEY = new Map<string, Field>(FIELDS.map(f => [f.key, f]));
 
 // ---- homes ----
@@ -321,8 +321,8 @@ export function crossChecks(I: Inputs): Issue[] {
   if (I.partner && dayOf(I.partnerBirth) > dayOf(I.startDate)) out.push({ level: 'error', keys: ['partnerBirth'], msg: "The partner's date of birth is after today." });
   if ((I.alderYearly ?? 0) > 9_900 && countriesLivedIn(I).has('dk')) out.push({ level: 'warn', keys: ['alderYearly'], msg: 'Above the 9.900 kr yearly limit for aldersopsparing (64.200 kr in the last 7 years before folkepension): only the limit is counted, the rest stays ratepension.' });
   if ((I.alderNow ?? 0) > I.pension) out.push({ level: 'error', keys: ['alderNow'], msg: 'The aldersopsparing part cannot be more than the pension savings.' });
-  if (I.pensionScheme === '53a' && (I.ordinaryNow ?? 0) > I.pension) out.push({ level: 'error', keys: ['ordinaryNow'], msg: 'The part in an ordinary scheme cannot be more than the pension savings.' });
-  else if (I.pensionScheme === '53a' && (I.alderNow ?? 0) > (I.ordinaryNow ?? 0)) out.push({ level: 'warn', keys: ['alderNow', 'ordinaryNow'], msg: 'Aldersopsparing is part of an ordinary scheme: only up to the ordinary part is counted as aldersopsparing.' });
+  if (I.pensionScheme === '53a' && (I.ordinaryNow ?? 0) > I.pension) out.push({ level: 'error', keys: ['ordinaryNow'], msg: 'The ordinary part can\'t be more than your pension savings.' });
+  else if (I.pensionScheme === '53a' && (I.alderNow ?? 0) > (I.ordinaryNow ?? 0)) out.push({ level: 'warn', keys: ['alderNow', 'ordinaryNow'], msg: 'Aldersopsparing is part of the ordinary scheme: only up to the ordinary part counts as aldersopsparing.' });
   if (I.retireAge > I.endAge) out.push({ level: 'error', keys: ['retireAge'], msg: `Enter an age up to ${I.endAge}, the plan's last age (or raise "Plan to age").` });
   else if (born <= today && I.retireAge <= ageOn(born, today)) out.push({ level: 'warn', keys: ['retireAge'], msg: `You are ${ageOn(born, today)} today, so a retirement age of ${I.retireAge} means you are already retired: no salary from today. Enter a later age if you still work.` });
   if (I.payoutAge > I.endAge) out.push({ level: 'warn', keys: ['payoutAge'], msg: 'Pension payouts start after the end of the plan, so the pension is never paid out.' });
