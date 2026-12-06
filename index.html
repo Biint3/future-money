@@ -3,7 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Net Worth Projection</title>
+<title>Net Worth Planner for Denmark: pension, ASK, home and tax</title>
+<meta name="description" content="Free net worth projection for life in Denmark: salary, pension, ASK and free investing, buying a home and retiring, simulated month by month under Danish tax rules. In € or DKK; nothing leaves your browser.">
+<link rel="canonical" href="https://plan.kontoro.app/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#bfe3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1c24" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kontoro">
+<meta property="og:url" content="https://plan.kontoro.app/">
+<meta property="og:title" content="Net Worth Planner for Denmark">
+<meta property="og:description" content="Salary, pension, ASK, a home and retirement, simulated month by month under Danish tax rules. Free, no sign-up, nothing leaves your browser.">
+<meta property="og:image" content="https://plan.kontoro.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Net worth planner: a stacked chart of savings, investments, pension and home equity growing over a lifetime">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebApplication","@id":"https://plan.kontoro.app/#app","name":"Net Worth Planner","alternateName":"Kontoro Plan","url":"https://plan.kontoro.app/","description":"A net worth projection for life in Denmark: salary, pension, spending, investing (aktiesparekonto and free account), a home purchase and retirement, simulated month by month under Danish tax rules, in € or DKK, in today's money or nominal. Inputs stay in the browser.","applicationCategory":"FinanceApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"image":"https://plan.kontoro.app/og.png","featureList":["Monthly simulation of salary, taxes, spending and savings","Danish income tax, AM-bidrag, aktiesparekonto (ASK) and pension rules","Buying a home: mortgage, fællesudgifter and home equity","Retirement and folkepension","Scenarios side by side and Monte Carlo ranges","Plan vs. reality check-ins, with balances from Kontoro"],"publisher":{"@id":"https://kontoro.app/#organization"},"isRelatedTo":{"@type":"SoftwareApplication","name":"Kontoro","url":"https://kontoro.app/"}},
+{"@type":"Organization","@id":"https://kontoro.app/#organization","name":"Kontoro","url":"https://kontoro.app/"}
+]}
+</script>
 <style>
 /* VOICE work: a money tool, graphics-desk calm
    IDEA a survey map of your wealth: each account a land layer, age as distance travelled
@@ -140,7 +164,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + 8px)}
 </style>
 <header class="top"><div class="wrap">
   <div class="toprow">
-    <div><p class="eyebrow" id="eyebrow" hidden></p><h1 id="headline">Projecting your net worth…</h1><p class="sub" id="subline">Monthly simulation with Danish tax, pension and housing rules.</p></div>
+    <div><p class="eyebrow" id="eyebrow" hidden></p><h1 id="headline">Projecting your net worth…</h1><p class="sub" id="subline">Monthly simulation with Danish tax, pension and housing rules.</p><noscript><p class="sub">This planner needs JavaScript. It projects your net worth for life in Denmark: salary, pension, ASK and free investing, buying a home and retiring, month by month under Danish tax rules, in € or DKK. Everything is worked out in your browser and nothing is sent anywhere.</p></noscript></div>
     <div class="ctrls">
       <div class="seg" role="group" aria-label="Currency"><button id="curEUR" aria-pressed="true">€</button><button id="curDKK" aria-pressed="false">DKK</button></div>
       <div class="seg" role="group" aria-label="Value basis"><button id="basisReal" aria-pressed="true">Today's money</button><button id="basisNom" aria-pressed="false">Nominal</button></div>
@@ -414,6 +438,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
   <p><b>A planning model, not financial advice.</b> It simplifies the tax rules (see <button type="button" class="linkbtn" id="footRules">Rules used</button>) and cannot know everything about your situation. <span id="rulesAsOf"></span> Check with <span id="checkWith">skat.dk</span> or an adviser before you act on a figure.</p>
   <p><b>Your data.</b> Your inputs are kept in this browser; the page sends them nowhere and loads nothing from other sites. Opened in Claude while signed in, it also keeps a private copy in your Claude account that only you can see. <i>Export to a file</i> saves a copy; <i>Reset to defaults</i>, or clearing this site's data, deletes the copy in this browser.</p>
   <p class="meta"><a href="https://github.com/biint3/future-money" target="_blank" rel="noopener">Source code<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/issues" target="_blank" rel="noopener">Report a problem<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party notices<span class="sr"> (opens in a new tab)</span></a><span id="buildInfo"></span></p>
+  <p>Track what you spend and your balances today with <a href="https://kontoro.app/">Kontoro</a>, a free money app; its <i>Export for the net worth planner</i> brings your balances here.</p>
   <p>Charts: Apache ECharts (Apache-2.0) · Font: Overpass (SIL OFL 1.1)</p>
 </div></footer>
 <div class="pageerr" id="pageErr" hidden><b>Something went wrong on this page.</b> Reloading usually helps. If it keeps happening, please <a href="https://github.com/biint3/future-money/issues/new" target="_blank" rel="noopener">report it on GitHub<span class="sr"> (opens in a new tab)</span></a> with what you did just before. <span id="pageErrMsg"></span><div class="btns" style="margin:8px 0 0"><button type="button" class="btn small" id="pageErrReload">Reload page</button><button type="button" class="btn small" id="pageErrX">Close</button></div></div>

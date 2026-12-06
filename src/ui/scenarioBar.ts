@@ -83,7 +83,7 @@ export function renderScenarioBar(): void {
 export function renderStrip(): void {
   const el = byId('editStrip'), s = findScenario(S.scen, S.scen.active);
   byId('legend').classList.toggle('inscen', !!s);
-  document.title = s ? `${s.name}: Net Worth Projection` : 'Net Worth Projection';
+  document.title = s ? `${s.name}: Net Worth Planner` : 'Net Worth Planner for Denmark: pension, ASK, home and tax';
   byId('eyebrow').textContent = s ? `Scenario: ${s.name}` : S.scen.list.length ? BASE_NAME : '';
   byId('eyebrow').hidden = !S.scen.list.length;
   byId('eyebrow').classList.toggle('scen', !!s);

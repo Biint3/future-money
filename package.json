@@ -6,8 +6,8 @@
   "description": "Net worth projection with Danish tax, pension and housing rules",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/check-public.mjs",
-    "build:single": "tsc --noEmit && vite build --mode single && node scripts/check-public.mjs && node scripts/headers.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/check-public.mjs && node scripts/seo.mjs",
+    "build:single": "tsc --noEmit && vite build --mode single && node scripts/check-public.mjs && node scripts/headers.mjs && node scripts/seo.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
