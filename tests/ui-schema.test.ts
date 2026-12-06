@@ -82,6 +82,13 @@ describe('cross-field checks', () => {
     expect(keysOf(withHome({ ioYears: 10, mortgageTerm: 30 }))).toEqual([]);
     expect(keysOf(withHome({ ownedNow: true, price: 1e6, mortgageDebt: 9e5, bankDebt: 2e5 }))).toEqual([['homes.0.mortgageDebt', 'homes.0.bankDebt']]);
   });
+  it('Danish rules and terms only for a Danish home', () => {
+    // a Spanish home with 3% down: no udbetaling rule; its loan is a mortgage, not a realkredit loan
+    expect(keysOf(withHome({ country: 'es', downPct: 0.03, mortgagePct: 0.8 }))).toEqual([]);
+    const msgs = crossChecks(withHome({ country: 'es', downPct: 0.3, mortgagePct: 0.8, ioYears: 30, mortgageTerm: 30 })).map(m => m.msg).join(' ');
+    expect(msgs).toMatch(/mortgage/);
+    expect(msgs).not.toMatch(/realkredit|udbetaling/i);
+  });
   it('names the home in its messages', () => {
     expect(crossChecks(withHome({ name: 'Cabin', buyDate: '2000-01-01' }))[0].msg).toMatch(/^Cabin: /);
   });
