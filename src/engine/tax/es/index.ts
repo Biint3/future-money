@@ -10,6 +10,12 @@ export function esWorkReduction(rn: number): number {
   return Math.min(rn, Math.max(0, x));
 }
 
+/** Mínimo personal by age on 31 December (art. 57 LIRPF), in euros. */
+export function esMinimo(age?: number): number {
+  const m = R.minimo;
+  return m.base + (age !== undefined && age >= 65 ? m.over65 : 0) + (age !== undefined && age >= 75 ? m.over75 : 0);
+}
+
 /**
  * Spain (territorio común), resident and single. Amounts arrive in DKK; `fx` is DKK per euro.
  * Salary, pensions and the public pension are work income on the general scale; interest and gains
@@ -32,18 +38,31 @@ export function makeES(o: { fx: number; region: EsRegion }): TaxSystem {
       // work income: salary with the employer's plan contribution (income in kind), pensions, public pension
       const work = gross + emp + c.pensionPay + c.statePension;
       const workNet = Math.max(0, work - ss - Math.min(R.otrosGastos * s, work));
-      const rental = c.rentalIncome ?? 0, gain = c.capGain ?? 0, interest = Math.max(0, c.nki);
+      // interest received is savings income; mortgage interest paid is not deductible (homes bought since 2013)
+      const rental = c.rentalIncome ?? 0, gain = c.capGain ?? 0, interest = Math.max(0, c.interest ?? c.nki);
       const other = Math.max(0, rental) + interest + gain;
       const red = other <= R.red.otherIncomeMax * s ? esWorkReduction(workNet / s) * s : 0;
       // pension plan contributions reduce the general base, within the caps
       const plan = Math.min(own + emp, (emp > 0 ? R.planCapEmployer : R.planCap) * s, 0.3 * workNet);
       const base = Math.max(0, workNet - red + rental - plan);
-      const general = Math.max(0, progressive(base, scale, s) - progressive(R.minimoPersonal * s, scale, s));
-      // mortgage interest is not deductible (homes bought since 2013): only positive capital income counts
-      const savings = progressive(interest + gain, R.savings, s);
-      return { total: ss + general + savings, am: ss, kommune: 0, state: general + savings, pi: base };
+      // the mínimo personal (higher from 65 and 75) is taxed at the scale's rates and subtracted; what the general
+      // base does not use is set against the savings base (art. 56.2 LIRPF)
+      const minimo = esMinimo(c.age) * s;
+      const general = Math.max(0, progressive(base, scale, s) - progressive(Math.min(minimo, base), scale, s));
+      const left = Math.max(0, minimo - base);
+      const savTax = (x: number) => progressive(x, R.savings, s) - progressive(Math.min(left, x), R.savings, s);
+      const savings = savTax(interest + gain);
+      // the wealth tax's income cap counts the bases and their tax, leaving out gains on assets held over a year
+      // (a home sale's gain is taken as such)
+      const capBase = Math.max(0, workNet - red + rental) + interest, capTax = general + savTax(interest);
+      return { total: ss + general + savings, am: ss, kommune: 0, state: general + savings, pi: base, capBase, capTax, savings: { savings: interest + gain, allowance: left } };
     },
-    shareIncomeTax: (gain, f) => progressive(Math.max(0, gain), R.savings, o.fx * f),
+    // gains are taxed on top of the year's other savings income, on the same scale, after any unused mínimo
+    shareIncomeTax: (gain, f, other) => {
+      const s = o.fx * f, x = Math.max(0, other?.savings ?? 0), a = Math.max(0, other?.allowance ?? 0);
+      const t = (y: number) => progressive(y, R.savings, s) - progressive(Math.min(a, y), R.savings, s);
+      return t(x + Math.max(0, gain)) - t(x);
+    },
     wrapperTax: () => 0,
     wrapperCap: () => ({ cap: 0, basis: 'value' }),
     pensionReturnTax: () => 0,

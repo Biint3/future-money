@@ -90,7 +90,7 @@ describe('§ 53 A pension', () => {
     expect(r.penPay).toBeCloseTo(300_000, 2);
     expect(r.penPayFree).toBe(0);
     // Spain's own rule on that pension income alone: work income on the general scale
-    const es = getTaxSystem(I, 'es').incomeTax({ salary: 0, pensionContrib: 0, pensionOwn: 0, pensionTaxed: 0, year: 2056, pensionPay: 300_000, statePension: 0, nki: 0, kommune: 0, kirke: 0, f: 1 });
+    const es = getTaxSystem(I, 'es').incomeTax({ salary: 0, pensionContrib: 0, pensionOwn: 0, pensionTaxed: 0, year: 2056, pensionPay: 300_000, statePension: 0, nki: 0, age: 69, kommune: 0, kirke: 0, f: 1 });
     expect(es.total).toBeGreaterThan(0);
     expect(r.incomeTax).toBeCloseTo(es.total, 0);
     // staying in Denmark the same payout is tax-free

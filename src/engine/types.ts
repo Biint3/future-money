@@ -192,11 +192,24 @@ export interface IncomeTaxContext {
   /** Calendar year, for rules that change on a date. */
   year?: number;
   rentalIncome?: number;   // surplus from letting property (personal income, pays AM-bidrag when positive)
+  /** Age on 31 December of the year (Spain: the mínimo grows from 65 and 75). */
+  age?: number;
+  /** Interest received, before any interest paid (Spain: mortgage interest is not deductible). */
+  interest?: number;
   kommune: number; kirke: number;
   f: number;               // threshold indexation factor vs. the rates' base year
 }
 
-export interface IncomeTaxResult { total: number; am: number; kommune: number; state: number; pi: number }
+export interface IncomeTaxResult {
+  total: number; am: number; kommune: number; state: number; pi: number;
+  /** Spain: the base and tax that its wealth tax's income cap counts (gains on assets held over a year left out). */
+  capBase?: number; capTax?: number;
+  /** Spain: the savings income already taxed, and the personal allowance (mínimo) the general base left unused. */
+  savings?: SavingsRoom;
+}
+
+/** Savings income already taxed in the year, and an allowance still free to set against more of it. */
+export interface SavingsRoom { savings: number; allowance: number }
 
 /** value: cap on the account's value; deposits: on total deposits; yearly: on each year's deposits. */
 export interface AskCapRule { cap: number; basis: 'value' | 'deposits' | 'yearly' }
@@ -207,8 +220,11 @@ export interface TaxSystem {
   name: string;
   baseYear: number;
   incomeTax(c: IncomeTaxContext): IncomeTaxResult;
-  /** Tax on a year's gains in a normal investment account (lager) or realised gains (realisation). */
-  shareIncomeTax(gain: number, f: number): number;
+  /**
+   * Tax on a year's gains in a normal investment account (lager) or realised gains (realisation). `other`: the
+   * year's other savings income and unused allowance (Spain: the gains are taxed on top of that income, on one scale).
+   */
+  shareIncomeTax(gain: number, f: number, other?: SavingsRoom): number;
   /**
    * The country's tax-advantaged equity account (ASK in Denmark), or null if none. It is a national
    * product: when you move away it is closed and its value moves to the free account.
@@ -227,6 +243,26 @@ export interface TaxSystem {
   /** The taxable part of the gain on selling a home, by use (0 when exempt), after `years` owned. */
   taxableSaleGain(use: HomeUse, gain: number, years?: number): number;
   closingCosts(price: number, loan: number): number;
+  /** A yearly tax on net wealth at 31 December where you live (Spain), or none. */
+  wealthTax?(w: WealthContext): WealthTaxResult;
+}
+
+/** What a wealth tax is levied on, at 31 December, in DKK. */
+export interface WealthContext {
+  year: number; f: number;
+  /** Cash and investments (wrapper and free account). */
+  financial: number;
+  /** Pension savings (their value). */
+  pension: number;
+  /** Homes: market value, acquisition cost, whether it is your main home, and its loans. */
+  homes: { value: number; cost: number; main: boolean; debt: number }[];
+  /** The year's income tax there, for a cap tied to income (Spain's límite conjunto): its base and its tax. */
+  income: { base: number; tax: number };
+}
+
+export interface WealthTaxResult {
+  /** The wealth tax proper (Spain: Impuesto sobre el Patrimonio) and a national surtax on large fortunes. */
+  wealth: number; solidarity: number;
 }
 
 /** One home's year. Flows are yearly; balances are at year end. */
@@ -279,6 +315,8 @@ export interface YearRow {
   /** Children's costs (part of living) and the tax-free child benefit received. */
   childCost: number; childBenefit: number;
   incomeTax: number; am: number; shareTax: number; askTax: number; palTax: number; propTax: number;
+  /** Wealth tax where you live on 31 December (Spain: Impuesto sobre el Patrimonio and the solidarity tax), paid from cash. */
+  wealthTax: number;
   /** Rent + all owned homes' running costs, property taxes, interest, bidrag and repayments. */
   housing: number; interestPaid: number; principalPaid: number; rentPaid: number;
   /** Rent received from let homes. */
