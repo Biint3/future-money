@@ -72,10 +72,37 @@ export const ES_2026 = {
    * times a year; age 67, or 65 with 38 years and 6 months.
    */
   pension: { minBase: 1424.40, maxBase: 5101.20, maxBaseExtra: 0.012, maxPension: 3359.60, maxPensionExtra: 0.00115, extraUntil: 2050, payments: 14, age: 67, earlyAge: 65, earlyMonths: 462 },
-  /** IBI ≈ 0.6% of the valor catastral, which is about half of market value [UNVERIFIED ratio]. */
-  ibiOfMarket: 0.003,
-  /** ITP (transfer tax on resale homes, buyer) by region; other: middle of the 6–13% range. */
-  itp: { madrid: 0.06, catalonia: 0.10, other: 0.08 },
-  notaryEtc: 0.015,         // notary, registry, gestoría: rule of thumb [UNVERIFIED]
+  /**
+   * Valor catastral as a share of market value: set at 50% (RM 0,5, Orden EHA/1213/2005) but often far lower where the
+   * valuation is old; 40% assumed [UNVERIFIED ratio]. Used for IBI and the imputed income on second homes.
+   */
+  catastralOfMarket: 0.4,
+  /** IBI (TRLRHL art. 72): 0,4–1,1% of the valor catastral; Madrid 0,414%, Barcelona 0,66% (2026); 0,5% assumed. */
+  ibi: 0.005,
+  /**
+   * ITP on a resale home (buyer), by region: Madrid 6%; Catalonia a marginal scale since 27.06.2025 (DL 5/2025:
+   * 10% to 600.000 €, 11% to 900.000, 12% to 1,5 M, 13% above); other: 8% (Andalucía 7, Baleares 8, Valencia 9).
+   */
+  itp: { madrid: [[Infinity, 0.06]], catalonia: [[600000, 0.10], [900000, 0.11], [1500000, 0.12], [Infinity, 0.13]], other: [[Infinity, 0.08]] },
+  /** Notary, land registry, gestoría and tasación (the lender pays the mortgage deed's tax and fees since Ley 5/2019). */
+  notaryEtc: 0.01,
+  /**
+   * Plusvalía municipal (IIVTNU, TRLRHL arts. 104–110), paid by the seller when the land has gained: about 1% of the
+   * price for a flat held about 10 years (land share of the valor catastral × the coefficient by years, up to 30%).
+   */
+  plusvalia: 0.01,
+  /** IRNR on a non-resident's Spanish income (EU/EEA residents): imputed income on a home and a sale's gain. */
+  irnr: 0.19,
+  /**
+   * Imputed income on second homes not let (art. 85 LIRPF): 1,1% of the valor catastral (revised values; 2% otherwise)
+   * in the general base. From 2027 (RDL 29/2026) a marginal scale on all such homes' valor catastral together.
+   */
+  imputed: 0.011,
+  imputed2027: [[100000, 0.011], [500000, 0.015], [1000000, 0.02], [Infinity, 0.03]],
+  /**
+   * Letting a home as the tenant's home (arts. 22–23 LIRPF): net income after expenses, interest included (interest and
+   * repairs at most the rent), and 3% a year of the building's cost; a positive net is reduced by 50% (Ley 12/2023).
+   */
+  letReduction: 0.5, letAmortisation: 0.03,
 } as const;
 export type EsRegion = keyof typeof ES_2026.regional;

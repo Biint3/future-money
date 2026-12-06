@@ -1,4 +1,4 @@
-import type { Home, HomeYear, IncomeTaxResult, Inputs, PlanEvent, Point, RunResult, SavingsRoom, TaxSystem, TaxSystemId, YearRow } from './types';
+import type { Home, HomeYear, IncomeTaxResult, Inputs, PlanEvent, Point, RunResult, SaleContext, SavingsRoom, TaxSystem, TaxSystemId, YearRow } from './types';
 import { ageOn, birthday, dayFrom, dayOf, daysInMonth, isoOf, ymd, yearsBetween } from './dates';
 import { DEFAULTS, HOME_DEFAULTS } from './defaults';
 import { getTaxSystem } from './tax';
@@ -91,7 +91,7 @@ function resetDays(h: Home, day: number, mortMonths: number, end: number): numbe
 
 const emptyHomeYear = (): HomeYear => ({
   owned: false, value: 0, mortgage: 0, bankLoan: 0, months: 0, interest: 0, bidrag: 0, principal: 0,
-  evs: 0, grund: 0, running: 0, rentIncome: 0, purchaseCash: 0, purchasePrice: 0, saleNet: 0, salePrice: 0, saleCost: 0, taxableGain: 0, refi: 0, interestRelief: 0, liquidBefore: 0, bought: false, sold: false,
+  evs: 0, grund: 0, running: 0, rentIncome: 0, purchaseCash: 0, purchasePrice: 0, saleNet: 0, salePrice: 0, saleCost: 0, taxableGain: 0, refi: 0, saleTax: 0, interestRelief: 0, imputedTax: 0, liquidBefore: 0, bought: false, sold: false,
 });
 
 /** The first day after the plan: 1 January after the year you turn `endAge`. */
@@ -281,7 +281,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const hy = homes.map(emptyHomeYear);
     // yearly cost rates of a home, from its value on 1 January or at purchase
     const setCosts = (s: HomeState) => {
-      const h = s.h, pt = sys(h.country).propertyTax(s.value, s.value * h.landShare, h.grundPromille, f, h.use, year);
+      const h = s.h, pt = sys(h.country).propertyTax(s.value, s.value * h.landShare, h.grundPromille, f, h.use, year, R.id === h.country);
       s.evs = pt.evs; s.grund = pt.grund;
       // amounts from a sales prospectus (Danish public valuations), moving with the home's value from today's price
       const k = h.price > 0 ? s.value / h.price : 1;
@@ -314,7 +314,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const y0p = pen2, y0F = penF;
     let depFT = 0, payFT = 0;
     let months = 0, salaryT = 0, ownT = 0, empT = 0, penDepT = 0, penPayT = 0, statePenT = 0, statePenEsT = 0, penFreeT = 0, livingT = 0, rentPaidT = 0;
-    let housingFixedT = 0, propTaxT = 0, rentalT = 0, rentalSurplusT = 0, withheld = 0;
+    const useVal = homes.map(() => [0, 0, 0, 0]); // value × time of homes you use: here/abroad, main/second
+    let housingFixedT = 0, propTaxT = 0, saleTaxYear = 0, rentalT = 0, rentalSurplusT = 0, withheld = 0;
     let interestPaid = 0, cashInterest = 0, principalPaid = 0, investedYear = 0, withdrawnYear = 0, realisedGain = 0;
     let purchaseCash = 0, saleNet = 0, saleGain = 0, refiCostYear = 0;
     const y0 = { ask, depot, pen, askDep: 0, depotDep: 0, pS };
@@ -327,9 +328,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     };
     let askRoom = room(), askTaxPaid = 0;
     // income by country of residence, for taxing a year split by a move
-    interface Bucket { m: number; sal: number; own: number; emp: number; penPay: number; penGain: number; dkSrc: number; alder: number; statePen: number; rental: number; gain: number; pSal: number; pOwn: number; pEmp: number; pPay: number; pState: number }
+    // homes: the year's average value of those you live in and of second homes, here (in this country) and abroad;
+    // let homes' interest and building cost
+    interface Bucket { m: number; sal: number; own: number; emp: number; penPay: number; penGain: number; dkSrc: number; alder: number; statePen: number; rental: number; gain: number; pSal: number; pOwn: number; pEmp: number; pPay: number; pState: number; hOH: number; hOA: number; hHH: number; hHA: number; letI: number; letB: number }
     const buckets = new Map<TaxSystemId, Bucket>();
-    const bucket = (id: TaxSystemId) => { let b = buckets.get(id); if (!b) { b = { m: 0, sal: 0, own: 0, emp: 0, penPay: 0, penGain: 0, dkSrc: 0, alder: 0, statePen: 0, rental: 0, gain: 0, pSal: 0, pOwn: 0, pEmp: 0, pPay: 0, pState: 0 }; buckets.set(id, b); } return b; };
+    const bucket = (id: TaxSystemId) => { let b = buckets.get(id); if (!b) { b = { m: 0, sal: 0, own: 0, emp: 0, penPay: 0, penGain: 0, dkSrc: 0, alder: 0, statePen: 0, rental: 0, gain: 0, pSal: 0, pOwn: 0, pEmp: 0, pPay: 0, pState: 0, hOH: 0, hOA: 0, hHH: 0, hHA: 0, letI: 0, letB: 0 }; buckets.set(id, b); } return b; };
     let cb = bucket(R.id);
 
     const putInvest = (amt: number) => {
@@ -366,6 +369,17 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       depot += took; addBasis(took); depotCost += took; y0.depotDep += took;
       penFreeR = Math.max(0, penFreeR - pen53R); pen53R = 0;
       return took;
+    };
+    // the share of a sale's proceeds a new home you live in takes up, bought within two years before or after the sale
+    // (at its planned price), anywhere or in one country
+    const reinvested = (i: number, day: number, proceeds: number, country?: TaxSystemId) => {
+      if (proceeds <= 0) return 1;
+      let put = 0;
+      homes.forEach((t, j) => {
+        if (j === i || t.h.use !== 'home' || !Number.isFinite(t.buyDay) || (country && t.h.country !== country)) return;
+        if (Math.abs(t.buyDay - day) <= 2 * 365.25) put += t.h.price * Math.pow(1 + t.h.appreciation, yearsBetween(start, t.buyDay));
+      });
+      return Math.min(1, put / proceeds);
     };
     const onDay = (day: number) => {
       // moving country: the old country's tax-advantaged account is closed into the investment account
@@ -407,9 +421,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const net = s.value * (1 - h.sellCostPct), saleCash = net - s.mort - s.bank;
         hy[i].saleNet += saleCash; hy[i].sold = true; hy[i].salePrice += s.value; hy[i].saleCost += s.value * h.sellCostPct;
         saleNet += saleCash; cash += saleCash;
-        const tg = R.taxableSaleGain(h.use, net - s.basis, yearsBetween(Number.isFinite(s.buyDay) ? s.buyDay : start, day)); saleGain += tg; cb.gain += tg; hy[i].taxableGain += tg;
+        const years = yearsBetween(Number.isFinite(s.buyDay) ? s.buyDay : start, day);
+        const sale: SaleContext = { age: ageAt(day), reinvest: reinvested(i, day, net), reinvestHere: reinvested(i, day, net, h.country), ownedToday: !Number.isFinite(s.buyDay) };
+        const tg = R.taxableSaleGain(h.use, net - s.basis, years, sale); saleGain += tg; cb.gain += tg; hy[i].taxableGain += tg;
+        // the home's own country's tax on the sale, paid on the day
+        const st = sys(h.country).saleTax?.({ price: s.value, gain: net - s.basis, years, use: h.use, f, resident: R.id === h.country, taxedWhereYouLive: tg > 0, sale }) ?? 0;
+        if (st > 0) { cash -= st; saleTaxYear += st; hy[i].saleTax += st; }
         Object.assign(s, { owned: false, value: 0, mort: 0, bank: 0, mortPay: 0, bankPay: 0, ioLeft: 0, evs: 0, grund: 0, running: 0, rent: 0 });
-        events.push({ date: isoOf(day), age: ageAt(day), kind: 'sell', name: h.name, amounts: { net: saleCash, price: net / (1 - h.sellCostPct), gain: tg } });
+        events.push({ date: isoOf(day), age: ageAt(day), kind: 'sell', name: h.name, amounts: { net: saleCash, price: net / (1 - h.sellCostPct), gain: tg, saleTax: st } });
       });
       homes.forEach((s, i) => {
         const h = s.h;
@@ -580,6 +599,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           if (!s.owned) continue;
           const r = hy[i];
           r.owned = true; r.months += fm; r.evs += s.evs * q; r.grund += s.grund * q; r.running += s.running * q; r.rentIncome += s.rent * q;
+          const here = s.h.country === R.id;
+          if (s.h.use === 'home') { if (here) cb.hOH += s.value * q; else cb.hOA += s.value * q; useVal[i][here ? 0 : 1] += s.value * q; }
+          else if (s.h.use === 'holiday') { if (here) cb.hHH += s.value * q; else cb.hHA += s.value * q; useVal[i][here ? 2 : 3] += s.value * q; }
+          else cb.letB += s.basis * (1 - s.h.landShare) * q;
         }
 
         const z = shocks ? shocks() : null;
@@ -614,12 +637,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
             s.mort -= prin; cash -= int + bid + prin;
             r.interest += int; r.bidrag += bid; r.principal += prin;
             interestPaid += int + bid; principalPaid += prin;
+            if (h.use === 'rental') cb.letI += int + bid;
           }
           if (s.bank > 0) {
             const full = s.bank * h.bankRate / 12, int = full * fm, prin = Math.min(s.bank, Math.max(0, s.bankPay - full) * fm);
             s.bank -= prin; cash -= int + prin;
             r.interest += int; r.principal += prin;
             interestPaid += int; principalPaid += prin;
+            if (h.use === 'rental') cb.letI += int;
           }
         }
         const buffer = I.bufferMonths * (living + housingFixed) / 12;
@@ -681,13 +706,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     // if it ran all year, then cut to its months (as a short first year is). Capital income is shared
     // by months; a sale gain goes to the country you lived in on the day of the sale.
     const act: IncomeTaxResult = { total: 0, am: 0, kommune: 0, state: 0, pi: 0 };
+    const imputedT = [0, 0, 0, 0];
     let pTax = 0, interestRelief = 0, capBase = 0, capTax = 0, dkSourceTax = 0, taxRoom: SavingsRoom | undefined;
     const ageEnd = ageOn(birth, dayFrom(year, 12, 31));
     for (const [id, b] of buckets) {
       const k = Math.min(1, b.m / 12);
       if (k <= 0) continue;
       const Tb = sys(id), nkiB = months > 0 ? nki * b.m / months : 0;
-      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionOwn: b.own / kk, pensionTaxed: b.alder / kk, year, pensionPay: b.penPay / kk, pensionGain: b.penGain / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, age: ageEnd, interest: (months > 0 ? cashInterest * b.m / months : 0) / kk, foreignTax: b.dkSrc > 0 ? { tax: dkNonResidentPensionTax(b.dkSrc / kk, f, year), income: b.dkSrc / kk } : undefined, spouses: married, kommune: I.kommune, kirke: I.kirke, f });
+      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionOwn: b.own / kk, pensionTaxed: b.alder / kk, year, pensionPay: b.penPay / kk, pensionGain: b.penGain / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, age: ageEnd, interest: (months > 0 ? cashInterest * b.m / months : 0) / kk, foreignTax: b.dkSrc > 0 ? { tax: dkNonResidentPensionTax(b.dkSrc / kk, f, year), income: b.dkSrc / kk } : undefined, spouses: married, homes: { ownHere: b.hOH / kk, ownAbroad: b.hOA / kk, holidayHere: b.hHH / kk, holidayAbroad: b.hHA / kk, letInterest: b.letI / kk, letBuilding: b.letB / kk }, kommune: I.kommune, kirke: I.kirke, f });
       let r: IncomeTaxResult, full: IncomeTaxResult;
       if (k >= 1 - 1e-9) r = full = Tb.incomeTax(ctx(1, b.gain));
       else {
@@ -699,6 +725,15 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       // the tax the loan interest saved: the same year taxed again as if it had not been paid
       const intB = months > 0 ? interestPaid * b.m / months : 0;
       if (intB > 0) interestRelief += (Tb.incomeTax({ ...ctx(k, b.gain), nki: (nkiB + intB) / k }).total - full.total) * k;
+      // the tax on the imputed rent of homes you use: the same year taxed again without each kind of home
+      if (Tb.imputesHomes) {
+        const c0 = ctx(k, b.gain), cats = ['ownHere', 'ownAbroad', 'holidayHere', 'holidayAbroad'] as const;
+        cats.forEach((key, c) => {
+          if (!(c0.homes[key] > 0)) return;
+          const t = (full.total - Tb.incomeTax({ ...c0, homes: { ...c0.homes, [key]: 0 } }).total) * k;
+          if (t > 0) imputedT[c] += t;
+        });
+      }
       // Denmark's own tax on those pensions (Spain has credited it above, up to its average rate)
       const dkSrcTax = b.dkSrc > 0 ? dkNonResidentPensionTax(b.dkSrc / k, f, year) * k : 0;
       r.total += dkSrcTax; r.state += dkSrcTax; dkSourceTax += dkSrcTax;
@@ -713,7 +748,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     // gains are taxed where you live at the end of the year; Spain taxes them on top of the year's other savings
     // income (interest, a home sale), after any personal allowance the rest of your income left unused
     const shareTax = R.shareIncomeTax(sNet, married && R.id === 'dk' ? 2 * f : f, taxRoom, year) + exitTaxYear; // spouses share a doubled threshold; exit tax already paid
-    // a wealth tax where you live on 31 December (Spain), on the balances before this year's taxes are paid.
+    // a wealth tax where you live on 31 December (Spain, Switzerland), on the balances before this year's taxes are paid.
     // Spouses are taxed each on half (the partner's income is taken as like yours for the income cap).
     let wealthTax = 0, wealthTaxFull = 0;
     if (R.wealthTax) {
@@ -723,7 +758,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         year, f, financial: (cash + ask + depot) * share, pension: pen,
         homes: homes.filter(s => s.owned).map(s => {
           const main = s.h.use === 'home' && !mainSeen; if (main) mainSeen = true;
-          return { value: s.value * share, cost: s.basis * share, main, debt: (s.mort + s.bank) * share };
+          return { value: s.value * share, cost: s.basis * share, main, debt: (s.mort + s.bank) * share, here: s.h.country === R.id };
         }),
         income: { base: capBase, tax: capTax },
       });
@@ -743,6 +778,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     homes.forEach((s, i) => {
       Object.assign(hy[i], { value: s.value, mortgage: s.mort, bankLoan: s.bank });
       if (interestPaid > 0) hy[i].interestRelief = interestRelief * (hy[i].interest + hy[i].bidrag) / interestPaid;
+      for (let c = 0; c < 4; c++) if (imputedT[c] > 0 && useVal[i][c] > 0) hy[i].imputedTax += imputedT[c] * useVal[i][c] / homes.reduce((t, _, j) => t + useVal[j][c], 0);
       home += s.value; mort += s.mort; bank += s.bank;
     });
     const debt = mort + bank, equity = home - debt;
@@ -750,7 +786,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       year, age, working: yearStart < retireDay, spendLevel: retiredYear ? guard : 1, country: R.id, months, priceIndex: pi, deflator,
       gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT + payFT, pensionAbroad: penF, penPayFree: penFreeT, pension53: pS, pension53Return: nki53,
       partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, exitDeferred: exitD.balance, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT, statePenEs: statePenEsT,
-      incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2 + taxF, propTax: propTaxT, wealthTax, wealthTaxFull, dkSourceTax,
+      incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2 + taxF, propTax: propTaxT + saleTaxYear, wealthTax, wealthTaxFull, dkSourceTax,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, interestRelief, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
       cash, ask, depot, pension: pen + pen2 + penF, home, mortgage: mort, bankLoan: bank, debt, equity,

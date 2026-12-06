@@ -234,8 +234,36 @@ export interface IncomeTaxContext {
    * so the extra relief on negative capital income covers 100,000 kr in place of 50,000, PSL § 11, stk. 2).
    */
   spouses?: boolean;
+  /** Homes in the year, for rules that tax owning one (imputed rent) or let one (Spain's rental deductions). */
+  homes?: HomeIncome;
   kommune: number; kirke: number;
   f: number;               // threshold indexation factor vs. the rates' base year
+}
+
+/**
+ * Homes over a year, each amount the year's average (market value × the part of the year owned) or its total.
+ * "Here": in the country whose tax this is; "abroad": elsewhere.
+ */
+export interface HomeIncome {
+  /** Homes you live in (use "home"). */
+  ownHere: number; ownAbroad: number;
+  /** Second homes not let (use "holiday"). */
+  holidayHere: number; holidayAbroad: number;
+  /** Let homes: the year's loan interest, and the building's part of what they cost (price and buying costs less the land). */
+  letInterest: number; letBuilding: number;
+}
+
+/** A home sold: what the rules on its gain need besides the gain itself. */
+export interface SaleContext {
+  /** Your age on the day of the sale. */
+  age: number;
+  /**
+   * The share of the sale proceeds (after selling costs) that a new home you live in, bought within two years
+   * before or after the sale, takes up (0–1): anywhere, and in the sold home's country.
+   */
+  reinvest: number; reinvestHere: number;
+  /** Owned when the plan starts (bought before today, so held for longer than the plan shows). */
+  ownedToday: boolean;
 }
 
 export interface IncomeTaxResult {
@@ -277,11 +305,22 @@ export interface TaxSystem {
   /** Share of a pension contribution that lands in the pension account. */
   pensionDepositFactor(): number;
   /** Yearly property taxes. A home let out all year pays no ejendomsværdiskat (evs). */
-  propertyTax(value: number, landValue: number, grundPromille: number, f: number, use?: HomeUse, year?: number): { evs: number; grund: number };
-  /** The taxable part of the gain on selling a home, by use (0 when exempt), after `years` owned. */
-  taxableSaleGain(use: HomeUse, gain: number, years?: number): number;
+  propertyTax(value: number, landValue: number, grundPromille: number, f: number, use?: HomeUse, year?: number, resident?: boolean): { evs: number; grund: number };
+  /** The taxable part of the gain on selling a home, by use (0 when exempt), after `years` owned: income tax where you live. */
+  taxableSaleGain(use: HomeUse, gain: number, years?: number, sale?: SaleContext): number;
+  /**
+   * A tax the home's own country charges on a sale whoever sells, paid on the day (Switzerland: Grundstückgewinnsteuer;
+   * Spain: plusvalía municipal, and its tax on a non-resident's gain). `resident`: you live in that country;
+   * `taxedWhereYouLive`: your own country taxes the gain (its credit is taken to cover a foreign tax on it).
+   */
+  saleTax?(o: { price: number; gain: number; years: number; use: HomeUse; f: number; resident: boolean; taxedWhereYouLive: boolean; sale: SaleContext }): number;
   closingCosts(price: number, loan: number): number;
-  /** A yearly tax on net wealth at 31 December where you live (Spain), or none. */
+  /**
+   * Its income tax counts homes you use yourself (`IncomeTaxContext.homes`): an imputed rent or income (Spain's
+   * second homes, Switzerland's Eigenmietwert). The simulation then works out that tax per home.
+   */
+  imputesHomes?: boolean;
+  /** A yearly tax on net wealth at 31 December where you live (Spain, Switzerland), or none. */
   wealthTax?(w: WealthContext): WealthTaxResult;
 }
 
@@ -292,8 +331,8 @@ export interface WealthContext {
   financial: number;
   /** Pension savings (their value). */
   pension: number;
-  /** Homes: market value, acquisition cost, whether it is your main home, and its loans. */
-  homes: { value: number; cost: number; main: boolean; debt: number }[];
+  /** Homes: market value, acquisition cost, whether it is your main home, its loans, and whether it is in that country. */
+  homes: { value: number; cost: number; main: boolean; debt: number; here?: boolean }[];
   /** The year's income tax there, for a cap tied to income (Spain's límite conjunto): its base and its tax. */
   income: { base: number; tax: number };
 }
@@ -317,8 +356,12 @@ export interface HomeYear {
   salePrice: number; saleCost: number; taxableGain: number;
   /** Refinancing costs paid this year. */
   refi: number;
+  /** A tax the home's country charged on its sale this year (see `TaxSystem.saleTax`). */
+  saleTax: number;
   /** The income tax the interest and bidrag on this home saved this year (Denmark: rentefradrag; 0 where not deductible). */
   interestRelief: number;
+  /** The income tax on this home's imputed rent or income this year (Switzerland's Eigenmietwert; Spain's second homes). */
+  imputedTax: number;
   /** Cash and investments just before the purchase, after any sale the same day. */
   liquidBefore: number;
   /** Bought or sold during this year. */

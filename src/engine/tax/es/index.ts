@@ -1,4 +1,4 @@
-import type { IncomeTaxContext, TaxSystem } from '../../types';
+import type { HomeIncome, IncomeTaxContext, TaxSystem } from '../../types';
 import { progressive } from '../brackets';
 import { ES_2026 as R, type EsRegion } from './rates-2026';
 
@@ -13,6 +13,25 @@ export function esWorkReduction(rn: number): number {
 /** Mínimo personal by age on 31 December (art. 57 LIRPF), in euros: the state's, or a region's own for its half. */
 export function esMinimo(age?: number, m: { base: number; over65: number; over75: number } = R.minimo): number {
   return m.base + (age !== undefined && age >= 65 ? m.over65 : 0) + (age !== undefined && age >= 75 ? m.over75 : 0);
+}
+
+/**
+ * Imputed income on second homes not let (art. 85 LIRPF) in euros, on their valor catastral together: 1,1% to 2026,
+ * then RDL 29/2026's marginal scale.
+ */
+export function esImputed(catastral: number, year: number = R.baseYear): number {
+  if (catastral <= 0) return 0;
+  return year >= 2027 ? progressive(catastral, R.imputed2027) : catastral * R.imputed;
+}
+
+/**
+ * Net income from letting homes as tenants' homes, in the same currency as the inputs: the surplus after running costs
+ * and property taxes, less loan interest (at most the rent left) and 3% of the buildings' cost; a positive net halved.
+ */
+export function esLetIncome(surplus: number, h?: HomeIncome): number {
+  if (!h || (surplus === 0 && h.letBuilding === 0)) return surplus;
+  const net = surplus - Math.min(h.letInterest, Math.max(0, surplus)) - R.letAmortisation * h.letBuilding;
+  return net > 0 ? net * (1 - R.letReduction) : net;
 }
 
 /** Employee social security in euros: 6,5% up to the maximum base, then the solidarity contribution's bands. */
@@ -77,6 +96,7 @@ export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: bool
     baseYear: R.baseYear,
     wrapper: null,
     freeAccountMode: 'realisation',
+    imputesHomes: true,
 
     incomeTax(c: IncomeTaxContext) {
       const s = o.fx * g(c.f, c.year), sSS = o.fx * c.f;
@@ -88,7 +108,9 @@ export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: bool
       const workNet = Math.max(0, work - ss - Math.min(R.otrosGastos * s, work));
       // interest received is savings income; mortgage interest paid is not deductible (homes bought since 2013);
       // the growth part of a pension payout taxed as capital income (an option for Danish tax-free payouts) too
-      const rental = c.rentalIncome ?? 0, gain = c.capGain ?? 0, interest = Math.max(0, c.interest ?? c.nki);
+      // letting income after its deductions and reduction; plus the imputed income on second homes (here or abroad)
+      const imputed = c.homes ? esImputed(R.catastralOfMarket * (c.homes.holidayHere + c.homes.holidayAbroad) / s, c.year) * s : 0;
+      const rental = esLetIncome(c.rentalIncome ?? 0, c.homes) + imputed, gain = c.capGain ?? 0, interest = Math.max(0, c.interest ?? c.nki);
       const penGain = Math.max(0, c.pensionGain ?? 0);
       const other = Math.max(0, rental) + interest + gain + penGain;
       const red = other <= R.red.otherIncomeMax * s ? esWorkReduction(workNet / s) * s : 0;
@@ -124,11 +146,23 @@ export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: bool
     wrapperCap: () => ({ cap: 0, basis: 'value' }),
     pensionReturnTax: () => 0,
     pensionDepositFactor: () => 1,
-    // IBI on the cadastral value, about half the market value
-    propertyTax: value => ({ evs: 0, grund: value * R.ibiOfMarket }),
-    // a main home's gain is exempt when reinvested in a new main home (or sold after 65): assumed
-    taxableSaleGain: (use, gain) => (use === 'home' ? 0 : gain),
-    closingCosts: price => price * ((R.itp[region] ?? R.itp.other) + R.notaryEtc),
+    // IBI on the valor catastral; a non-resident also pays IRNR on a second home's imputed income (art. 24.5 TRLIRNR)
+    propertyTax: (value, _land, _p, _f, use, _year, resident = true) => ({
+      evs: !resident && use === 'holiday' ? R.irnr * R.imputed * R.catastralOfMarket * value : 0,
+      grund: value * R.catastralOfMarket * R.ibi,
+    }),
+    // a main home lived in for 3 years: exempt from 65 (art. 33.4.b), otherwise in the share reinvested in a new main
+    // home within two years before or after (art. 38.1 LIRPF, art. 41 RIRPF); any other gain is savings income
+    taxableSaleGain: (use, gain, years = 0, sale) => {
+      if (use !== 'home' || gain <= 0) return gain;
+      if (!sale) return 0;
+      if (!sale.ownedToday && years < 3) return gain;
+      return sale.age >= 65 ? 0 : gain * (1 - sale.reinvest);
+    },
+    // the seller's plusvalía municipal when there is a gain; a non-resident's gain taxed at 19% (the buyer withholds 3%
+    // on account), unless the country you live in taxes it (its credit taken to cover Spain's tax)
+    saleTax: o => (o.gain > 0 ? R.plusvalia * o.price + (!o.resident && !o.taxedWhereYouLive ? R.irnr * o.gain : 0) : 0),
+    closingCosts: (price, _loan) => progressive(price, R.itp[region] ?? R.itp.other, o.fx) + price * R.notaryEtc,
     wealthTax(w) {
       const s = o.fx * g(w.f, w.year), e = (x: number) => x / s;
       const r = esWealthTax({
