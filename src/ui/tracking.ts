@@ -113,3 +113,23 @@ export function newerCopy(localSavedAt: number, cloudSavedAt: number | null): 'l
 
 /** A short random id for check-ins and plans. */
 export const newId = (): string => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+/** How the latest check-in compares with a plan: the latest plan saved on or before it that covers its date. */
+export interface TrackVerdict { date: string; nw: number; plan: string; projected: number; diff: number }
+export function trackVerdict(t: Track): TrackVerdict | null {
+  const c = t.checkins.at(-1);
+  if (!c) return null;
+  const covers = t.plans.filter(p => planValueAt(p, c.date) !== null);
+  const before = covers.filter(p => p.savedOn <= c.date);
+  const p = (before.length ? before : covers).at(-1);
+  if (!p) return null;
+  const nw = checkInNetWorth(c), projected = planValueAt(p, c.date)!;
+  return { date: c.date, nw, plan: p.name, projected, diff: nw - projected };
+}
+
+/** A name not used by another saved plan: "Plan of 05.12.2026", then "… (2)", "… (3)". */
+export function uniquePlanName(t: Track, name: string): string {
+  const used = new Set(t.plans.map(p => p.name));
+  if (!used.has(name)) return name;
+  for (let k = 2; ; k++) if (!used.has(`${name} (${k})`)) return `${name} (${k})`;
+}

@@ -147,6 +147,11 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .ctl button{font:inherit;background:none;border:0;border-bottom:1px dashed var(--mute);padding:0;color:var(--ink);cursor:pointer}
 .ctl button.off{color:var(--mute);text-decoration:line-through}
 .todaytop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin:6px 0 14px}
+.todayline{font-size:15px;line-height:1.7;margin:4px 0 10px}.todayline b{font-weight:800}.todayline .big{font-size:22px}
+.nwkeys{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin:6px 0}.nwkeys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.cknow{border:1px solid var(--rule);border-radius:8px;padding:8px 12px;margin:8px 0;background:var(--bg)}
+.trackverdict{font-size:16px;margin:6px 0 10px}
+.todaymore summary{cursor:pointer;font-size:14px;color:var(--mute);margin:4px 0}
 .nwbar{display:flex;gap:2px;height:14px;margin:0 0 12px}.nwbar i{min-width:2px}.nwbar i:first-child{border-radius:4px 0 0 4px}.nwbar i:last-child{border-radius:0 4px 4px 0}.nwbar i:only-child{border-radius:4px}
 table.today{max-width:560px}table.today td:first-child{text-align:left;white-space:normal}table.today td:last-child{text-align:right;font-variant-numeric:tabular-nums}table.today tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
@@ -186,9 +191,10 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <h2>Plan vs. reality</h2>
     <p class="cap">Record your real balances now and then, and save a plan to check later how it turned out. Amounts here are nominal: the money of each date.</p>
     <div class="btns">
-      <button type="button" class="btn" id="ckToday">Record today's balances</button>
+      <button type="button" class="btn" id="ckToday" aria-expanded="false" aria-controls="ckNow">Update my balances</button>
       <span class="plansave"><input id="planName" maxlength="80" placeholder="Name, e.g. Buy 2028" aria-label="Name for the saved plan"><button type="button" class="btn" id="planSave">Save this plan</button></span>
     </div>
+    <div id="ckNow" class="cknow" hidden></div>
     <details class="ckadd"><summary>Add a check-in for another date</summary><div id="ckForm"></div></details>
     <p class="note" id="trackMsg" aria-live="polite"></p>
     <div class="keys" id="keys4"></div>

@@ -1,18 +1,33 @@
 // "Plan vs. reality": record check-ins, save plans, and compare them in a chart and a table.
 import type { ECharts } from 'echarts';
 import type { RunResult } from '../engine';
-import { dayOf } from '../engine';
-import { axisFmt, esc, fmtDate, inputToEngine, parseDate, parseNumber, unitSymbol, type View } from './format';
-import { S, save } from './state';
-import { MAX_PLANS, addPlan, checkInFromInputs, checkInNetWorth, newId, planFromRun, planPointDay, planValueAt, upsertCheckIn, type CheckIn } from './tracking';
+import { dayOf, yearsBetween } from '../engine';
+import { axisFmt, esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate, parseNumber, unitSymbol, type View } from './format';
+import { S, pushHistory, save } from './state';
+import { MAX_PLANS, addPlan, balancesToday, checkInFromInputs, checkInNetWorth, newId, planFromRun, planPointDay, planValueAt, trackVerdict, uniquePlanName, upsertCheckIn, type CheckIn, type Track } from './tracking';
 import { FONT, moneyAxis, palette, type Option } from './charts/theme';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const msg = (t: string) => { byId('trackMsg').textContent = t; };
+/** The tracking data before the last delete, for its Undo button. */
+let undoTrack: Track | null = null;
+const deleted = (what: string) => { byId('trackMsg').innerHTML = `Deleted ${esc(what)}. <button type="button" class="btn small" data-tr="undodel">Undo</button>`; };
 
 const CK_FIELDS: [keyof CheckIn, string][] = [
   ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Free account'], ['pension', 'Pension'], ['home', 'Homes (value)'], ['debt', 'Loans'],
 ];
+
+const NOW_FIELDS: ['cash' | 'ask' | 'depot' | 'pension', string][] = [['cash', 'Cash'], ['ask', 'Tax-advantaged account (ASK)'], ['depot', 'Free investment account'], ['pension', 'Pension']];
+
+/** "Update my balances": today's balances, prefilled from the form. Homes come from their cards. */
+function renderNowForm(): void {
+  const u = unitSymbol(S.cur), b = balancesToday(S.inp);
+  const fields = NOW_FIELDS.filter(([k]) => k !== 'ask' || S.inp.ask > 0 || S.inp.taxSystem === 'dk' || S.inp.taxSystem === 'us');
+  byId('ckNow').innerHTML = `<p class="note">Your balances today, ${fmtDate(S.inp.startDate)}. Saving records a check-in and updates the same fields in the form.</p>
+    <div class="ckgrid">${fields.map(([k, n]) => `<label>${n} (${u})<input id="now_${k}" inputmode="decimal" value="${esc(formatInput(S.inp[k], 'money', S.cur, S.inp.eurDkk))}"></label>`).join('')}</div>
+    ${b.home ? `<p class="note">Homes: ${esc(fmtMoney(b.home, S.cur, S.inp.eurDkk))} value, ${esc(fmtMoney(b.debt, S.cur, S.inp.eurDkk))} loans, from the home cards under Housing.</p>` : ''}
+    <div class="btns"><button type="button" class="btn" id="ckNowSave">Save today's balances</button></div>`;
+}
 
 /** The "another date" form, in the display currency. */
 export function renderCheckInForm(): void {
@@ -27,13 +42,31 @@ export function renderCheckInForm(): void {
 /** Handles the card's buttons. Returns true when the tracking data changed. */
 export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsChange: () => void): boolean {
   if (t.id === 'ckToday') {
+    const box = byId('ckNow'), open = box.hidden;
+    box.hidden = !open; t.setAttribute('aria-expanded', String(open));
+    if (open) renderNowForm();
+    return false;
+  }
+  if (t.id === 'ckNowSave') {
+    const next = { ...S.inp };
+    for (const [k, n] of NOW_FIELDS) {
+      const text = byId<HTMLInputElement>(`now_${k}`).value.trim();
+      const x = text === '' ? 0 : parseNumber(text, 'money');
+      if (!Number.isFinite(x) || x < 0) { msg(`Enter a number for ${n}.`); return false; }
+      next[k] = inputToEngine(x, 'money', S.cur, S.inp.eurDkk);
+    }
+    // one step: the form's balances become today's, and today's check-in records them
+    pushHistory();
+    S.inp = next;
     S.track = upsertCheckIn(S.track, checkInFromInputs(S.inp, newId()));
-    save(); msg(`Recorded the balances in the form as of today, ${fmtDate(S.inp.startDate)}.`);
+    save(); afterInputsChange();
+    byId('ckNow').hidden = true; byId('ckToday').setAttribute('aria-expanded', 'false');
+    msg(`Recorded your balances of today, ${fmtDate(S.inp.startDate)}, and put them in the form (Undo brings the old ones back).`);
     return true;
   }
   if (t.id === 'planSave') {
     if (!res) return false;
-    const box = byId<HTMLInputElement>('planName'), name = box.value.trim() || `Plan of ${fmtDate(S.inp.startDate)}`;
+    const box = byId<HTMLInputElement>('planName'), name = uniquePlanName(S.track, (box.value.trim() || `Plan of ${fmtDate(S.inp.startDate)}`).slice(0, 80));
     const next = addPlan(S.track, planFromRun(name.slice(0, 80), res, newId()));
     if (!next) { msg(`You can keep up to ${MAX_PLANS} saved plans. Delete one first.`); return false; }
     S.track = next; box.value = ''; save(); msg(`Saved "${name}". Record check-ins over the coming months to see how it turns out.`);
@@ -50,14 +83,25 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
       if (!Number.isFinite(v) || v < 0) { msg(`Enter a number for ${n}.`); return false; }
       (c[k] as number) = inputToEngine(v, 'money', S.cur, S.inp.eurDkk);
     }
-    S.track = upsertCheckIn(S.track, c); save(); renderCheckInForm(); msg(`Added the check-in of ${fmtDate(date)}.`);
+    S.track = upsertCheckIn(S.track, c); save(); renderCheckInForm();
+    const det = byId('ckForm').closest('details'); if (det) det.open = false;
+    msg(`Added the check-in of ${fmtDate(date)}.`);
     return true;
   }
   const act = t.closest<HTMLElement>('[data-tr]');
   if (!act) return false;
   const id = act.dataset.id!;
-  if (act.dataset.tr === 'delck') { S.track = { ...S.track, checkins: S.track.checkins.filter(c => c.id !== id) }; save(); return true; }
-  if (act.dataset.tr === 'delplan') { S.track = { ...S.track, plans: S.track.plans.filter(p => p.id !== id) }; save(); return true; }
+  if (act.dataset.tr === 'undodel') { if (!undoTrack) return false; S.track = undoTrack; undoTrack = null; save(); msg('Brought it back.'); return true; }
+  if (act.dataset.tr === 'delck') {
+    const c = S.track.checkins.find(x => x.id === id);
+    undoTrack = S.track; S.track = { ...S.track, checkins: S.track.checkins.filter(x => x.id !== id) }; save();
+    deleted(c ? `the check-in of ${fmtDate(c.date)}` : 'the check-in'); return true;
+  }
+  if (act.dataset.tr === 'delplan') {
+    const p = S.track.plans.find(x => x.id === id);
+    undoTrack = S.track; S.track = { ...S.track, plans: S.track.plans.filter(x => x.id !== id) }; save();
+    deleted(p ? `"${p.name}"` : 'the plan'); return true;
+  }
   if (act.dataset.tr === 'loadplan') {
     const p = S.track.plans.find(x => x.id === id);
     if (!p) return false;
@@ -88,13 +132,21 @@ export function renderTrack(chart: ECharts, v: View): void {
     }).join('');
     return `<tr><td>${fmtDate(c.date)}${c.note ? `<br><span class="note">${esc(c.note)}</span>` : ''}</td><td><b>${v.money(nw)}</b></td>${cells}<td><button type="button" class="btn small" data-tr="delck" data-id="${esc(c.id)}" aria-label="Delete the check-in of ${fmtDate(c.date)}">Delete</button></td></tr>`;
   }).join('');
-  const plans = PL.map(p => `<li><b>${esc(p.name)}</b>, saved ${fmtDate(p.savedOn)}: ${v.money(p.nw[0])} then, ${v.money(p.nw.at(-1)!)} projected at the end.
+  // the end value in the chosen basis: deflated by the plan's own inflation when in today's money
+  const endValue = (p: (typeof PL)[number]) => {
+    const x = p.nw.at(-1)!, yrs = yearsBetween(dayOf(p.start), planPointDay(p, p.nw.length - 1));
+    return v.real ? x / Math.pow(1 + p.inputs.inflation, yrs) : x;
+  };
+  const plans = PL.map(p => `<li><b>${esc(p.name)}</b>, saved ${fmtDate(p.savedOn)}: ${v.money(p.nw[0])} then → ${v.money(endValue(p))} projected at ${p.inputs.endAge} (${v.basisLabel}).
     <button type="button" class="btn small" data-tr="loadplan" data-id="${esc(p.id)}">Load its inputs</button>
     <button type="button" class="btn small" data-tr="delplan" data-id="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">Delete</button></li>`).join('');
-  byId('trackTable').innerHTML = empty
+  const tv = trackVerdict(S.track);
+  const verdict = tv ? `<p class="trackverdict">On ${fmtDate(tv.date)} you had <b>${v.money(tv.nw)}</b>, <b class="${tv.diff >= 0 ? 'pos' : 'neg'}">${v.money(Math.abs(tv.diff))} ${tv.diff >= 0 ? 'ahead of' : 'behind'}</b> "${esc(tv.plan)}" (${v.money(tv.projected)} projected for that day).</p>`
+    : CK.length && PL.length ? '<p class="note">No saved plan covers your latest check-in yet: save a plan, then record check-ins after it.</p>' : '';
+  byId('trackTable').innerHTML = verdict + (empty
     ? '<p class="note">Nothing recorded yet. Every month or two, update the balances in the form and press "Record today\'s balances"; save the plan you follow so you can see later how reality compares.</p>'
     : `${CK.length ? `<div class="scroll"><table><thead><tr><th>Check-in</th><th>Net worth</th>${PL.map(p => `<th>${esc(p.name)}: projected, difference</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
-       ${PL.length ? `<p class="note">Saved plans (${PL.length} of ${MAX_PLANS}):</p><ul class="check">${plans}</ul>` : ''}`;
+       ${PL.length ? `<p class="note">Saved plans (${PL.length} of ${MAX_PLANS}):</p><ul class="check">${plans}</ul>` : ''}`);
   if (empty) return;
 
   // chart: time axis from the earliest record to 3 years after today (or the last check-in)
@@ -104,7 +156,10 @@ export function renderTrack(chart: ECharts, v: View): void {
   const series: NonNullable<Option['series']> = PL.map((p, i) => {
     const data: [number, number][] = [];
     for (let k = 0; k < p.nw.length; k++) { const d = planPointDay(p, k); if (d > last) break; data.push([ms(d), p.nw[k] / v.rate]); }
-    return { name: p.name, type: 'line' as const, symbol: 'none', lineStyle: { width: 2, color: i < 5 ? C.s[i] : C.mute }, itemStyle: { color: i < 5 ? C.s[i] : C.mute }, data };
+    return {
+      name: p.name, type: 'line' as const, symbol: 'none', lineStyle: { width: 2, color: i < 5 ? C.s[i] : C.mute, type: i === 0 ? 'solid' as const : 'dashed' as const }, itemStyle: { color: i < 5 ? C.s[i] : C.mute }, data,
+      ...(i === 0 ? { markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dotted' as const }, label: { formatter: 'today', color: C.mute }, data: [{ xAxis: ms(dayOf(S.inp.startDate)) }] } } : {}),
+    };
   });
   if (CK.length) series.push({
     name: 'Your check-ins', type: 'scatter' as const, symbolSize: 10, itemStyle: { color: C.ink, borderColor: C.bg, borderWidth: 2 },
@@ -121,7 +176,7 @@ export function renderTrack(chart: ECharts, v: View): void {
       },
     },
     xAxis: { type: 'time', min: ms(first), max: ms(last), axisLine: { lineStyle: { color: C.rule } }, axisLabel: { color: C.mute, hideOverlap: true }, splitLine: { show: false } },
-    yAxis: moneyAxis(C, axisFmt),
+    yAxis: { ...moneyAxis(C, axisFmt), scale: true },
     series,
   };
   chart.setOption(opt, true);

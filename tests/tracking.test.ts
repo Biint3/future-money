@@ -4,7 +4,7 @@ import { sanitizeInputs } from '../src/ui/schema';
 import { sanitizeSaved } from '../src/ui/state';
 import {
   MAX_PLANS, addPlan, balancesToday, checkInFromInputs, checkInNetWorth, emptyTrack, newerCopy, planFromRun,
-  planPointDay, planValueAt, sanitizeTrack, upsertCheckIn, type CheckIn, type SavedPlan,
+  planPointDay, planValueAt, sanitizeTrack, trackVerdict, uniquePlanName, upsertCheckIn, type CheckIn, type SavedPlan,
 } from '../src/ui/tracking';
 import { dayOf } from '../src/engine';
 
@@ -46,6 +46,24 @@ describe('saved plan points', () => {
     expect(p.nw[0]).toBe(Math.round(res.points[0].netWorth));
     expect(planValueAt(p, res.points[5].date)).toBe(Math.round(res.points[5].netWorth));
     expect(() => planFromRun('x', run(base()), 'id')).toThrow();
+  });
+});
+
+describe('verdict', () => {
+  it('compares the latest check-in with the latest plan saved before it, linearly between points', () => {
+    // plan A: 100 on 01.01, 200 on 01.02 → 16.01 is 15 of 31 days on: 100 + 100 × 15/31
+    const A = plan('2027-01-01', [100, 200, 300], 'A'), B = { ...plan('2026-12-01', [50, 60, 70, 80], 'B'), savedOn: '2027-01-20' };
+    const v = trackVerdict({ checkins: [ck('2027-01-01', 90), ck('2027-01-16', 180)], plans: [A, B] })!;
+    expect(v.plan).toBe('A');
+    expect(v.projected).toBeCloseTo(100 + 100 * 15 / 31, 9);
+    expect(v.diff).toBeCloseTo(180 - (100 + 100 * 15 / 31), 9);
+    expect(trackVerdict({ checkins: [], plans: [A] })).toBeNull();
+    expect(trackVerdict({ checkins: [ck('2026-06-01', 1)], plans: [A] })).toBeNull();
+  });
+  it('gives repeated plan names a number', () => {
+    const t = { checkins: [], plans: [plan('2027-01-01', [1], 'Plan of 05.12.2026'), plan('2027-01-01', [1], 'Plan of 05.12.2026 (2)')] };
+    expect(uniquePlanName(t, 'Plan of 05.12.2026')).toBe('Plan of 05.12.2026 (3)');
+    expect(uniquePlanName(t, 'Buy 2028')).toBe('Buy 2028');
   });
 });
 

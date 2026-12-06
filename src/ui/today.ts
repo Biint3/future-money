@@ -24,18 +24,24 @@ export function renderToday(I: Inputs, v: View): void {
   const row = (name: string, x: number, sw: number | null, cls = '') => Math.abs(x) < 0.5 && !cls ? '' :
     `<tr${cls ? ` class="${cls}"` : ''}><td>${sw ? `<i class="sw" style="background:var(--s${sw})"></i>` : ''}${name}</td><td>${x < 0 ? '−' : ''}${esc(v.money(Math.abs(x)))}</td></tr>`;
   const homes = I.homes.filter(h => h.ownedNow).length;
+  const shown = parts.filter(p => p[1] > 0);
+  const sep = '\u2002·\u2002';
+  // one line of figures, the bar with direct labels, and the full table on request
+  const figures = [
+    `<b class="big">${esc(v.money(total))}</b> net worth on ${fmtDate(I.startDate)}`,
+    `<b>${esc(v.money(liquid))}</b> liquid (cash and investments you can sell)`,
+    b.pension ? `<b>${esc(v.money(b.pension))}</b> in pension (locked until payout)` : '',
+    homes ? `<b>${esc(v.money(equity))}</b> home equity (${esc(v.money(b.home))} home − ${esc(v.money(b.debt))} loans)` : '',
+  ].filter(Boolean);
   byId('todayBody').innerHTML = `
-    <div class="todaytop">
-      <div class="kpi"><b>${esc(v.money(total))}</b><span>Net worth on ${fmtDate(I.startDate)}</span></div>
-      <div class="kpi"><b>${esc(v.money(liquid))}</b><span>Liquid: cash and investments you can sell</span></div>
-      <div class="kpi"><b>${esc(v.money(b.pension))}</b><span>In pension (locked until payout)</span></div>
-      ${homes ? `<div class="kpi"><b>${equity < 0 ? '−' : ''}${esc(v.money(Math.abs(equity)))}</b><span>Home equity: value minus loans</span></div>` : ''}
-    </div>
+    <p class="todayline">${figures.join(sep)}</p>
     ${bar}
+    ${shown.length ? `<p class="nwkeys">${shown.map(([n, x, i]) => `<span><i style="background:var(--s${i})"></i>${esc(n)} ${Math.round(x / pos * 100)}%</span>`).join('')}</p>` : ''}
+    <details class="todaymore"><summary>Show the breakdown</summary>
     <table class="today"><tbody>
       ${row('Cash', b.cash, 1)}${wrapperLabel(I.taxSystem) || b.ask ? row(wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account', b.ask, 2) : ''}${row('Free investment account', b.depot, 3)}${row('Pension', b.pension, 4)}
       ${homes ? row(`${homes === 1 ? 'Home' : `${homes} homes`}, today's value`, b.home, null) + row('Mortgage and bank loans', -b.debt, null) + row('Home equity', equity, 5) : ''}
       ${row('Net worth', total, null, 'tot')}
-    </tbody></table>
+    </tbody></table></details>
     ${total === 0 ? '<p class="note">Enter your balances under "Savings &amp; investing" (and any home you own under Housing) to see where you stand.</p>' : ''}`;
 }
