@@ -27,7 +27,7 @@ import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
 import { earliestStop, guardrailLine } from './stopWork';
 import { chartPng, pngName } from './png';
-import { eventInfo } from './eventInfo';
+import { editTarget, eventInfo } from './eventInfo';
 import { renderWaterfall, waterfallKeys } from './charts/waterfall';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
@@ -258,8 +258,13 @@ function renderEvInfo(): void {
     const alt = info.alt ? `<div class="tblwrap"><table class="cmptab evtab"><caption class="evcmp">${cap}:</caption><thead><tr><th scope="col"><span class="sr">Figure</span></th><th scope="col">This plan</th><th scope="col">${esc(info.alt.label[0].toUpperCase() + info.alt.label.slice(1))}</th><th scope="col">Difference</th></tr></thead><tbody>
       ${info.alt.diff.map(r => `<tr><th scope="row">${esc(r.label)}</th><td>${val(r.a, r.kind, r.naA)}</td><td>${val(r.b, r.kind, r.naB)}</td><td>${diffCell(r)}</td></tr>`).join('')}
       <tr><th scope="row">Money lasts</th><td>${lasts(info.alt.lastsA)}</td><td>${lasts(info.alt.lastsB)}</td><td>${info.alt.lastsA === info.alt.lastsB ? 'same' : ''}</td></tr></tbody></table></div>` : '';
-    return `<section class="evcard" aria-label="${esc(eventText(e))}"><h3><span class="evnum">${num}</span> ${esc(eventText(e))} <span class="evwhen">${fmtDate(e.date)}, age ${Math.floor(e.age)}</span></h3><ul>${facts}</ul>${alt}</section>`;
-  }).join('') + '<button type="button" class="btn small" id="evClose">Close</button>';
+    const target = editTarget(res.inputs, e);
+    const edit = target ? `<button type="button" class="btn small" data-edit="${target}">Edit this</button>` : '';
+    return `<section class="evcard" aria-label="${esc(eventText(e))}"><h3><span class="evnum">${num}</span> ${esc(eventText(e))} <span class="evwhen">${fmtDate(e.date)}, age ${Math.floor(e.age)}</span></h3><ul>${facts}</ul>${alt}${edit ? `<p class="evedit">${edit}</p>` : ''}</section>`;
+  }).join('') + `<div class="evnav">${evs.length === 1 ? (() => {
+    const n = res.events.indexOf(evs[0]), N = res.events.length;
+    return `<button type="button" class="btn small" data-evstep="${n - 1}"${n === 0 ? ' disabled' : ''}>‹ Previous event</button><button type="button" class="btn small" data-evstep="${n + 1}"${n === N - 1 ? ' disabled' : ''}>Next event ›</button>`;
+  })() : ''}<button type="button" class="btn small" id="evClose">Close</button></div>`;
   box.hidden = false;
 }
 function openEvents(ks: number[], from: HTMLElement | null = null): void {
@@ -279,7 +284,29 @@ function closeEvents(): void {
   evFrom = null;
 }
 byId('ev1').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ev]'); if (b) openEvents([+b.dataset.ev!], b); });
-byId('evInfo').addEventListener('click', e => { if ((e.target as HTMLElement).id === 'evClose') closeEvents(); });
+byId('evInfo').addEventListener('click', e => {
+  const t = e.target as HTMLElement;
+  if (t.id === 'evClose') { closeEvents(); return; }
+  const step = t.closest<HTMLElement>('[data-evstep]');
+  if (step) {
+    // keep keyboard focus on the same arrow in the redrawn panel (or the other one at the ends)
+    const k = +step.dataset.evstep!, fwd = step.textContent!.startsWith('Next');
+    openEvents([k], evButton(String(k)));
+    const [a, b] = [...byId('evInfo').querySelectorAll<HTMLButtonElement>('[data-evstep]')];
+    const want = fwd ? b : a, other = fwd ? a : b;
+    (want && !want.disabled ? want : other)?.focus();
+    return;
+  }
+  const ed = t.closest<HTMLElement>('[data-edit]');
+  if (ed) {
+    const el = byId(ed.dataset.edit!);
+    if (!el) return;
+    // open the form section and any closed part of a card around it
+    for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (el.matches('input, select') ? el : el.querySelector<HTMLElement>('input, select'))?.focus({ preventScroll: true });
+  }
+});
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !evOpen.length) return;
   const t = e.target as HTMLElement;

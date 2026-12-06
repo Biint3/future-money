@@ -42,3 +42,19 @@ describe('event consequences', () => {
     expect(info.alt!.diff[0].b).toBeCloseTo(at({ ...J, career: [] }, J.retireAge), 4);
   });
 });
+
+import { editTarget } from '../src/ui/eventInfo';
+describe('edit this', () => {
+  const ex: Inputs = { ...EXAMPLE_DEFAULTS, startDate: '2027-01-01' };
+  const target = (I: Inputs, k: string) => { const r = run(I), e = r.events.find(x => x.kind === k)!; return editTarget(r.inputs, e); };
+  it('points each event at its control', () => {
+    expect(target(ex, 'buy')).toBe('h0_buyDate');
+    expect(target(ex, 'retire')).toBe('f_retireAge');
+    expect(target(ex, 'payout')).toBe('f_payoutAge');
+    expect(target({ ...ex, children: ['2030-05-01'] }, 'child')).toBe('k0');
+  });
+  it('finds the career card of a job change', () => {
+    const I: Inputs = { ...ex, career: [{ ...CAREER_DEFAULTS, kind: 'job', name: 'New job', from: '2030-01-01' }] };
+    expect(target(I, 'job')).toBe('c0_card');
+  });
+});

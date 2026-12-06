@@ -22,10 +22,27 @@ const yearBefore = (res: RunResult, date: string) => res.years.find(r => r.year 
 const f = (text: string, ...amounts: Amount[]): Fact => ({ text, amounts });
 
 /** The career step behind a job, break or move event: the one that starts that day. */
-function stepAt(I: Inputs, e: PlanEvent): number {
+export function stepAt(I: Inputs, e: PlanEvent): number {
   const d = dayOf(e.date);
   return I.career.findIndex(c => (e.kind === 'move' ? c.kind === 'move' || (c.kind === 'job' && !!c.country) : e.kind === 'break' ? c.kind === 'break' : c.kind === 'job')
     && Math.max(dayOf(I.startDate), dayOf(c.from)) === d && (e.kind === 'move' || c.name === e.name));
+}
+
+/** The form control behind an event, for "Edit this": a home's date, a career card, an age field. */
+export function editTarget(I: Inputs, e: PlanEvent): string | null {
+  const home = I.homes.findIndex(h => h.name === e.name);
+  switch (e.kind) {
+    case 'buy': return home >= 0 ? `h${home}_buyDate` : null;
+    case 'sell': return home >= 0 ? `h${home}_sellDate` : null;
+    case 'refi': return home >= 0 ? `h${home}_refiDate` : null;
+    case 'job': case 'break': case 'move': { const k = stepAt(I, e); return k >= 0 ? `c${k}_card` : null; }
+    case 'retire': return 'f_retireAge';
+    case 'partner': return 'f_partnerRetireAge';
+    case 'payout': return 'f_payoutAge';
+    case 'state': return 'f_statePensionAge';
+    case 'child': { const i = +e.name.replace(/\D/g, '') - 1; return i >= 0 && i < I.children.length ? `k${i}` : null; }
+  }
+  return null;
 }
 
 export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo {
