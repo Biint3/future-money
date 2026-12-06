@@ -12,7 +12,7 @@ export const HOME_DEFAULTS: Home = {
   price: 3500000, basis: 0, downPct: 0.05, mortgagePct: 0.8, mortgageDebt: 0, bankDebt: 0,
   mortgageRate: 0.04, bidrag: 0.008, mortgageTerm: 30, ioYears: 0,
   rateType: 'fixed', resetYears: 5, rateLater: 0.035, refi: false, refiDate: '2032-01-01', refiRate: 0.03, refiCost: 15000, bankRate: 0.06, bankTerm: 15,
-  appreciation: 0.025, ownerCosts: 3500, utilities: 1200, maintenance: 0.005, landShare: 0.2, grundPromille: 5.1,
+  appreciation: 0.025, ownerCosts: 3500, utilities: 1200, maintenance: 0.005, landShare: 0.2, grundPromille: 5.1, evsYear: 0, grundYear: 0,
   otherClosing: 40000, sell: false, sellDate: '2060-01-01', sellCostPct: 0.02, rentIncome: 0,
 };
 

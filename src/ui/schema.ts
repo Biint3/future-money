@@ -266,11 +266,13 @@ export const HOME_SECTIONS: HomeSection[] = [
     hNum('bankTerm', h => (h.ownedNow ? 'Bank loan years left' : 'Bank loan term (years)'), 'int', 1, 40),
   ] },
   { id: 'running', title: 'Running costs', fields: [
-    hNum('ownerCosts', h => (dkH(h) ? 'Fællesudgifter (association charges) + insurance per month' : 'Association charges + insurance per month'), 'money', 0, M),
+    { ...hNum('ownerCosts', h => (dkH(h) ? 'Fællesudgifter (association charges) + insurance per month' : 'Association charges + insurance per month'), 'money', 0, M), help: h => (dkH(h) ? "From a sales prospectus: the ejerudgift's fællesudgifter (and rottebekæmpelse, renovation) a year ÷ 12, plus your insurance. Its property taxes go in the fields below." : '') },
     hNum('utilities', 'Utilities per month', 'money', 0, M),
     hNum('maintenance', 'Maintenance per year (of value)', 'pct', 0, 0.1),
-    hNum('landShare', 'Land share of value', 'pct', 0, 1, dkH),
-    hNum('grundPromille', 'Grundskyld (land tax) ‰ of land value', 'num', 0, 40, dkH),
+    { ...hNum('evsYear', 'Ejendomsværdiskat (property value tax) per year, from the sales prospectus', 'money', 0, 10 * M, h => dkH(h) && h.use !== 'rental'), help: 'As the prospectus gives it (ejerudgift, 1. år). Leave 0 to work it out from the price: 0,51% of 80% of it, more above the threshold. The prospectus uses the public valuation, often well below the price.' },
+    { ...hNum('grundYear', 'Grundskyld (land tax) per year, from the sales prospectus', 'money', 0, 10 * M, dkH), help: 'Leave 0 to work it out from the land share and the municipality\'s rate below.' },
+    hNum('landShare', 'Land share of value', 'pct', 0, 1, h => dkH(h) && !(h.grundYear > 0)),
+    hNum('grundPromille', 'Grundskyld (land tax) ‰ of land value', 'num', 0, 40, h => dkH(h) && !(h.grundYear > 0)),
   ] },
   { id: 'costs', title: 'Buying & selling costs', fields: [
     hNum('otherClosing', 'Other buying costs (lawyer, fees), today\'s money', 'money', 0, 10 * M, bought),

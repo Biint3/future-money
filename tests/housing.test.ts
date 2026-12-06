@@ -140,3 +140,21 @@ describe('home value growth', () => {
     expect(last.home / last.deflator).toBeCloseTo(3_000_000, 4);
   });
 });
+
+describe('property taxes from a sales prospectus', () => {
+  it('the amounts given replace the ones worked out from the price', () => {
+    // 3.350.000 kr: worked out, 0,51% of 80% = 13.668 kr; the prospectus (public valuation) says 7.956 and 5.349
+    const y = go([H({ price: 3_350_000, evsYear: 7_956, grundYear: 5_349 })]).years[0].homes[0];
+    expect(y.evs).toBeCloseTo(7_956, 6);
+    expect(y.grund).toBeCloseTo(5_349, 6);
+    expect(go([H({ price: 3_350_000 })]).years[0].homes[0].evs).toBeCloseTo(evs(3_350_000), 6);
+  });
+  it('they follow the value: 10% higher two years on after 5% a year', () => {
+    const Y = go([H({ price: 3_350_000, evsYear: 8_000, grundYear: 5_000, appreciation: 0.05 })]).years;
+    expect(Y[2].homes[0].evs).toBeCloseTo(8_000 * 1.05 ** 2, 0);
+    expect(Y[2].homes[0].grund).toBeCloseTo(5_000 * 1.05 ** 2, 0);
+  });
+  it('a let home pays no ejendomsværdiskat even with an amount given', () => {
+    expect(go([H({ use: 'rental', evsYear: 8_000 })]).years[0].homes[0].evs).toBe(0);
+  });
+});
