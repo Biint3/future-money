@@ -11,9 +11,10 @@ export interface Milestones {
  */
 export function fiAgeOf(res: RunResult): number | null {
   const I = res.inputs;
-  // a short first year's flows are scaled up to a whole year
+  // a short first year's flows are scaled up to a whole year; a partner's costs once you live together
+  const own = I.living * 12 + I.yearly, theirs = (I.partnerLiving ?? 0) * 12 + (I.partnerYearly ?? 0);
   const fi = res.years.find(r => (r.ask + r.depot) * I.swr
-    >= (I.living * 12 + I.yearly) * r.priceIndex * I.retireSpend + (r.housing - r.principalPaid - r.rentalIncome) * 12 / Math.max(r.months, 1e-9));
+    >= (own + (r.partnerLiving > 0 ? theirs : 0)) * r.priceIndex * I.retireSpend + (r.housing - r.principalPaid - r.rentalIncome) * 12 / Math.max(r.months, 1e-9));
   return fi ? fi.age : null;
 }
 

@@ -1,4 +1,4 @@
-import type { HomeIncome, IncomeTaxContext, TaxSystem } from '../../types';
+import type { HomeIncome, IncomeTaxContext, IncomeTaxResult, TaxSystem } from '../../types';
 import { progressive } from '../brackets';
 import { CH_2026 as R } from './rates-2026';
 
@@ -29,14 +29,22 @@ export function chImputedRent(h: HomeIncome | undefined, year: number): number {
   return (h.ownHere + h.holidayHere) * R.eigenmietwert * (1 - R.maintenanceFlat);
 }
 
-/** Zürich wealth tax in francs on net wealth `net`, bounds scaled by `s`, times the Steuerfuss. */
-export function chWealthTax(net: number, mult: number, s = 1): number {
-  return net > 0 ? progressive(net, R.wealth, s) * mult : 0;
+/** Zürich wealth tax in francs on net wealth `net`, bounds scaled by `s`, times the Steuerfuss; a married couple's on their tariff. */
+export function chWealthTax(net: number, mult: number, s = 1, married = false): number {
+  return net > 0 ? progressive(net, married ? R.wealthMarried : R.wealth, s) * mult : 0;
 }
 
-/** Federal direct tax on taxable income `x` with bounds scaled by `s`. */
-export function chFederal(x: number, s: number): number {
+/** Federal direct tax on taxable income `x` with bounds scaled by `s`; a married couple's on the married tariff. */
+export function chFederal(x: number, s: number, married = false): number {
+  if (married) return x >= R.federalMarriedTopFrom * s ? R.federalTopAvg * x : progressive(x, R.federalMarried, s);
   return x >= R.federalTopFrom * s ? R.federalTopAvg * x : progressive(x, R.federal, s);
+}
+
+/** The two-earner deductions in francs on the lower of two earned incomes: federal and Zürich. */
+export function chTwoEarner(lower: number, s = 1): { federal: number; zurich: number } {
+  if (lower <= 0) return { federal: 0, zurich: 0 };
+  const t = R.federalTwoEarner;
+  return { federal: Math.min(lower, Math.max(t.min * s, Math.min(t.max * s, t.share * lower))), zurich: Math.min(lower, R.zurichTwoEarner * s) };
 }
 
 /**
@@ -46,6 +54,30 @@ export function chFederal(x: number, s: number): number {
  */
 export function makeCH(o: { fx: number; mult: number }): TaxSystem {
   const fx = o.fx;
+  /** One person's tax, or a married couple's together. */
+  const calc = (cs: IncomeTaxContext[]): IncomeTaxResult => {
+    const c = cs[0], s = fx * c.f, year = c.year ?? R.baseYear, married = cs.length > 1;
+    let social = 0, earned = 0, income = 0, rental = 0, imputed = 0, nki = 0, letInterest = 0;
+    const work: number[] = [];
+    for (const p of cs) {
+      const gross = p.salary + (p.pensionOwn ?? 0);
+      const soc = gross > 0 ? R.ahv * gross + R.alv * Math.min(gross, R.alvCap * s) + R.nbu * Math.min(gross, R.nbuCap * s) : 0;
+      social += soc; work.push(Math.max(0, p.salary - soc)); earned += p.salary - soc;
+      income += p.pensionPay + p.statePension;
+      // homes in Switzerland you use yourself: their imputed rent is income until 2028
+      imputed += chImputedRent(p.homes, year); rental += p.rentalIncome ?? 0; nki += p.nki; letInterest += p.homes?.letInterest ?? 0;
+    }
+    // net interest paid: deductible up to investment income + 50.000 (one return) until 2028; from 2029 only the let homes' share
+    const paid = Math.max(0, -nki);
+    const deductible = year < R.eigenmietwertEnds ? Math.min(paid, imputed + Math.max(0, rental) + R.interestCapExtra * fx) : Math.min(paid, letInterest);
+    const capital = nki >= 0 ? nki : -deductible;
+    const taxable = Math.max(0, earned + income + rental + imputed + capital);
+    const two = married ? chTwoEarner(Math.min(...work), s) : { federal: 0, zurich: 0 };
+    const fedBase = Math.max(0, taxable - two.federal - (married ? R.federalMarriedDeduction * s : 0)), zhBase = Math.max(0, taxable - two.zurich);
+    const federal = chFederal(fedBase, s, married);
+    const canton = progressive(zhBase, married ? R.zurichMarried : R.zurich, s) * o.mult;
+    return { total: social + federal + canton, am: social, kommune: canton, state: federal, pi: taxable };
+  };
   return {
     id: 'ch',
     name: 'Switzerland, Zürich (2026 rules)',
@@ -55,21 +87,11 @@ export function makeCH(o: { fx: number; mult: number }): TaxSystem {
 
     imputesHomes: true,
 
-    incomeTax(c: IncomeTaxContext) {
-      const s = fx * c.f, year = c.year ?? R.baseYear;
-      const own = c.pensionOwn ?? 0, gross = c.salary + own;
-      const social = gross > 0 ? R.ahv * gross + R.alv * Math.min(gross, R.alvCap * s) + R.nbu * Math.min(gross, R.nbuCap * s) : 0;
-      // homes in Switzerland you use yourself: their imputed rent is income until 2028
-      const imputed = chImputedRent(c.homes, year), rental = c.rentalIncome ?? 0;
-      // net interest paid: deductible up to investment income + 50.000 until 2028; from 2029 only the let homes' share
-      const paid = Math.max(0, -c.nki);
-      const deductible = year < R.eigenmietwertEnds ? Math.min(paid, imputed + Math.max(0, rental) + R.interestCapExtra * fx) : Math.min(paid, c.homes?.letInterest ?? 0);
-      const capital = c.nki >= 0 ? c.nki : -deductible;
-      const taxable = Math.max(0, c.salary - social + c.pensionPay + c.statePension + rental + imputed + capital);
-      const federal = chFederal(taxable, s);
-      const canton = progressive(taxable, R.zurich, s) * o.mult;
-      return { total: social + federal + canton, am: social, kommune: canton, state: federal, pi: taxable };
-    },
+    incomeTax: c => calc([c]),
+    // a married couple: one return on their incomes together, the married tariffs, the two-earner deductions (DBG
+    // art. 9, StG ZH § 7). Individual taxation is law from 2032 (vote of 8 March 2026), not yet modelled.
+    couple: { optional: false, tax: (a, b) => calc([a, b]) },
+    wealthJoint: true,
     shareIncomeTax: () => 0,
     wrapperTax: () => 0,
     wrapperCap: () => ({ cap: 0, basis: 'value' }),
@@ -91,7 +113,7 @@ export function makeCH(o: { fx: number; mult: number }): TaxSystem {
     wealthTax(w) {
       const s = fx * w.f;
       const homes = w.homes.filter(h => h.here).reduce((t, h) => t + h.value * R.homeTaxValue - h.debt, 0);
-      const t = chWealthTax(Math.max(0, w.financial + homes) / s, o.mult) * s;
+      const t = chWealthTax(Math.max(0, w.financial + homes) / s, o.mult, 1, !!w.married) * s;
       return { wealth: t, solidarity: 0, full: t };
     },
   };

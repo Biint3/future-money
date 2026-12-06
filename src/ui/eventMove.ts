@@ -39,6 +39,7 @@ export function moveEdges(I: Inputs, e: PlanEvent): Edge[] {
     case 'job': case 'move': { const c = I.career[stepAt(I, e)]; return c && c.from > today ? ['at'] : []; }
     case 'break': { const c = I.career[stepAt(I, e)]; return c && c.from > today ? ['from', 'to', 'span'] : []; }
     case 'child': { const i = childOf(I, e); return i >= 0 && I.children[i] > today ? ['at'] : []; }
+    case 'together': return I.partnerFrom > today ? ['at'] : [];
     default: return AGE[e.kind] ? ['at'] : [];
   }
 }
@@ -111,6 +112,11 @@ export function moveEvent(I: Inputs, e: PlanEvent, edge: Edge, day: number): Mov
       // the job you go back to after the break starts the day it ends
       if (t !== to) out.career.forEach((j, i) => { if (i !== k && j.kind === 'job' && j.from === I.career[k].to) j.from = isoOf(t); });
       return { inputs: out, day: edge === 'to' ? t : f, days: [f, t], text: `${c.name}: ${fmtDate(isoOf(f))} to ${fmtDate(isoOf(t))}`, where: `${fmtDate(isoOf(f))}–${fmtDate(isoOf(t))}` };
+    }
+    case 'together': {
+      const d = clamp(day, lo, hi);
+      out.partnerFrom = isoOf(d);
+      return { inputs: out, day: d, days: [d], text: `Move in together on ${fmtDate(isoOf(d))}`, where: fmtDate(isoOf(d)) };
     }
     case 'child': {
       const d = clamp(day, lo, hi), i = childOf(I, e);

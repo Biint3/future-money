@@ -16,4 +16,12 @@ export const US_2026 = {
   rothCap: 7500,                               // IRA / Roth IRA contribution limit
   homeSaleExclusion: 250000,                   // §121, single; not indexed
   closingCosts: 0.03,                          // buyer, incl. lender fees: rule of thumb
+  /** Married filing jointly, 2026 (Rev. Proc. 2025-32); the long-term gains bounds [UNVERIFIED, secondary]. */
+  married: {
+    ordinary: [[24800, 0.10], [100800, 0.12], [211400, 0.22], [403550, 0.24], [512450, 0.32], [768700, 0.35], [Infinity, 0.37]],
+    stdDeduction: 32200,
+    ltcg: [[98900, 0], [613700, 0.15], [Infinity, 0.20]],
+    niitThreshold: 250000, addMedicareThreshold: 250000, // combined; not indexed
+    ssBenefit: { t1: 32000, t2: 44000, cap: 6000 },      // not indexed
+  },
 } as const;

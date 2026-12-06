@@ -3,8 +3,8 @@ import type { Inputs, YearRow } from '../engine';
 
 export interface SpendYear {
   year: number;
-  /** Living costs and yearly costs (as entered, grown by prices; cut in retirement), children's costs. */
-  living: number; yearly: number; kids: number;
+  /** Living costs and yearly costs (as entered, grown by prices; cut in retirement), children's costs, a partner's own costs. */
+  living: number; yearly: number; kids: number; partner: number;
   /** Rent, running costs, property taxes and loan interest. Loan repayments are left out (`repay`): they build equity. */
   housing: number; repay: number;
   total: number;
@@ -12,11 +12,11 @@ export interface SpendYear {
 
 /** One year's spending from its row (nominal DKK, as the engine has it). */
 export function spendingOf(r: YearRow, I: Inputs): SpendYear {
-  const kids = r.childCost ?? 0, base = Math.max(0, r.living - kids);
+  const kids = r.childCost ?? 0, partner = r.partnerLiving ?? 0, base = Math.max(0, r.living - kids - partner);
   // the row has living and yearly costs together: split them as entered
   const per = I.living * 12 + I.yearly, liv = per > 0 ? base * (I.living * 12) / per : 0;
   const housing = Math.max(0, r.housing - r.principalPaid);
-  return { year: r.year, living: liv, yearly: base - liv, kids, housing, repay: r.principalPaid, total: r.living + housing };
+  return { year: r.year, living: liv, yearly: base - liv, kids, partner, housing, repay: r.principalPaid, total: r.living + housing };
 }
 
 /** The first full year (today's year is only part of one), and the first full year retired, if the plan has one. */
@@ -34,7 +34,7 @@ export function spendingYears(Y: YearRow[], I: Inputs): { now: SpendYear | null;
 export function spendingHtml(s: { now: SpendYear | null; retired: SpendYear | null }, money: (x: number, year: number) => string, retireAge: number): string {
   if (!s.now) return '';
   const parts = (x: SpendYear) => [
-    ['living costs', x.living], ['yearly costs', x.yearly], ['children', x.kids], ['housing', x.housing],
+    [x.partner > 0.5 ? 'your living costs' : 'living costs', x.living], [x.partner > 0.5 ? 'your yearly costs' : 'yearly costs', x.yearly], ["your partner's costs", x.partner], ['children', x.kids], ['housing', x.housing],
   ].filter(([, v]) => (v as number) > 0.5).map(([n, v]) => `${n} ${money(v as number, x.year)}`).join(', ');
   const n = s.now, r = s.retired;
   const lines = [`<p><b>Spending in ${n.year}: ${money(n.total, n.year)}</b>${parts(n) ? `: ${parts(n)}` : ''}.</p>`];

@@ -25,6 +25,8 @@ export const ES_2026 = {
   savings: [[6000, 0.19], [50000, 0.21], [200000, 0.23], [300000, 0.27], [Infinity, 0.30]],
   /** State mínimo personal (art. 57 LIRPF): taxed at the scale's own rates and subtracted; more from 65, more again from 75. */
   minimo: { base: 5550, over65: 1150, over75: 1400 },
+  /** Tributación conjunta of a married couple: off the general base, then the savings base (art. 84.2.3º LIRPF). */
+  jointReduction: 3400,
   otrosGastos: 2000,        // flat deductible employment expense
   /** Reducción por rendimientos del trabajo (art. 20 LIRPF), on net work income RN; [UNVERIFIED for 2026] */
   red: { max: 7302, lo: 14852, mid: 17673.52, hi: 19747.50, slope1: 1.75, base2: 2364.34, slope2: 1.14, otherIncomeMax: 6500 },

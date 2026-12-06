@@ -11,7 +11,7 @@ export const SPECS: Spec[] = [
   { label: 'Stock return', low: '−1 point', high: '+1 point', set: (I, s) => ({ ...I, eqReturn: I.eqReturn + s * 0.01 }) },
   { label: 'Pension return', low: '−1 point', high: '+1 point', set: (I, s) => ({ ...I, penReturn: I.penReturn + s * 0.01 }) },
   { label: 'Salary growth', low: '−1 point', high: '+1 point', set: (I, s) => ({ ...I, salaryGrowth: I.salaryGrowth + s * 0.01, career: I.career.map(c => (c.kind === 'job' ? { ...c, growth: c.growth + s * 0.01 } : c)) }) },
-  { label: 'Living costs', low: '−10%', high: '+10%', set: (I, s) => ({ ...I, living: I.living * (1 + s * 0.1) }) },
+  { label: 'Living costs', low: '−10%', high: '+10%', set: (I, s) => ({ ...I, living: I.living * (1 + s * 0.1), partnerLiving: I.partnerLiving * (1 + s * 0.1) }) },
   { label: 'Inflation', low: '−1 point', high: '+1 point', set: (I, s) => ({ ...I, inflation: I.inflation + s * 0.01 }) },
   { label: 'Home price growth', low: '−1 point', high: '+1 point', set: (I, s) => homes(I, h => ({ appreciation: h.appreciation + s * 0.01 })), when: I => I.homes.length > 0 },
   { label: 'Mortgage rates', low: '−1 point', high: '+1 point', set: (I, s) => homes(I, h => ({ mortgageRate: h.mortgageRate + s * 0.01, rateLater: h.rateLater + s * 0.01, refiRate: h.refiRate + s * 0.01, bankRate: h.bankRate + s * 0.01 })), when: I => I.homes.some(h => h.mortgagePct > 0 || h.mortgageDebt > 0) },
