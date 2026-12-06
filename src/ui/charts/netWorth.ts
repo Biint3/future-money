@@ -115,7 +115,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const years = P.map(pointYear), span = zoomSpan(years);
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
-    grid: { left: 56, right: narrow ? 16 : cmp.length ? 170 : 96, top: 56, bottom: span <= 12 ? 78 : 62 },
+    grid: { left: 56, right: narrow ? 16 : cmp.length ? 170 : 128, top: 56, bottom: span <= 12 ? 78 : 62 },
     dataZoom: dataZoom(C, years, true, true, narrow),
     tooltip: {
       ...tooltipBase(C, v),
