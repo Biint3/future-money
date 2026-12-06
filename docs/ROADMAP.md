@@ -47,7 +47,7 @@
 ## Later ideas
 - ✅ Done (2026-12-06), first version: **Couples** (Partner group): the partner's salary, raises, pension rates, retirement age, pension savings and state pension, taxed on their own by the country you live in; spending, homes and savings shared. Married in Denmark: aktieindkomst threshold doubled (158.800 kr) and an ASK each (cap doubled). Tests in `tests/partner.test.ts`. Not yet: breaks or job changes for the partner, their aldersopsparing/livrente split, sharing unused personfradrag or negative capital income between spouses, US joint filing.
 - ✅ Done (2026-12-06): **Children**: dates of birth (planned ones too), a monthly cost per child to 18 (in living costs, not scaled down in retirement) and, in Denmark, børne- og ungeydelse by age band with the income cut, all, half or none. Tests in `tests/children.test.ts`.
-- Export: ✅ CSV of the yearly table (2026-12-06, `src/ui/csv.ts`; Table tab). Still open: PNG of charts, PDF summary (printing from the browser works outside Claude).
+- Export: ✅ CSV of the yearly table (2026-12-06, `src/ui/csv.ts`; Table tab). ✅ PNG of each chart (2026-12-06, `src/ui/png.ts`): "Save chart as PNG" under every chart, with its title, the date and the currency and basis, in the current theme. Still open: PDF summary (printing from the browser works outside Claude).
 - Installable PWA with offline support.
 
 ## v4: events and stopping work (2026-12-06)

@@ -26,6 +26,7 @@ import { rerunFrom, scenarioDiff, type DiffRow } from './scenario';
 import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
 import { earliestStop, guardrailLine } from './stopWork';
+import { chartPng, pngName } from './png';
 import { eventInfo } from './eventInfo';
 import { renderWaterfall, waterfallKeys } from './charts/waterfall';
 import { McRunner } from './mc';
@@ -43,7 +44,29 @@ function initCharts(): void {
   c1.on('click', (p: { componentType?: string; dataIndex?: number }) => { if (p.componentType === 'markLine' && p.dataIndex !== undefined && lineEvents[p.dataIndex]) openEvents(lineEvents[p.dataIndex]); });
   const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); c5.resize(); c6.resize(); c7.resize(); c8.resize(); c9.resize(); });
   ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'chart7', 'chart8', 'chart9'].forEach(id => ro.observe(byId(id)));
+  // a "Save as PNG" button at the foot of each chart's card
+  ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'chart7', 'chart8', 'chart9'].forEach(id => {
+    const card = byId(id).closest('.card');
+    if (!card || card.querySelector(`[data-png="${id}"]`)) return;
+    const p = document.createElement('p');
+    p.className = 'pngrow';
+    p.innerHTML = `<button type="button" class="btn small" data-png="${id}">Save chart as PNG</button> <span class="pngmsg" aria-live="polite"></span>`;
+    // the Plan vs. reality chart sits in its own figure inside the card: keep the button next to it
+    (id === 'chart4' ? byId('fig4') : card).append(p);
+  });
 }
+const chartOf: Record<string, () => echarts.ECharts> = { chart1: () => c1, chart2: () => c2, chart3: () => c3, chart4: () => c4, chart5: () => c5, chart6: () => c6, chart7: () => c7, chart8: () => c8, chart9: () => c9 };
+document.addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-png]');
+  if (!b) return;
+  const id = b.dataset.png!, card = b.closest('.card'), msg = b.parentElement!.querySelector<HTMLElement>('.pngmsg')!;
+  const title = card?.querySelector('h2')?.textContent?.trim() || 'Chart';
+  const today = new Date().toISOString().slice(0, 10);
+  const footer = `Future money, ${fmtDate(today)}. Amounts in ${S.cur === 'EUR' ? '€' : 'DKK'}, ${S.real ? "today's money" : 'nominal'}.`;
+  chartPng(chartOf[id](), title, footer)
+    .then(blob => saveFile(pngName(title, today), blob, 'image/png', m => { msg.textContent = m; }))
+    .catch(() => { msg.textContent = 'Could not draw the image.'; });
+});
 
 // ---- Monte Carlo: runs in a worker after each change; the deterministic view never waits for it ----
 let mc: E.McSummary | null = null;
@@ -383,12 +406,12 @@ const cloud = new Cloud(showSave, () => {
 });
 
 // ---- export and import: everything saved, as one file ----
-interface Downloads { save(r: { filename: string; data: string }): Promise<unknown> }
+interface Downloads { save(r: { filename: string; data: string | Blob }): Promise<unknown> }
 let downloads: Downloads | null = null;
 void claudeUse().then(u => (u ? u('downloads') : null)).then(d => { downloads = d as Downloads | null; }).catch(() => { /* not in Claude */ });
 const ioMsg = (t: string) => { byId('ioMsg').textContent = t; };
 /** Saves a text file: through Claude's downloads when the app runs there, else an ordinary browser download. */
-async function saveFile(name: string, data: string, type: string, say: (m: string) => void): Promise<void> {
+async function saveFile(name: string, data: string | Blob, type: string, say: (m: string) => void): Promise<void> {
   if (downloads) {
     try { await downloads.save({ filename: name, data }); say(`Saved ${name}.`); }
     catch (e) {
@@ -398,7 +421,7 @@ async function saveFile(name: string, data: string, type: string, say: (m: strin
     return;
   }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name;
+  a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })); a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   say(`Saved ${name}.`);
 }
