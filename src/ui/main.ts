@@ -1,7 +1,7 @@
 // Page entry: wires controls to state, runs the engine and renders.
 import * as echarts from 'echarts';
 import * as E from '../engine';
-import { esc, fmtDate } from './format';
+import { esc, fmtDate, fmtMoneyExact } from './format';
 import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
@@ -19,6 +19,7 @@ import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
 import { renderTornado, tornadoKeys } from './charts/tornado';
 import { sensitivity } from './sensitivity';
 import { rerunFrom, scenarioDiff } from './scenario';
+import { insightText, insights, type Insight } from './insights';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
 import { renderCheckInForm, renderTrack, trackChange, trackClick } from './trackPanel';
@@ -131,13 +132,14 @@ function renderCompare(res: E.RunResult, cmp: { name: string; res: E.RunResult }
 byId('cmpSel').addEventListener('change', e => { cmpId = (e.target as HTMLSelectElement).value; update(); });
 
 // ---- what moves the needle: ~15 extra runs, after the inputs settle ----
-let sensTimer: ReturnType<typeof setTimeout> | null = null, sensKey = '', sens: ReturnType<typeof sensitivity> | null = null;
+let sensTimer: ReturnType<typeof setTimeout> | null = null, sensKey = '', sens: ReturnType<typeof sensitivity> | null = null, ins: Insight[] = [];
 function scheduleSens(): void {
   const key = JSON.stringify(S.inp);
   if (key === sensKey && sens) { drawSens(); return; }
   if (sensTimer) clearTimeout(sensTimer);
   byId('c8cap').textContent = 'Working out which inputs matter most…';
-  sensTimer = setTimeout(() => { sens = sensitivity(S.inp); sensKey = key; drawSens(); }, 400);
+  // 1.000 kr or 100 € a month, whichever the page shows
+  sensTimer = setTimeout(() => { sens = sensitivity(S.inp); ins = insights(S.inp, S.cur === 'EUR' ? 100 * S.inp.eurDkk : 1000); sensKey = key; drawSens(); }, 400);
 }
 function drawSens(): void {
   if (!sens) return;
@@ -145,6 +147,7 @@ function drawSens(): void {
   byId('keys8').innerHTML = tornadoKeys();
   byId('c8cap').textContent = `Change in net worth at ${sens.age} (${v.money(sens.base)} in today's money in the plan) when one input moves and everything else stays; median markets. Largest effect at the top.`;
   renderTornado(c8, sens.nudges, v);
+  byId('insights').innerHTML = ins.map(x => `<li>${esc(insightText(x, d => v.money(d), d => fmtMoneyExact(d, S.cur, S.inp.eurDkk)))}</li>`).join('');
 }
 
 // ---- housing: one home at a time ----

@@ -159,6 +159,7 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .fig.sk{height:460px}@media(max-width:560px){.fig.sk{height:560px}}
 [hidden]{display:none!important}
 .cmptab{font-size:14px;border-collapse:collapse;margin:6px 0}.cmptab th,.cmptab td{padding:4px 10px;text-align:right;border-bottom:1px solid var(--rule)}.cmptab th:first-child,.cmptab td:first-child{text-align:left}
+.insights{margin:6px 0 10px;padding-left:20px;font-size:15px}.insights li{margin:4px 0}
 .cmpsel{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:4px 0}.cmpsel select{width:auto}
 .trackverdict{font-size:16px;margin:6px 0 10px}
 .todaymore summary{cursor:pointer;font-size:14px;color:var(--mute);margin:4px 0}
@@ -194,6 +195,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
   </div>
   <div class="card">
     <h2>What moves the needle</h2>
+    <ul class="insights" id="insights" aria-live="polite"></ul>
     <p class="cap" id="c8cap"></p>
     <div class="keys" id="keys8"></div>
     <div class="fig small"><div id="chart8" role="img" aria-label="Bar chart of the change in net worth at retirement when each input is nudged down or up"></div></div>
