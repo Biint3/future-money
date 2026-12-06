@@ -5,6 +5,9 @@ import { makeES } from './es';
 import { makeUS } from './us';
 import { makeCH } from './ch';
 
+/** The income year every country's built-in amounts are from; later years are indexed by the plan's rate. */
+export const RULES_YEAR = 2026;
+
 export const TAX_SYSTEM_NAMES: Record<TaxSystemId, string> = {
   dk: DK.name,
   es: 'Spain (2026 rules)',

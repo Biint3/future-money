@@ -10,7 +10,7 @@ type KeysOfType<T, V> = { [K in keyof T]-?: T[K] extends V ? K : never }[keyof T
 export type NumKind = 'int' | 'money' | 'pct' | 'num';
 
 /** A field of an object of type T. `label` and `show` may depend on the object (used for homes). */
-interface Base<T> { label: string | ((o: T) => string); show?: (o: T) => boolean; help?: string; /** a setting of this country's rules: shown in its card */ country?: TaxSystemId }
+interface Base<T> { label: string | ((o: T) => string); show?: (o: T) => boolean; /** a line under the control; '' hides it */ help?: string | ((o: T) => string); /** a setting of this country's rules: shown in its card */ country?: TaxSystemId }
 export interface NumField<T = Inputs> extends Base<T> { key: KeysOfType<T, number>; kind: NumKind; min: number; max: number }
 export interface BoolField<T = Inputs> extends Base<T> { key: KeysOfType<T, boolean>; kind: 'bool' }
 export interface SelField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'sel'; options: ReadonlyArray<readonly [string, string]> }
@@ -27,6 +27,7 @@ export interface FieldGroup {
 }
 
 export const labelOf = <T>(f: Field<T>, o: T): string => (typeof f.label === 'function' ? f.label(o) : f.label);
+export const helpOf = <T>(f: Field<T>, o: T): string => (typeof f.help === 'function' ? f.help(o) : f.help ?? '');
 export const shown = <T>(f: Field<T>, o: T): boolean => !f.show || f.show(o);
 
 const M = 1e6;
@@ -98,7 +99,8 @@ export const GROUPS: FieldGroup[] = [
   ] },
   { title: 'Savings & investing', open: true, fields: [
     num('cash', 'Cash today', 'money', 0, 1000 * M),
-    num('ask', I => `${wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account'} today`, 'money', 0, 1000 * M, I => !!wrapperLabel(I.taxSystem) || I.ask > 0),
+    { ...num('ask', I => `${wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account'} today`, 'money', 0, 1000 * M, I => !!wrapperLabel(I.taxSystem) || I.ask > 0),
+      help: I => (I.taxSystem === 'dk' ? ASK_CAP_PENDING : '') },
     num('depot', 'Free investment account (frie midler) today', 'money', 0, 1000 * M),
     num('pension', 'Pension savings today', 'money', 0, 1000 * M),
     num('alderNow', 'Of which in aldersopsparing (age savings)', 'money', 0, 1000 * M, I => countriesLivedIn(I).has('dk') || I.alderNow > 0),
@@ -160,6 +162,8 @@ export function countrySummary(id: TaxSystemId, I: Inputs): string {
     case 'flat': return `income ${pc(I.flatIncome)}, gains ${pc(I.flatGains)}, property ${pc(I.flatProperty)}`;
   }
 }
+/** The ASK caps from 2027 are agreed, not law yet (see docs/RATES.md); said wherever the cap is used. */
+export const ASK_CAP_PENDING = 'From 2027 the plan uses the higher caps agreed in November 2026 (257.300 kr in 2027, more later). They are not law yet: the bill is expected in February 2027, and until it passes the cap stays 174.200 kr.';
 export const FIELD_BY_KEY = new Map<string, Field>(FIELDS.map(f => [f.key, f]));
 
 // ---- homes ----

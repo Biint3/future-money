@@ -126,3 +126,12 @@ export function makeView(cur: Currency, real: boolean, eurDkk: number): View {
     basisLabel: real ? "today's money" : 'nominal',
   };
 }
+
+/**
+ * The footer's line on which year's tax rules the plan uses. `rulesYear` is the year of the newest built-in
+ * amounts; a plan starting later runs on them, indexed, until that year's are added.
+ */
+export function rulesAsOf(startYear: number, rulesYear: number): { text: string; behind: boolean } {
+  if (startYear <= rulesYear) return { text: `Tax rules as of ${rulesYear}, later years indexed by the rate you set.`, behind: false };
+  return { text: `Tax rules for ${startYear} are not in the app yet: it uses ${rulesYear}'s amounts, indexed by the rate you set.`, behind: true };
+}

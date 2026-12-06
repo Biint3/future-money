@@ -1,7 +1,7 @@
 // The input form, rendered from the schema. Values out of bounds are refused with an inline message.
 import type { CareerStep, Home, Inputs } from '../engine';
 import { esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate, parseNumber, unitSymbol } from './format';
-import { FIELD_BY_KEY, GROUPS, countrySummary, crossChecks, fieldError, labelOf, shown, type Field, type NumField } from './schema';
+import { FIELD_BY_KEY, GROUPS, countrySummary, crossChecks, fieldError, helpOf, labelOf, shown, type Field, type NumField } from './schema';
 import { TAX_SYSTEM_NAMES, type TaxSystemId } from '../engine';
 import { S, pushHistory, save } from './state';
 import { renderHomes, homeChanged } from './homes';
@@ -16,7 +16,7 @@ const unitOf = <T>(f: NumField<T>) => (f.kind === 'money' ? unitSymbol(S.cur) : 
 
 /** One labelled control. `id` is the control's id; its error box is "e_" + id. */
 export function fieldHtml<T>(f: Field<T>, o: T, id: string): string {
-  const label = esc(labelOf(f, o)), help = f.help ? `<p class="fhelp" id="h_${id}">${esc(f.help)}</p>` : '';
+  const h = helpOf(f, o), label = esc(labelOf(f, o)), help = f.help ? `<p class="fhelp" id="h_${id}"${h ? '' : ' hidden'}>${esc(h)}</p>` : '';
   const err = `<div class="ferr" id="e_${id}" role="alert" hidden></div>${help}`, desc = `e_${id}${f.help ? ` h_${id}` : ''}`;
   if (f.kind === 'bool') return `<div class="chk"><input type="checkbox" id="${id}"><label for="${id}">${label}</label></div>`;
   if (f.kind === 'sel') return `<div class="f"><label for="${id}">${label}</label><select id="${id}"${f.help ? ` aria-describedby="h_${id}"` : ''}>${f.options.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select>${help}</div>`;
@@ -127,6 +127,11 @@ export function refreshShown(): void {
     if (typeof f.label !== 'function') continue;
     const t = document.querySelector(`label[for="f_${f.key}"]`)?.firstChild;
     if (t && t.nodeType === Node.TEXT_NODE) t.textContent = labelOf(f, S.inp) + (t.nextSibling ? ' ' : '');
+  }
+  for (const g of GROUPS) for (const f of g.fields) {
+    if (typeof f.help !== 'function') continue;
+    const p = document.getElementById('h_f_' + f.key);
+    if (p) { const h = helpOf(f, S.inp); p.textContent = h; p.hidden = !h; }
   }
 }
 

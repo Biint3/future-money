@@ -1,7 +1,7 @@
 // Page entry: wires controls to state, runs the engine and renders.
 import * as echarts from 'echarts';
 import * as E from '../engine';
-import { esc, fmtDate, fmtMoneyExact } from './format';
+import { esc, fmtDate, fmtMoneyExact, rulesAsOf } from './format';
 import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
@@ -16,7 +16,7 @@ import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { readXlsx } from './xlsx';
 import { csvName, tableCsv } from './csv';
 import { findInputs, type Found } from './sheetImport';
-import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, fieldError, wrapperShort } from './schema';
+import { ASK_CAP_PENDING, COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, countriesLivedIn, fieldError, wrapperShort } from './schema';
 import { renderSummary, setHeadline, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
 import { circled, eventText, lineEvents, netWorthKeys, renderNetWorth } from './charts/netWorth';
@@ -160,6 +160,13 @@ function renderMc(): void {
   renderSide(last.res, comparedPlans(), v);
 }
 
+/** The footer's rules line: which year's amounts, and the pending ASK caps when Denmark is in the plan. */
+function renderFootNote(): void {
+  const r = rulesAsOf(+S.inp.startDate.slice(0, 4), E.RULES_YEAR);
+  byId('rulesAsOf').textContent = r.text + (countriesLivedIn(S.inp).has('dk') ? ` ASK: ${ASK_CAP_PENDING[0].toLowerCase()}${ASK_CAP_PENDING.slice(1)}` : '');
+}
+byId('buildInfo').textContent = `Version ${__BUILD__.date}${__BUILD__.commit ? ` (${__BUILD__.commit})` : ''}`;
+
 function update(): void {
   refreshShown();
   const res = E.run(S.inp, { points: true }), v = view();
@@ -170,6 +177,7 @@ function update(): void {
   decorateForm();
   if (inScenario()) { taxSel.setAttribute('aria-disabled', 'true'); taxSel.setAttribute('aria-describedby', 'ctryNote'); } else { taxSel.removeAttribute('aria-disabled'); taxSel.removeAttribute('aria-describedby'); }
   byId('ctryNote').hidden = !inScenario();
+  renderFootNote();
   const key = keyOf(S.inp);
   // the "Moved" note stays until the inputs change some other way
   if (movedKey && key !== movedKey) { movedKey = ''; byId('evMoved').hidden = true; }
@@ -654,7 +662,7 @@ const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour:
 function showSave(st: CloudStatus): void {
   // one short line; the longer explanation is in the tooltip. The account's email is never shown.
   const text: Record<CloudStatus['state'], [string, string]> = {
-    local: ['Saved in this browser', 'Open the app in Claude, signed in, to also keep a private copy in your account.'],
+    local: ['Saved in this browser', 'Your inputs stay in this browser; this page sends them nowhere. Opened in Claude while signed in, it also keeps a private copy in your account.'],
     connecting: ['Saved in this browser', 'Looking for your Claude account to keep a private copy there.'],
     synced: [`Saved to your account${st.at ? `, ${fmtTime(st.at)}` : ''}`, 'A private copy in your Claude account, and one in this browser. Only you can see them.'],
     saving: ['Saving to your account…', 'Saving a private copy in your Claude account.'],

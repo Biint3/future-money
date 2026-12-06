@@ -5,7 +5,7 @@ export { milestones, type Milestones } from './milestones';
 export { sheetReplica } from './replica';
 export { DEFAULTS, EXAMPLE_DEFAULTS, HOME_DEFAULTS, CAREER_DEFAULTS } from './defaults';
 export { careerSegments, pathSalary, residence, stepIgnored, type Segment } from './career';
-export { getTaxSystem, TAX_SYSTEM_NAMES } from './tax';
+export { getTaxSystem, TAX_SYSTEM_NAMES, RULES_YEAR } from './tax';
 export { DK_2026 } from './tax/dk/rates-2026';
 export { fiAgeOf } from './milestones';
 export { monteCarlo, McAccumulator, percentile, nearestRank, MC_RUNS, type McSummary, type Bands } from './montecarlo';

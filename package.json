@@ -15,6 +15,7 @@
     "check:public": "node scripts/check-public.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/overpass": "^5.3.0",
     "echarts": "5.4.3"
   },
   "devDependencies": {
