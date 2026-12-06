@@ -5,18 +5,29 @@ export interface Milestones {
   peakAge: number; peak: number; atRetire: number; ranOut: number | null;
 }
 
+/**
+ * Financial independence: the first age at which liquid investments × safe withdrawal rate cover
+ * retirement-level spending plus housing running costs net of rent received. Null if never reached.
+ */
+export function fiAgeOf(res: RunResult): number | null {
+  const I = res.inputs;
+  // a short first year's flows are scaled up to a whole year
+  const fi = res.years.find(r => (r.ask + r.depot) * I.swr
+    >= (I.living * 12 + I.yearly) * r.priceIndex * I.retireSpend + (r.housing - r.principalPaid - r.rentalIncome) * 12 / Math.max(r.months, 1e-9));
+  return fi ? fi.age : null;
+}
+
 export function milestones(res: RunResult, real: boolean): Milestones {
   const Y = res.years, I = res.inputs;
   const v = (r: YearRow, k: keyof YearRow) => (real ? (r[k] as number) / r.deflator : (r[k] as number));
   const million = 1e6 * I.eurDkk;
   const m = Y.find(r => v(r, 'netWorth') >= million);
-  // Financial independence: liquid investments × safe withdrawal rate cover retirement-level spending + housing running costs
-  const fi = Y.find(r => (r.ask + r.depot) * I.swr >= (r.living / (r.working ? 1 : I.retireSpend)) * I.retireSpend + (r.housing - r.principalPaid));
+  const fi = fiAgeOf(res);
   const paid = Y.find((r, i) => i > 0 && Y[i - 1].debt > 0 && r.debt <= 1);
   const peak = Y.reduce((a, r) => (v(r, 'netWorth') > v(a, 'netWorth') ? r : a), Y[0]);
   const atRet = Y.find(r => r.age === I.retireAge) ?? Y[Y.length - 1];
   return {
-    millionEur: m ? m.age : null, fiAge: fi ? fi.age : null, debtFree: paid ? paid.age : null,
+    millionEur: m ? m.age : null, fiAge: fi, debtFree: paid ? paid.age : null,
     peakAge: peak.age, peak: v(peak, 'netWorth'), atRetire: v(atRet, 'netWorth'), ranOut: res.ranOut,
   };
 }

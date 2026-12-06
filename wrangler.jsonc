@@ -1,0 +1,16 @@
+// Cloudflare: serves the built page (dist/) as static files from its own subdomain of kontoro.app, apart from
+// the Kontoro app (another Worker on kontoro.app itself), so neither's headers, service worker or storage touch
+// the other. Deploy: `npm run deploy` (needs `npx wrangler login` once, on the account that holds kontoro.app).
+// Cloudflare creates the DNS record and certificate for the custom domain on the first deploy.
+// docs/PUBLIC.md, "Hosting on kontoro.app".
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "future-money",
+  "compatibility_date": "2025-09-01",
+  // the address: change the subdomain here
+  "routes": [{ "pattern": "plan.kontoro.app", "custom_domain": true }],
+  // (with routes set, wrangler turns workers.dev off unless it's said; off: one address only)
+  "workers_dev": false,
+  // dist/: index.html and _headers (scripts/headers.mjs)
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" }
+}

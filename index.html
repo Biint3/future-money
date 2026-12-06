@@ -3,9 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Net Worth Projection</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<title>Net Worth Planner for Denmark: pension, ASK, home and tax</title>
+<meta name="description" content="Free net worth projection for life in Denmark: salary, pension, ASK and free investing, buying a home and retiring, simulated month by month under Danish tax rules. In € or DKK; nothing leaves your browser.">
+<link rel="canonical" href="https://plan.kontoro.app/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#bfe3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1c24" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kontoro">
+<meta property="og:url" content="https://plan.kontoro.app/">
+<meta property="og:title" content="Net Worth Planner for Denmark">
+<meta property="og:description" content="Salary, pension, ASK, a home and retirement, simulated month by month under Danish tax rules. Free, no sign-up, nothing leaves your browser.">
+<meta property="og:image" content="https://plan.kontoro.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Net worth planner: a stacked chart of savings, investments, pension and home equity growing over a lifetime">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebApplication","@id":"https://plan.kontoro.app/#app","name":"Net Worth Planner","alternateName":"Kontoro Plan","url":"https://plan.kontoro.app/","description":"A net worth projection for life in Denmark: salary, pension, spending, investing (aktiesparekonto and free account), a home purchase and retirement, simulated month by month under Danish tax rules, in € or DKK, in today's money or nominal. Inputs stay in the browser.","applicationCategory":"FinanceApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"image":"https://plan.kontoro.app/og.png","featureList":["Monthly simulation of salary, taxes, spending and savings","Danish income tax, AM-bidrag, aktiesparekonto (ASK) and pension rules","Buying a home: mortgage, fællesudgifter and home equity","Retirement and folkepension","Scenarios side by side and Monte Carlo ranges","Plan vs. reality check-ins, with balances from Kontoro"],"publisher":{"@id":"https://kontoro.app/#organization"},"isRelatedTo":{"@type":"SoftwareApplication","name":"Kontoro","url":"https://kontoro.app/"}},
+{"@type":"Organization","@id":"https://kontoro.app/#organization","name":"Kontoro","url":"https://kontoro.app/"}
+]}
+</script>
 <style>
 /* VOICE work: a money tool, graphics-desk calm
    IDEA a survey map of your wealth: each account a land layer, age as distance travelled
@@ -13,8 +35,10 @@
    COLOUR sea #bfe3ee band, land #fbfbf2 ground, ink #13242e, magenta route #d6127e
    TYPE Overpass 800 display + Overpass text
    LAYOUT band with finding + figures; inputs as the map legend on the left, charts right; phone stacks */
-:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eef1);--mute:light-dark(#52626b,#9fb1b9);--sea:light-dark(#bfe3ee,#123341);--panel:light-dark(#ffffff,#112631);--rule:light-dark(#d9ddd2,#24414f);--route:light-dark(#d6127e,#ee3b96);--brown:light-dark(#a8551b,#d27a3c);
---s1:light-dark(#1f86c0,#3aa0dc);--s2:light-dark(#d6127e,#ee3b96);--s3:light-dark(#a8551b,#d27a3c);--s4:light-dark(#6a4ce2,#9887ef);--s5:light-dark(#c08a00,#b88a1a)}
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eef1);--mute:light-dark(#52626b,#9fb1b9);--sea:light-dark(#bfe3ee,#123341);--panel:light-dark(#ffffff,#112631);--rule:light-dark(#d9ddd2,#24414f);--route:light-dark(#d6127e,#ee3b96);--brown:light-dark(#a8551b,#d27a3c);--line:light-dark(#8a9389,#6b8796);
+--s1:light-dark(#1f86c0,#3aa0dc);--s2:light-dark(#d6127e,#ee3b96);--s3:light-dark(#a8551b,#d27a3c);--s4:light-dark(#6a4ce2,#9887ef);--s5:light-dark(#c08a00,#b88a1a);
+/* income-use chart: its own ramp (taxes in two indigos, housing, living, left to save); validated light and dark */
+--u1:light-dark(#4656a8,#7f8ef0);--u2:light-dark(#9a84cc,#5a4fb0);--u3:light-dark(#c08a00,#b88a1a);--u4:light-dark(#1f86c0,#3aa0dc);--u5:light-dark(#2e8b3e,#4fb35c);--u6:light-dark(#d6127e,#ee3b96)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -22,6 +46,74 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans
 h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
 .wrap{max-width:1320px;margin:0 auto;padding-inline:max(16px,3vw)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+dialog#sheetDlg{max-width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}
+dialog#sheetDlg::backdrop,dialog#kontoroDlg::backdrop{background:rgb(0 0 0/.45)}
+dialog#kontoroDlg{max-width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}
+#kontoroDlg h2{margin:0 0 6px;font-size:20px}.ksumh{font-size:16px;margin:14px 0 4px}
+.ktab{border-collapse:collapse;width:100%;font-size:15px}.ktab th,.ktab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.ktab td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.ktab .src{display:block;color:var(--mute);font-size:13px}.ktab select{min-width:9em}
+.ksum{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(14em,1fr));gap:2px 16px;font-variant-numeric:tabular-nums}.ksum .src{color:var(--mute)}
+#kontoroDlg .btn.primary{background:var(--ink);color:var(--bg)}
+@media(max-width:560px){.ktab thead{display:none}.ktab tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;border-bottom:1px solid var(--rule);padding:4px 0}.ktab td{border:0}.ktab td:nth-child(3){grid-column:1/-1;padding-top:0}.ktab select{width:100%}}
+#sheetDlg h2{margin:0 0 6px;font-size:20px}
+.sheetcur{display:flex;gap:8px;align-items:center;margin:8px 0}
+.sheettab{border-collapse:collapse;width:100%;font-size:15px}
+.sheettab th,.sheettab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.sheettab td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheettab input{min-height:24px;width:20px;height:20px}
+.sheettab .src{color:var(--mute);font-size:13px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.kid .note,.kid .ferr{grid-column:1/-1;margin:0}
+.kidnote{display:flex;gap:8px;align-items:center;justify-content:space-between}
+@media(max-width:560px){.sheettab thead{display:none}.sheettab tr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;column-gap:6px;align-items:center;border-bottom:1px solid var(--rule)}.sheettab td{border:0;min-width:0;white-space:normal}.sheettab td:last-child{white-space:nowrap}.sheettab td:nth-child(3){grid-column:2/-1;grid-row:2;padding-top:0}.sheettab td:nth-child(4){grid-column:3;grid-row:1}}
+.sheettab td:first-child{padding:12px 8px}.sheettab td:first-child input{width:22px;height:22px}
+.sheettab .cur{color:var(--mute);font-size:13px;display:block}
+#sheetApply{background:var(--ink);color:var(--bg)}
+@media(pointer:coarse){.btn.small{min-height:44px}}
+#cmpTable .tablewrap{overflow-x:auto;position:relative}#cmpTable .tablewrap:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.cardhead{display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap;justify-content:space-between}
+.cmpwith{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px;margin:4px 0 6px}.cmpwith[hidden]{display:none}
+.cmplab{color:var(--mute)}.cmpck{display:inline-flex;gap:6px;align-items:center;min-height:36px;cursor:pointer}.cmpck input{width:20px;min-height:20px;margin:0;accent-color:var(--ink)}
+.cmpck:has(input[aria-disabled=true]){opacity:.55}.cmpmsg:empty{display:none}
+.dashsw{color:var(--ink);vertical-align:middle;flex:none}.dashsw.mute{color:var(--mute)}
+.keys .dashkey{display:inline-flex;gap:6px;align-items:center}
+.sidetab{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+.sidetab th,.sidetab td{padding:8px 12px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;vertical-align:top}
+.sidetab thead th{font-size:14px;position:static;background:none;white-space:normal;max-width:11em;min-width:7em}.sidetab thead th .dashsw{margin-right:6px}
+.sidetab tbody th{text-align:left;font-weight:400;color:var(--ink);padding-left:0;white-space:normal;position:sticky;left:0;z-index:1;background:var(--bg)}
+.sidetab thead th:first-child{position:sticky;left:0;z-index:2;background:var(--bg)}.sidetab tbody th,.sidetab thead th:first-child{box-shadow:inset -1px 0 0 var(--rule)}
+.sidetab .on{background:light-dark(#eef6f9,#16323f)}
+.sbstart{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.sbnew{white-space:nowrap}.scenbar[data-on="0"] .sbrow{flex-wrap:wrap}.sbst .sbw{margin-left:4px}@media(max-width:900px){.sbstart{flex-basis:100%}.sbst{min-height:44px}}.sbstart.line{flex-basis:100%;order:9}.sbstart .note{margin:0}.sbst{font-weight:500}
+.promote{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}.promote .btn{font-weight:700;border-width:2px;border-color:var(--ink)}.promote .note{margin:6px 0 0}
+.sidetab .kd{display:block;font-size:13px;font-weight:600}.sidetab .kd:not(.pos):not(.loss){color:var(--mute);font-weight:400}
+@media(min-width:901px){body.wide .main{grid-template-columns:minmax(0,1fr)}body.wide .legend{display:none}}
+@media(max-width:900px){.widebtn{display:none}.sidetab{font-size:14px}.sidetab tbody th{min-width:7.5em;max-width:8.5em}.sidetab th,.sidetab td{padding:8px 8px}}
+@media(max-width:560px){.cmptab{font-size:13px;width:100%}.cmptab th,.cmptab td{padding:4px 4px}.cmptab td:first-child{white-space:normal}}
+#f_pensionPayout,#f_spendRule{grid-column:1/-1}
+.f:has(#f_pensionPayout),.f:has(#f_spendRule),.f:has(#f_abroadPension),.f:has(#f_take53){grid-template-columns:minmax(0,1fr)}
+.evhint{display:block;margin-bottom:2px}
+.evbtn{font:inherit;font-size:13px;color:var(--mute);background:none;border:1px solid var(--rule);border-radius:6px;padding:4px 6px;margin:0 2px 2px 0;cursor:pointer;min-height:32px;text-align:left}
+.evbtn:hover,.evbtn[aria-expanded=true]{border-color:var(--ink);color:var(--ink)}
+@media(pointer:coarse){.evbtn{min-height:44px}}
+.evinfo{border:1px solid var(--rule);border-radius:10px;background:var(--panel);padding:12px 14px;margin:4px 0 12px}
+.evcard+.evcard{border-top:1px solid var(--rule);margin-top:10px;padding-top:10px}
+.evcard h3{font-size:16px;margin:0 0 6px}.evwhen{font-weight:400;color:var(--mute);font-size:14px}.evnum{font-weight:700}
+.evcard ul{margin:0 0 8px;padding-left:20px;font-size:15px}.evcard li{margin:3px 0}
+.evcmp{margin:6px 0 2px;font-size:14px;color:var(--mute)}
+.tblwrap{overflow-x:auto;max-width:100%}
+#headline:has(.hm){max-width:none;font-size:clamp(24px,2.5vw,34px)}.hm{white-space:nowrap}.hm:not(:last-child)::after{content:"\2002·";margin-right:.4em;color:var(--mute);font-weight:400}
+@media(max-width:600px){.hm{display:block;white-space:normal}.hm:not(:last-child)::after{content:none}}
+.evmove{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0}.evmove>span{font-size:14px;color:var(--mute);min-width:7.5em}
+.evmoved{margin:2px 0 6px}
+.evedit{margin:8px 0 0}.evnav{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.evnav #evClose{margin-left:auto}
+@media(max-width:600px){.evedit .btn,.evnav .btn,.evmove .btn{min-height:44px}.evmove>span{flex-basis:100%}}
+.evmoved .btn{margin-left:6px}
+.fhelp{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:var(--mute);line-height:1.4}
+.pngrow{margin:8px 0 0;text-align:right;font-size:14px;color:var(--mute)}.pngrow .btn.small{font-size:13px}
+.evtab caption{caption-side:top;text-align:left;padding:0}
+.evtab th{background:none;position:static}.evtab tbody th{text-align:left;font-weight:400;color:var(--ink);padding:4px 10px 4px 0;border-bottom:1px solid var(--rule)}
+.stopdone{margin:6px 0 0}.stopdone:focus{outline:2px solid var(--ink);outline-offset:2px}
+@media(max-width:600px){.cmptab.evtab{font-size:13px}.cmptab.evtab th,.cmptab.evtab td{padding:4px 3px}.cmptab.evtab th,.cmptab.evtab td:last-child{white-space:normal}.evtab .nw{white-space:nowrap}.evbtn,#evClose,[data-retire]{min-height:44px}}
 </style>
 </head>
 <body>
@@ -34,50 +126,148 @@ h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
 .seg{display:inline-flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
 .seg button{font:600 15px Overpass,sans-serif;background:transparent;color:var(--ink);border:0;padding:9px 14px;min-height:40px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:7px 8px;min-height:40px}
-:focus-visible{outline:3px solid var(--route);outline-offset:2px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin-top:18px}
-.kpi b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;min-height:44px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin-top:18px}
+.kpi b{display:block;font-size:clamp(22px,2.2vw,28px);font-weight:800;line-height:1.15;text-wrap:balance;font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;color:var(--mute)}
+.kpi.stale{opacity:.5}
+.kpi .kd{display:block;font-weight:600;font-size:13px;margin-top:3px;color:var(--ink)}.kpi .kd.pos{color:light-dark(#0b6b3a,#5fd08f)}.kpi .kd.loss{color:light-dark(#b3261e,#ff7a6e)}
+.eyebrow{margin:0 0 2px;font-size:14px;font-weight:700;color:var(--mute)}
+html{scroll-padding-top:calc(var(--sbh,0px) + 8px)}
+.scenbar{background:var(--sea);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.scenbar[data-on="1"]{position:sticky;top:0;z-index:15;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.sbrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px}
+.sblab{font-size:13px;font-weight:700;color:var(--mute)}
+.sbchips{display:flex;flex-wrap:wrap;gap:6px}
+.sbchip{font:600 14px Overpass,sans-serif;display:inline-flex;flex:none;align-items:center;gap:.3em;max-width:19em;min-height:40px;padding:6px 12px;border:1px solid var(--ink);border-radius:999px;background:var(--panel);color:var(--ink);cursor:pointer}
+.sbchip .sbn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14em;min-width:0;flex:0 1 auto}.sbchip .sbc{flex:none;margin-left:.1em}
+.sbchip .sbc{color:var(--mute);font-weight:400;white-space:nowrap}
+.sbchips{flex-wrap:nowrap;overflow-x:auto;min-width:0;flex:0 1 auto;padding:5px 4px;margin:-5px -4px;scrollbar-width:thin}
+#sbMore{min-width:44px}.sbname input{min-height:44px}
+.sbchip[aria-checked=true]{background:var(--ink);color:var(--bg)}.sbchip[aria-checked=true] .sbc{color:inherit;opacity:.8}
+.sbchip:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.sbsel{display:none}
+.sbnew[aria-disabled=true]{opacity:.55}
+.sbhint{margin:0}
+.sbname{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.sbname input{min-height:36px;width:16em;max-width:60vw}
+.sbname .sbok{background:var(--ink);color:var(--bg)}
+.sbmore{position:relative}
+.sbmenu{position:absolute;right:0;top:calc(100% + 4px);z-index:16;background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:4px;display:flex;flex-direction:column;min-width:12em}
+.sbmenu[hidden]{display:none}
+.sbmenu button{font:15px Overpass,sans-serif;text-align:left;background:none;border:0;color:var(--ink);padding:10px 12px;min-height:44px;border-radius:6px;cursor:pointer}
+.sbmenu button:hover,.sbmenu button:focus-visible{background:var(--sea)}.sbmenu button[aria-disabled=true]{opacity:.55}
+.sbmsg{margin:0;font-size:14px;padding-bottom:6px}.sbmsg:empty{display:none}.sbmsg .btn{margin-left:6px}
+.kpi .kd:not(.pos):not(.loss){color:var(--mute);font-weight:400}
+.sbrow{flex-wrap:nowrap}.sbrow:has(.sbstart.line){flex-wrap:wrap}
+@media(max-width:900px){.sbnew,#sbMore{min-height:44px}.sbname{flex:1 1 auto;min-width:0;flex-wrap:nowrap}.sbname input{flex:1 1 auto;min-width:0;width:auto}.sbname+.sbhint{display:none}.sbchips,.sblab{display:none}.sbsel{display:block;flex:1 1 auto;min-width:0}.sbsel select{width:100%}.sbrow{min-height:56px}.sbnew{min-width:44px;min-height:44px}.scenbar[data-on="1"] .sbnt{display:none}}
 </style>
 <header class="top"><div class="wrap">
   <div class="toprow">
-    <div><h1 id="headline">Projecting your net worth…</h1><p class="sub" id="subline">Monthly simulation with Danish tax, pension and housing rules.</p></div>
+    <div><p class="eyebrow" id="eyebrow" hidden></p><h1 id="headline">Projecting your net worth…</h1><p class="sub" id="subline">Monthly simulation with Danish tax, pension and housing rules.</p><noscript><p class="sub">This planner needs JavaScript. It projects your net worth for life in Denmark: salary, pension, ASK and free investing, buying a home and retiring, month by month under Danish tax rules, in € or DKK. Everything is worked out in your browser and nothing is sent anywhere.</p></noscript></div>
     <div class="ctrls">
       <div class="seg" role="group" aria-label="Currency"><button id="curEUR" aria-pressed="true">€</button><button id="curDKK" aria-pressed="false">DKK</button></div>
       <div class="seg" role="group" aria-label="Value basis"><button id="basisReal" aria-pressed="true">Today's money</button><button id="basisNom" aria-pressed="false">Nominal</button></div>
-      <label><span class="sr">Tax system </span><select id="taxSystem" aria-label="Tax system"></select></label>
+      <label class="ctry"><span>Living in</span><select id="taxSystem" aria-label="Country you live in today"></select><small class="ctrynote" id="ctryNote" hidden>From the baseline</small></label>
     </div>
   </div>
   <div class="kpis" id="kpis"></div>
 </div></header>
+<div class="scenbar" id="scenBar" data-on="0"><div class="wrap"><div class="sbrow" id="sbRow"></div><p class="sbmsg" id="sbMsg" role="status"></p></div></div>
 
 <style>
 .main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;padding-block:22px 40px}
 @media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.legend{order:2}}
 .legend{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:6px 14px 14px;align-self:start}
-@media(min-width:901px){.legend{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+@media(min-width:901px){.legend{position:sticky;top:calc(var(--sbh,0px) + 12px);max-height:calc(100vh - 24px - var(--sbh,0px));overflow:auto}}
+.legend.inscen{border-left:6px solid var(--ink)}
+.editstrip{background:var(--sea);margin:8px -6px 4px;padding:8px 10px;border-radius:6px;font-size:14px}.editstrip p{margin:0 0 4px}.editstrip p:last-child{margin:0}
+.editstrip summary{cursor:pointer;font-weight:600;min-height:32px;padding:4px 0}
+.chglist{list-style:none;margin:4px 0 0;padding:0}.chglist li{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:3px 0;border-top:1px solid var(--rule)}
+.sbmk{font-weight:600}
+.legend .editstrip details{border:0;padding:0}
+.f.chg input,.f.chg select{border:2px solid var(--ink)}.chk.chg{flex-wrap:wrap}
+.chiprow{grid-column:1/-1;margin:-2px 0 2px;text-align:right}.chk .chiprow{flex-basis:100%;text-align:left;margin:0}
+.f.lock input,.f.lock select{border-style:dashed;background:transparent;color:var(--mute)}
+.locknote{grid-column:1/-1;font-size:13px;color:var(--mute);margin:0 0 4px}
+.linkb{font:inherit;background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;cursor:pointer;min-height:24px}
+.addbadge{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--ink);border-radius:999px;padding:1px 8px;margin:4px 0}
+.stub{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px dashed var(--line);border-radius:8px;padding:6px 10px;margin:10px 0;font-size:14px;color:var(--mute)}
+.gchg{font-weight:400;font-size:14px;color:var(--mute);margin-left:.3em}
+.ctrynote{font-size:12px;color:var(--mute)}
+.ctry select[aria-disabled=true]{border-style:dashed;cursor:not-allowed}
+.eyebrow.scen{display:inline-block;background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 10px;margin-bottom:6px}
+.chipb{font:600 13px Overpass,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--ink);border-radius:999px;padding:3px 10px;min-height:32px;min-width:32px;cursor:pointer;white-space:nowrap}.chipb:hover{background:var(--sea)}
 .legend details{border-bottom:1px solid var(--rule);padding:8px 0}
-.legend summary{font-weight:800;cursor:pointer;padding:6px 0;list-style-position:outside}
+.legend summary{font-weight:800;cursor:pointer;padding:10px 0;min-height:44px;box-sizing:border-box;list-style-position:outside}
 .f{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px;align-items:center;margin:6px 0}
 .f label{font-size:14px;line-height:1.25}
 .f input,.f select{width:100%;text-align:right}
-.f select{text-align:left}
-.f .u{font-size:13px;color:var(--mute)}
+.f select{text-align:left}.f input[type=date]{text-align:left;cursor:pointer}
+.inu{position:relative;display:block}.inu .u{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--mute);pointer-events:none}.f input.hasu{padding-right:30px}
+.f input[aria-invalid=true]{border-color:var(--route);border-width:2px}
+.ferr{grid-column:1/-1;font-size:13px;color:light-dark(#c3106f,#f56aac);margin-top:-2px}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
-.chk input{min-height:20px;width:20px}
-.note{font-size:13px;color:var(--mute);margin:6px 0}
+.chk input{min-height:22px;width:22px;margin:11px 0}
+.note{font-size:14px;color:var(--mute);margin:6px 0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.btn{font:600 14px Overpass,sans-serif;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:6px;padding:9px 12px;min-height:40px;cursor:pointer}
+.btn{font:600 14px Overpass,sans-serif;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:6px;padding:9px 12px;min-height:44px;cursor:pointer}
 .btn:hover{background:var(--sea)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hcard{border:1px solid var(--rule);border-radius:8px;padding:4px 10px 8px;margin:10px 0;background:var(--bg)}
+.hhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.hhead .f{grid-template-columns:minmax(0,1fr)}.hhead .f label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hhead .f input{text-align:left;font-weight:800;font-size:17px}
+.legend .hcard details{border-bottom:0;border-top:1px solid var(--rule);padding:4px 0}
+.hcard summary{font-weight:600;font-size:15px;list-style-position:inside;cursor:pointer}
+.hcard .hsum{padding-left:1.1em}
+.f:has(select){grid-template-columns:minmax(0,1fr) 172px}.f:has(input[type=date]){grid-template-columns:minmax(0,1fr) 152px}.f input[type=date]{padding-inline:6px}
+.hsum{display:block;font-weight:400;font-size:13px;color:var(--mute);margin:2px 0 0 0}
+.btn.small{min-height:36px;padding:6px 10px;font-size:13px}
+.hread:empty{display:none}
+.hread{font-size:13px;margin:6px 0;padding:8px 10px;border-radius:6px;background:var(--panel);border:1px solid var(--rule)}
+.hread p{margin:0 0 4px}.hread p.note{margin:0}
+.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute);margin:4px 0 6px}
+.foot{border-top:1px solid var(--rule);color:var(--mute);font-size:13px;padding-block:14px 28px}.foot p{margin:0 0 8px;max-width:80ch}.foot b{color:var(--ink)}.foot a,.pageerr a{color:inherit;text-decoration:underline}
+.foot .meta{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin-top:12px}.foot .meta a{display:inline-flex;align-items:center;min-height:32px}@media(pointer:coarse),(max-width:600px){.foot .meta a{min-height:44px}}
+.linkbtn{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+.rk{white-space:normal!important;min-width:9em;width:38%}
+.fhelp{margin-bottom:6px}
+.pageerr{position:fixed;left:16px;right:16px;bottom:16px;margin-inline:auto;width:auto;z-index:50;max-width:640px;background:var(--panel);color:var(--ink);border:2px solid var(--route);border-radius:8px;padding:12px 14px;font-size:14px;box-shadow:0 4px 18px rgb(0 0 0 / .18)}.pageerr #pageErrMsg{color:var(--mute);font-size:13px;overflow-wrap:anywhere}.pageerr .btn{margin-left:6px}
 </style>
+<nav class="phonebar" aria-label="Jump to"><div><b id="pbFig"></b><span id="pbSub"></span></div><div class="btns" style="margin:0"><a class="btn small" href="#legend">Edit inputs</a><a class="btn small" href="#results">Results</a></div></nav>
 <div class="wrap main">
 <aside class="legend" id="legend" aria-label="Assumptions">
-  <p class="note">All values are examples. Enter your own figures: they are saved in this browser only.</p>
+  <div class="editstrip" id="editStrip" hidden></div>
+  <div class="firstrun" id="firstRun" hidden><b>These are example figures.</b> Start with your date of birth, salary, living costs and today's balances; everything updates as you type. <button type="button" class="btn small" id="firstRunOk">Got it</button></div>
   <div id="fields"></div>
-  <div class="btns"><button class="btn" id="undo">Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
+  <div class="btns"><button class="btn" id="undo" disabled>Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
+  <p class="note savenote" id="saveNote" data-s="local" aria-live="polite"><span class="dot"></span><span id="saveText">Saved in this browser</span></p>
+  <div class="btns"><button type="button" class="btn small" id="exportBtn" title="A file with your inputs, check-ins and saved plans, to keep or open elsewhere">Export to a file</button><button type="button" class="btn small" id="importBtn" title="Open a file exported from this app, a balances file from Kontoro, or a spreadsheet (.xlsx) to prefill the inputs from">Import a file</button><input type="file" id="importFile" accept=".json,application/json,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
+  <p class="note" id="ioMsg" aria-live="polite"></p>
 </aside>
+<dialog id="kontoroDlg" class="dlg" aria-labelledby="kontoroTitle">
+  <form method="dialog">
+    <h2 id="kontoroTitle">Update from Kontoro</h2>
+    <p class="note" id="kontoroFrom"></p>
+    <div class="tablewrap"><table class="ktab"><thead><tr><th scope="col">Account</th><th scope="col">Balance</th><th scope="col">Goes to</th></tr></thead><tbody id="kontoroRows"></tbody></table></div>
+    <h3 class="ksumh">Your balances today</h3>
+    <div id="kontoroSum" aria-live="polite"></div>
+    <p id="kontoroPastBox" hidden><label class="cmpck"><input type="checkbox" id="kontoroPast" checked> Also record its balances of <span id="kontoroPastN"></span> as check-ins (Plan vs. reality)</label></p>
+    <p class="note">These replace Cash, ASK, Free account and Pension in the form, shared by every scenario, and are recorded as today's check-in. A check-in already on one of these dates is replaced. Undo brings yours back.</p>
+    <div class="btns"><button class="btn primary" value="apply">Update my balances</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="sheetDlg" aria-labelledby="sheetTitle">
+  <form method="dialog">
+    <h2 id="sheetTitle">Prefill from your spreadsheet</h2>
+    <p class="note" id="sheetFrom"></p>
+    <label class="sheetcur">Amounts in the sheet are in <select id="sheetCur"><option value="eur">€</option><option value="dkk">kr (DKK)</option></select></label>
+    <div class="tablewrap"><table class="sheettab"><thead><tr><th scope="col"><span class="vh">Use</span></th><th scope="col">Input</th><th scope="col">In the sheet</th><th scope="col">Value (now → from the sheet)</th></tr></thead><tbody id="sheetRows"></tbody></table></div>
+    <p class="note">Only the ticked values change; everything else stays as it is. Undo brings back your inputs.</p>
+    <div class="btns"><button class="btn" value="apply" id="sheetApply">Use the ticked values</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
 
 <style>
 .charts{display:grid;gap:22px}
@@ -86,7 +276,10 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .fig{position:relative;min-height:440px}
 .fig.small{min-height:300px}
 .fig>div{position:absolute;inset:0}
+.fig.stale{opacity:.45;transition:opacity .2s}
 .keys{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:4px 0 8px}
+.evkey{font-size:13px;color:var(--mute);margin:-4px 0 8px;line-height:1.6}
+.evkey b{color:var(--ink);font-weight:600}
 .keys i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .warn{border-left:4px solid var(--route);background:var(--panel);padding:10px 14px;border-radius:6px;font-size:15px}
 .tabs{display:flex;gap:6px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
@@ -101,34 +294,177 @@ tr.ret td{border-top:2px solid var(--ink)}
 .tablebox{max-height:520px;overflow:auto}
 .check li{margin:4px 0}
 .ok{color:light-dark(#0b6b3a,#5fd08f);font-weight:600}
+.plansave{display:inline-flex;gap:6px;flex-wrap:wrap}.plansave input{min-width:12em}
+.ckadd{margin:10px 0}.ckadd summary{cursor:pointer;font-weight:600}
+.ckgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;margin-top:8px}
+.ckgrid label{display:grid;gap:3px;font-size:13px;color:var(--mute)}.ckgrid input{text-align:right}.ckgrid input[type=date]{text-align:left}
+.pos{color:light-dark(#0b6b3a,#5fd08f)}.neg{color:var(--route)}.loss{color:light-dark(#b3261e,#ff7a6e)}
+td .btn.small{min-height:32px;padding:4px 8px}
+.savenote{display:flex;gap:6px;align-items:flex-start;margin:6px 0 2px}#ioMsg:empty{display:none}.savenote .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--mute)}
+.savenote[data-s=synced] .dot{background:light-dark(#0b6b3a,#5fd08f)}.savenote[data-s=error] .dot{background:var(--route)}
+.zoombar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;margin:6px 0 4px}.zoombar .zl{color:var(--mute)}.zoombar label{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}.zoombar select{font:inherit;padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink)}.zoombar .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctry{display:inline-flex;gap:6px;align-items:center}.ctry span{color:var(--mute);font-size:14px}
+.firstrun{border:1px solid var(--ink);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;background:var(--bg)}.firstrun .btn{margin-top:6px}
+.btn:disabled{opacity:.45;cursor:default}
+.legend summary{list-style-position:inside}
+.kpi b{text-wrap:nowrap}
+.phonebar{display:none}
+@media(max-width:900px){.phonebar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--rule);box-shadow:0 -2px 8px rgba(0,0,0,.08)}.phonebar b{font-size:15px;font-variant-numeric:tabular-nums}.phonebar span{font-size:12px;color:var(--mute);display:block}body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}html{scroll-padding-bottom:120px}}
+.sub3{font-size:15px;margin:16px 0 6px}.ccard[data-kind=break]{border-style:dashed}
+.ccard .hhead{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.ctag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);border:1px solid var(--rule);border-radius:4px;padding:1px 6px}
+.ccard .f:has(select){grid-template-columns:1fr;gap:4px}
+.ctl{font-size:14px;line-height:1.9;margin:4px 0 8px}
+.ctl button{font:inherit;background:none;border:0;border-bottom:1px dashed var(--mute);padding:0;color:var(--ink);cursor:pointer}
+.ctl button.off{color:var(--mute);text-decoration:line-through}
+.todaytop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin:6px 0 14px}
+.todayline{font-size:15px;line-height:1.7;margin:4px 0 10px}.todayline b{font-weight:800}.todayline .big{font-size:22px}
+.nwkeys{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin:6px 0}.nwkeys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.cknow{border:1px solid var(--rule);border-radius:8px;padding:8px 12px;margin:8px 0;background:var(--bg)}
+.ccard{border:1px solid var(--rule);border-radius:8px;padding:4px 10px;margin:8px 0;background:var(--panel)}.ccard>summary{font-size:14px;cursor:pointer}.ccard .csum{color:var(--mute);font-size:13px;font-weight:400}.ccard[open]>summary{margin-bottom:4px}
+.skbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.skbar input{flex:1 1 220px;min-height:28px;padding:0;border:0;background:transparent;accent-color:var(--ink)}.skbar output{font-weight:700;font-variant-numeric:tabular-nums}
+.fig.sk{height:460px}@media(max-width:560px){.fig.sk{height:560px}}
+[hidden]{display:none!important}
+.cmptab{font-size:14px;border-collapse:collapse;margin:6px 0}.cmptab th,.cmptab td{padding:4px 10px;text-align:right;border-bottom:1px solid var(--rule)}.cmptab th:first-child,.cmptab td:first-child{text-align:left}
+.insights{margin:6px 0 10px;padding-left:20px;font-size:15px}.insights li{margin:4px 0}
+.fig.wf{height:400px}@media(max-width:560px){.fig.wf{height:480px}}
+.cmpsel{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:4px 0}.cmpsel select{width:auto}
+.trackverdict{font-size:16px;margin:6px 0 10px}
+.todaymore summary{cursor:pointer;font-size:14px;color:var(--mute);margin:4px 0}
+.nwbar{display:flex;gap:2px;height:14px;margin:0 0 12px}.nwbar i{min-width:2px}.nwbar i:first-child{border-radius:4px 0 0 4px}.nwbar i:last-child{border-radius:0 4px 4px 0}.nwbar i:only-child{border-radius:4px}
+table.today{max-width:560px}table.today td:first-child{text-align:left;white-space:normal}table.today td:last-child{text-align:right;font-variant-numeric:tabular-nums}table.today tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 @media(max-width:600px){.fig{min-height:340px}table{font-size:13px}th,td{padding:5px 4px}}
 </style>
-<section class="charts" aria-label="Results">
+<section class="charts" id="results" aria-label="Results">
   <div id="alerts"></div>
+  <div class="card" id="todayCard">
+    <h2>Where you stand today</h2>
+    <p class="cap">The balances in the form, added up before any projection. Homes at today's value.</p>
+    <div id="todayBody"></div>
+  </div>
   <div class="card">
-    <h2 id="c1title">Net worth by account</h2>
+    <div class="cardhead"><h2 id="c1title">Net worth by account</h2><button type="button" class="btn small widebtn" id="wideBtn" aria-pressed="false">Wide charts</button></div>
     <p class="cap" id="c1cap">Stacked by where the money sits. Home equity is value minus mortgage and bank loan.</p>
+    <div class="cmpwith" id="cmpWith" role="group" aria-label="Compare with" hidden></div>
+    <p class="note cmpmsg" id="cmpMsg" role="status"></p>
+    <div class="zoombar" id="zoombar" role="group" aria-label="Years to show in the charts"></div>
     <div class="keys" id="keys1"></div>
+    <div class="evkey" id="ev1" hidden></div>
+    <p class="note evmoved" id="evMoved" role="status" hidden></p>
     <div class="fig"><div id="chart1" role="img" aria-label="Stacked area chart of net worth by account and age"></div></div>
+    <div class="evinfo" id="evInfo" hidden></div>
+    <div id="cmpTable"></div>
+  </div>
+  <div class="card">
+    <h2 id="c3title">Range of outcomes</h2>
+    <p class="cap" id="c3cap"></p>
+    <p class="note zoomnote" data-zn hidden></p>
+    <div class="keys" id="keys3"></div>
+    <p class="note mcline"><span id="mcStatus" aria-live="polite"></span> <span id="mcProg"></span></p>
+    <div class="fig" id="fig3"><div id="chart3" role="img" aria-label="Fan chart of total net worth by age: 10th, 25th, 50th, 75th and 90th percentile of simulated markets"></div></div>
+    <p class="note" id="mcSpend" hidden></p>
+  </div>
+  <div class="card">
+    <h2 id="c9title">How you get there</h2>
+    <p class="cap" id="c9cap"></p>
+    <div class="keys" id="keys9"></div>
+    <div class="fig wf"><div id="chart9" role="img" aria-label="Waterfall chart from today's net worth to net worth at retirement"></div></div>
+  </div>
+  <div class="card">
+    <h2>What moves the needle</h2>
+    <ul class="insights" id="insights" aria-live="polite"></ul>
+    <p class="note stopdone" id="stopDone" role="status" tabindex="-1" hidden></p>
+    <p class="cap" id="c8cap"></p>
+    <div class="keys" id="keys8"></div>
+    <div class="fig small"><div id="chart8" role="img" aria-label="Bar chart of the change in net worth at retirement when each input is nudged down or up"></div></div>
   </div>
   <div class="card">
     <h2 id="c2title">Where each year's income goes</h2>
     <p class="cap">Bars: taxes, housing, living costs and what is left to save. The line is total income before tax (salary incl. employer pension, pension payouts, state pension).</p>
+    <p class="note zoomnote" data-zn hidden></p>
     <div class="keys" id="keys2"></div>
     <div class="fig small"><div id="chart2" role="img" aria-label="Stacked bar chart of yearly income use"></div></div>
   </div>
+  <div class="card" id="hsCard" hidden>
+    <h2>Housing</h2>
+    <label class="cmpsel" id="hsPick" hidden>Home <select id="hsSel"></select></label>
+    <p class="cap" id="c7cap"></p>
+    <p class="note zoomnote" data-zn hidden></p>
+    <div class="keys" id="keys7"></div>
+    <div class="fig small"><div id="chart7" role="img" aria-label="Stacked bar chart of one home's yearly costs"></div></div>
+  </div>
+  <div class="card">
+    <h2>Taxes</h2>
+    <p class="cap" id="c6cap"></p>
+    <p class="note zoomnote" data-zn hidden></p>
+    <div class="keys" id="keys6"></div>
+    <div class="fig small"><div id="chart6" role="img" aria-label="Stacked bar chart of taxes by type per year"></div></div>
+  </div>
+  <div class="card">
+    <h2>Where the money went in one year</h2>
+    <p class="cap">Money coming in on the left, where it went on the right; pension contributions go straight to the pension. Pick a year with the slider.</p>
+    <div class="skbar"><label for="skYear">Year</label><input type="range" id="skYear" min="2026" max="2090" step="1"><output id="skOut" for="skYear"></output></div>
+    <div class="fig sk"><div id="chart5" role="img" aria-label="Sankey diagram of one year's money flows"></div></div>
+  </div>
+  <div class="card" id="trackCard">
+    <h2>Plan vs. reality</h2>
+    <p class="cap">Record your real balances now and then, and save a plan to check later how it turned out. Amounts here are nominal: the money of each date.</p>
+    <div class="btns">
+      <button type="button" class="btn" id="ckToday" aria-expanded="false" aria-controls="ckNow">Update my balances</button>
+      <span class="plansave"><input id="planName" maxlength="80" placeholder="Name, e.g. Buy 2028" aria-label="Name for the saved plan"><button type="button" class="btn" id="planSave">Save this plan</button></span>
+    </div>
+    <div id="ckNow" class="cknow" hidden></div>
+    <details class="ckadd"><summary>Add a check-in for another date</summary><div id="ckForm"></div></details>
+    <p class="note" id="trackMsg" aria-live="polite"></p>
+    <div class="keys" id="keys4"></div>
+    <div class="fig small" id="fig4" hidden><div id="chart4" role="img" aria-label="Line chart: saved plans' projected net worth over time, with real check-ins as dots"></div></div>
+    <div id="trackTable"></div>
+  </div>
   <div class="card">
     <div class="tabs" role="tablist">
-      <button role="tab" id="tabT" aria-selected="true">Year by year</button>
-      <button role="tab" id="tabC" aria-selected="false">Model check</button>
-      <button role="tab" id="tabA" aria-selected="false">Rules used</button>
+      <button role="tab" id="tabT" aria-selected="true" aria-controls="panelT">Year by year</button>
+      <button role="tab" id="tabC" aria-selected="false" aria-controls="panelC" tabindex="-1">Model check</button>
+      <button role="tab" id="tabA" aria-selected="false" aria-controls="panelA" tabindex="-1">Rules used</button>
     </div>
-    <div id="panelT" class="tablebox"></div>
-    <div id="panelC" hidden></div>
-    <div id="panelA" hidden></div>
+    <div id="panelT" class="tablebox" role="tabpanel" aria-labelledby="tabT" tabindex="0"></div>
+    <div id="panelC" role="tabpanel" aria-labelledby="tabC" tabindex="0" hidden></div>
+    <div id="panelA" role="tabpanel" aria-labelledby="tabA" tabindex="0" hidden></div>
   </div>
 </section>
 </div>
+<footer class="foot"><div class="wrap">
+  <p><b>A planning model, not financial advice.</b> It simplifies the tax rules (see <button type="button" class="linkbtn" id="footRules">Rules used</button>) and cannot know everything about your situation. <span id="rulesAsOf"></span> Check with <span id="checkWith">skat.dk</span> or an adviser before you act on a figure.</p>
+  <p><b>Your data.</b> Your inputs are kept in this browser; the page sends them nowhere and loads nothing from other sites. Opened in Claude while signed in, it also keeps a private copy in your Claude account that only you can see. <i>Export to a file</i> saves a copy; <i>Reset to defaults</i>, or clearing this site's data, deletes the copy in this browser.</p>
+  <p class="meta"><a href="https://github.com/biint3/future-money" target="_blank" rel="noopener">Source code<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/issues" target="_blank" rel="noopener">Report a problem<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party notices<span class="sr"> (opens in a new tab)</span></a><span id="buildInfo"></span></p>
+  <p>Track what you spend and your balances today with <a href="https://kontoro.app/">Kontoro</a>, a free money app; its <i>Export for the net worth planner</i> brings your balances here.</p>
+  <p>Charts: Apache ECharts (Apache-2.0) · Font: Overpass (SIL OFL 1.1)</p>
+</div></footer>
+<div class="pageerr" id="pageErr" hidden><b>Something went wrong on this page.</b> Reloading usually helps. If it keeps happening, please <a href="https://github.com/biint3/future-money/issues/new" target="_blank" rel="noopener">report it on GitHub<span class="sr"> (opens in a new tab)</span></a> with what you did just before. <span id="pageErrMsg"></span><div class="btns" style="margin:8px 0 0"><button type="button" class="btn small" id="pageErrReload">Reload page</button><button type="button" class="btn small" id="pageErrX">Close</button></div></div>
+<div class="sr" id="pageErrLive" role="alert"></div>
+<script>
+// any error the app does not handle itself: say so instead of leaving the page half drawn
+(function () {
+  var shown = false;
+  function show(msg) {
+    if (shown || /ResizeObserver loop/.test(msg)) return;
+    shown = true;
+    var b = document.getElementById('pageErr');
+    if (!b) return;
+    document.getElementById('pageErrMsg').textContent = msg ? '(' + String(msg).slice(0, 200) + ')' : '';
+    b.hidden = false;
+    // an always-present live region, so screen readers announce it
+    document.getElementById('pageErrLive').textContent = 'Something went wrong on this page. Reloading usually helps.';
+    var close = function () { b.hidden = true; document.removeEventListener('keydown', esc); };
+    var esc = function (e) { if (e.key === 'Escape') close(); };
+    document.getElementById('pageErrX').onclick = close;
+    document.getElementById('pageErrReload').onclick = function () { location.reload(); };
+    document.addEventListener('keydown', esc);
+  }
+  window.addEventListener('error', function (e) { if (e.error || e.message) show(e.message || String(e.error)); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; show(r && r.message ? r.message : String(r)); });
+})();
+</script>
 
 <script type="module" src="./src/ui/main.ts"></script>
 </body>

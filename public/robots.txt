@@ -1,0 +1,5 @@
+# plan.kontoro.app: every page may be read and indexed, by search engines and AI answer engines alike.
+User-agent: *
+Allow: /
+
+Sitemap: https://plan.kontoro.app/sitemap.xml

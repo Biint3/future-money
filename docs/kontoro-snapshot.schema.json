@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://plan.kontoro.app/kontoro-snapshot.schema.json",
+  "title": "Kontoro balances snapshot, version 1",
+  "description": "What Kontoro exports for the net worth planner (docs/KONTORO.md). Read by src/ui/kontoro.ts (parseSnapshot), which is the reference: a file it refuses is wrong. Example: tests/fixtures/kontoro-snapshot-v1.json.",
+  "type": "object",
+  "required": ["format", "version", "asOf", "accounts"],
+  "properties": {
+    "format": { "const": "kontoro-snapshot" },
+    "version": { "const": 1 },
+    "exported": { "type": "string", "format": "date-time", "description": "When the file was made (UTC)." },
+    "asOf": { "type": "string", "format": "date", "description": "The day whose end-of-day balances `balance` holds, YYYY-MM-DD in the person's time zone." },
+    "accounts": {
+      "type": "array", "minItems": 1, "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "currency", "balance"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Kontoro's account id: stable, so the planner remembers which bucket it goes to. Unique in the file." },
+          "name": { "type": "string", "maxLength": 200 },
+          "group": { "type": "string", "maxLength": 200, "description": "The account group's name (Bank, Cash, Investment, Other or the person's own)." },
+          "currency": { "type": "string", "maxLength": 10, "description": "ISO 4217 code of the account." },
+          "balance": { "type": "number", "description": "End-of-day balance on `asOf`, in the account's currency, major units (1234.56). Loans and cards negative." },
+          "dkk": { "type": "number", "description": "The same in DKK at Kontoro's rate of that day. Recommended for every account not in DKK; without it the planner converts EUR, USD and CHF with the plan's rates and leaves other currencies out." },
+          "kind": { "type": "string", "description": "Kontoro's account kind: '' normal, 'owed' (others owe you), 'spread' (spreading a cost). Optional." },
+          "archived": { "type": "boolean" },
+          "history": {
+            "type": "array", "maxItems": 1200,
+            "description": "Optional earlier end-of-day balances (month ends recommended), before `asOf`, oldest first.",
+            "items": {
+              "type": "object", "required": ["date", "balance"],
+              "properties": {
+                "date": { "type": "string", "format": "date" },
+                "balance": { "type": "number" },
+                "dkk": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

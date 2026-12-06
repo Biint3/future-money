@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { run, milestones, annuity, getTaxSystem, EXAMPLE_DEFAULTS, DK_2026 } from '../src/engine';
+import { CAREER_DEFAULTS } from '../src/engine';
 
 const DK = getTaxSystem({ ...EXAMPLE_DEFAULTS, taxSystem: 'dk' });
 const ctx = (over: Partial<Parameters<typeof DK.incomeTax>[0]> = {}) => ({
@@ -47,14 +48,15 @@ describe('mortgage maths', () => {
 describe('projection', () => {
   const res = run({});
   it('covers start age to end age', () => {
-    expect(res.years[0].age).toBe(EXAMPLE_DEFAULTS.startAge);
+    expect(res.years[0].age).toBe(30); // born 1 January 1997, plan starts 1 January 2027
     expect(res.years.at(-1)!.age).toBe(EXAMPLE_DEFAULTS.endAge);
   });
   it('net worth adds up', () => {
     for (const r of res.years) expect(r.netWorth).toBeCloseTo(r.cash + r.ask + r.depot + r.pension + r.home - r.mortgage - r.bankLoan, 4);
   });
   it('pays off the mortgage by the end of its term', () => {
-    const end = res.years.find(r => r.year === EXAMPLE_DEFAULTS.buyYear + EXAMPLE_DEFAULTS.mortgageTerm);
+    const h = EXAMPLE_DEFAULTS.homes[0];
+    const end = res.years.find(r => r.year === +h.buyDate.slice(0, 4) + h.mortgageTerm);
     expect(end!.mortgage).toBeLessThan(1);
   });
   it('is deterministic without a seed and varies with one', () => {
@@ -64,10 +66,22 @@ describe('projection', () => {
   it('reports milestones', () => {
     const m = milestones(res, true);
     expect(m.peak).toBeGreaterThan(0);
-    expect(m.debtFree).toBeGreaterThan(EXAMPLE_DEFAULTS.startAge);
+    expect(m.debtFree).toBeGreaterThan(30);
   });
   it('flags running out of money when spending is impossible', () => {
-    const bad = run({ living: 80000, buy: false });
+    const bad = run({ living: 80000, homes: [] });
     expect(bad.ranOut).not.toBeNull();
+    expect(bad.ranOutRetired).not.toBeNull();
+  });
+  it('tells a cash gap before retirement apart from running out in retirement', () => {
+    // no savings and a year without salary next year: overdraft during the break, fine afterwards
+    const I = { cash: 0, ask: 0, depot: 0, homes: [], career: [{ ...CAREER_DEFAULTS, from: '2027-03-01', to: '2028-03-01' }] };
+    const r = run(I);
+    expect(r.gap).not.toBeNull();
+    expect(r.gap!.age).toBe(r.ranOut);
+    expect(r.gap!.months).toBeGreaterThan(1);
+    expect(r.gap!.worst).toBeGreaterThan(0);
+    expect(r.ranOutRetired).toBeNull();
+    expect(run({ homes: [] }).gap).toBeNull();
   });
 });

@@ -1,220 +1,784 @@
-// @ts-nocheck  -- ported from the v1 single-file page; typing it is a roadmap item
+// Page entry: wires controls to state, runs the engine and renders.
+import './fonts.css';
 import * as echarts from 'echarts';
 import * as E from '../engine';
-import type { Inputs } from '../engine';
+import { esc, fmtDate, fmtMoneyExact, rulesAsOf } from './format';
+import { fillFields, readField, refreshShown, renderFields } from './inputs';
+import { homeClick, homeToggle, renderHomeReadouts } from './homes';
+import { careerClick, renderCareerReadouts } from './career';
+import { childClick } from './children';
+import { initScenarioBar, renderScenarioBar, sayInBar, showPlan } from './scenarioBar';
+import { decorateForm, lockedControl, scenarioFormClick } from './scenarioForm';
+import { kpiDeltas } from './scenarioText';
+import { BASE, MAX_COMPARE, applyScenario, changeCount, findScenario, planName, promoteScenario, toggleCompare } from './scenarios';
+import { dashSwatch, solidSwatch } from './charts/dashes';
+import { S, activeName, canUndo, editBaseline, inScenario, inputsFrom, loadIntoBaseline, reapply, resetInputs, save, saveListeners, savedPart, undo, undoWhat, view, pushHistory } from './state';
+import { backupName, backupText, mergeTrack, parseBackup } from './backup';
+import { readXlsx } from './xlsx';
+import { looksLikeSnapshot, parseSnapshot } from './kontoro';
+import { initKontoro, openKontoro } from './kontoroDialog';
+import { csvName, tableCsv } from './csv';
+import { findInputs, type Found } from './sheetImport';
+import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, countriesLivedIn, fieldError, wrapperShort } from './schema';
+import { renderSummary, setHeadline, type McView } from './summary';
+import { renderStaticPanels, renderTable } from './panels';
+import { circled, eventText, lineEvents, netWorthKeys, renderNetWorth } from './charts/netWorth';
+import { redrawGrips, setEventGrips } from './charts/eventDrag';
+import { edgeDay, moveEdges, moveEvent, movesByAge, nudgeEvent, type Edge, type Moved } from './eventMove';
+import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
+import { fanCaption, fanCompareNote, fanKeys, renderFan } from './charts/fan';
+import { SK, renderSankey, sankeyYears } from './charts/sankey';
+import { renderTaxes, taxKeys, taxLine } from './charts/taxes';
+import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
+import { renderTornado, tornadoKeys } from './charts/tornado';
+import { sensitivity } from './sensitivity';
+import { assignSlots, rerunFrom, sideBySide, type DiffRow, type SidePlan } from './compare';
+import { insightText, insights, type Insight } from './insights';
+import { waterfall } from './waterfall';
+import { earliestStop, guardrailLine } from './stopWork';
+import { chartPng, pngName } from './png';
+import { editTarget, eventInfo, stepAt } from './eventInfo';
+import { renderWaterfall, waterfallKeys } from './charts/waterfall';
+import { McRunner } from './mc';
+import { Cloud, claudeUse, type CloudStatus } from './cloud';
+import { renderCheckInForm, renderTrack, trackChange, trackClick } from './trackPanel';
+import { renderToday } from './today';
+import { Z, pointYear, rangeFromIndices, renderZoomBar, renderZoomNotes, saveRange, zoomControl } from './zoom';
 
-const FIELDS = [
- ['Timeline', [
-  ['startYear','Start year','int'],['startAge','Age at start','int'],['retireAge','Retirement age','int'],['endAge','Plan until age','int']]],
- ['Income & pension', [
-  ['salary','Gross salary per year','money'],['salaryGrowth','Salary growth per year','pct'],
-  ['pensionOwn','Own pension contribution','pct'],['pensionEmployer','Employer pension contribution','pct'],
-  ['payoutAge','Pension payout starts at age','int'],['payoutYears','Payout period (years)','int'],
-  ['statePension','State pension (folkepension) per month, today\'s money','money'],['statePensionAge','State pension age','int']]],
- ['Spending', [
-  ['living','Living costs per month (excl. housing)','money'],['yearly','Yearly costs (travel, sport)','money'],
-  ['rent','Rent + utilities per month (before buying)','money'],['retireSpend','Spending in retirement vs. now','pct']]],
- ['Savings & investing', [
-  ['cash','Cash today','money'],['ask','ASK (aktiesparekonto, share savings account) today','money'],['depot','Free investment account (frie midler) today','money'],['pension','Pension savings today','money'],
-  ['invest','Monthly investing','money'],['investGrowth','Increase in monthly investing per year','pct'],
-  ['bufferMonths','Cash buffer (months of spending)','num'],['sweep','Invest cash above the buffer','bool'],
-  ['depotMode','Free account taxed as','sel',[['lager','Yearly on gains (ETFs, lagerbeskatning)'],['realisation','When sold (shares, realisation)']]]]],
- ['Home purchase', [
-  ['buy','Buy a home','bool'],['buyYear','Purchase year','int'],['price','Price','money'],['downPct','Down payment','pct'],
-  ['mortgagePct','Realkredit loan (mortgage credit) share','pct'],['mortgageRate','Mortgage interest','pct'],['bidrag','Bidragssats (lender margin)','pct'],
-  ['mortgageTerm','Mortgage term (years)','int'],['ioYears','Interest-only years','int'],
-  ['bankRate','Bank loan interest','pct'],['bankTerm','Bank loan term (years)','int'],['appreciation','Home price growth per year','pct'],
-  ['ownerCosts','Fællesudgifter (association charges) + insurance per month','money'],['utilities','Utilities per month after buying','money'],
-  ['maintenance','Maintenance per year (% of value)','pct'],['landShare','Land share of value','pct'],['grundPromille','Grundskyld (land tax) ‰ of land value','num'],['otherClosing','Other buying costs (lawyer, fees)','money']]],
- ['Markets', [
-  ['inflation','Inflation','pct'],['eqReturn','Stock return per year','pct'],['eqVol','Stock volatility','pct'],
-  ['penReturn','Pension return per year','pct'],['penVol','Pension volatility','pct'],['cashRate','Cash interest','pct'],['swr','Safe withdrawal rate','pct'],['eurDkk','DKK per €','num']]],
- ['Tax', [
-  ['kommune','Kommuneskat (municipal tax)','pct'],['kirke','Kirkeskat (church tax)','pct'],['thresholdIndex','Yearly indexation of tax thresholds','pct'],
-  ['flatIncome','Flat system: income tax','pct'],['flatGains','Flat system: tax on gains','pct']]],
-];
-const KEY = 'nw-proj-v1';
-let S: { cur: 'EUR'|'DKK'; real: boolean; inp: Inputs } = { cur:'EUR', real:true, inp:{...E.DEFAULTS} };
-try { const s = JSON.parse(localStorage.getItem(KEY)||'null'); if (s && s.inp) S = { ...S, ...s, inp:{...E.DEFAULTS, ...s.inp} }; } catch(e) {}
-const hist = [];
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rate = () => S.cur === 'EUR' ? S.inp.eurDkk : 1;
+const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-function fmt(dkk, digits){ // compact money in chosen currency
-  const v = dkk / rate(), a = Math.abs(v), u = S.cur==='EUR' ? '€' : 'kr';
-  const s = a >= 1e6 ? (v/1e6).toFixed(digits ?? (a>=1e7?1:2)) + ' M' : a >= 1e3 ? Math.round(v/1e3) + ' k' : Math.round(v) + ' ';
-  return S.cur==='EUR' ? s.replace(/ $/,'') + ' ' + u : s + ' ' + u;
+let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts, c4: echarts.ECharts, c5: echarts.ECharts, c6: echarts.ECharts, c7: echarts.ECharts, c8: echarts.ECharts, c9: echarts.ECharts;
+function initCharts(): void {
+  c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3')); c4 = echarts.init(byId('chart4')); c5 = echarts.init(byId('chart5')); c6 = echarts.init(byId('chart6')); c7 = echarts.init(byId('chart7')); c8 = echarts.init(byId('chart8')); c9 = echarts.init(byId('chart9'));
+  c1.on('datazoom', onChartZoom);
+  c1.on('finished', redrawGrips);
+  c1.on('click', (p: { componentType?: string; dataIndex?: number }) => { if (p.componentType === 'markLine' && p.dataIndex !== undefined && lineEvents[p.dataIndex]) openEvents(lineEvents[p.dataIndex]); });
+  const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); c5.resize(); c6.resize(); c7.resize(); c8.resize(); c9.resize(); });
+  ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'chart7', 'chart8', 'chart9'].forEach(id => ro.observe(byId(id)));
+  // a "Save as PNG" button at the foot of each chart's card
+  ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'chart7', 'chart8', 'chart9'].forEach(id => {
+    const card = byId(id).closest('.card');
+    if (!card || card.querySelector(`[data-png="${id}"]`)) return;
+    const p = document.createElement('p');
+    p.className = 'pngrow';
+    p.innerHTML = `<button type="button" class="btn small" data-png="${id}">Save chart as PNG</button> <span class="pngmsg" aria-live="polite"></span>`;
+    // the Plan vs. reality chart sits in its own figure inside the card: keep the button next to it;
+    // net worth's goes right under the chart, above the side-by-side table
+    if (id === 'chart1') byId('chart1').closest('.fig')!.after(p); else (id === 'chart4' ? byId('fig4') : card).append(p);
+  });
 }
+const chartOf: Record<string, () => echarts.ECharts> = { chart1: () => c1, chart2: () => c2, chart3: () => c3, chart4: () => c4, chart5: () => c5, chart6: () => c6, chart7: () => c7, chart8: () => c8, chart9: () => c9 };
+document.addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-png]');
+  if (!b) return;
+  const id = b.dataset.png!, card = b.closest('.card'), msg = b.parentElement!.querySelector<HTMLElement>('.pngmsg')!;
+  const title = card?.querySelector('h2')?.textContent?.trim() || 'Chart';
+  const today = new Date().toISOString().slice(0, 10);
+  const footer = `Future money, ${fmtDate(today)}${S.scen.list.length ? `, plan: ${activeName()}` : ''}. Amounts in ${S.cur === 'EUR' ? '€' : 'DKK'}, ${S.real ? "today's money" : 'nominal'}.`;
+  chartPng(chartOf[id](), title, footer)
+    .then(blob => saveFile(pngName(title, today), blob, 'image/png', m => { msg.textContent = m; }))
+    .catch(() => { msg.textContent = 'Could not draw the image.'; });
+});
 
-// ---- inputs ----
-function renderFields(){
-  $('fields').innerHTML = FIELDS.map(([g, list], gi) => `<details ${gi<2||gi===4?'open':''}><summary>${g}</summary>${list.map(([k,l,t,opts]) => {
-    if (t==='bool') return `<div class="chk"><input type="checkbox" id="f_${k}"><label for="f_${k}">${esc(l)}</label></div>`;
-    if (t==='sel') return `<div class="f"><label for="f_${k}">${esc(l)}</label><select id="f_${k}">${opts.map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join('')}</select></div>`;
-    const unit = t==='money' ? (S.cur==='EUR'?'€':'kr') : t==='pct' ? '%' : '';
-    return `<div class="f"><label for="f_${k}">${esc(l)}${unit?` <span class="u">${unit}</span>`:''}</label><input id="f_${k}" inputmode="decimal" data-t="${t}"></div>`;
-  }).join('')}</details>`).join('');
-  fillFields();
+// ---- Monte Carlo: runs in a worker after each change; the deterministic view never waits for it ----
+let mc: E.McSummary | null = null;
+let mcKey = '';      // inputs the current summary belongs to
+let pendingKey = ''; // inputs of the latest request
+let last: { res: E.RunResult; ms: E.Milestones } | null = null;
+/** In a scenario, the baseline's deterministic run, for the KPI comparison. */
+let baseLast: { res: E.RunResult; ms: E.Milestones } | null = null;
+// announced once when a run starts and when it ends; the percentage is shown, not read out
+const status = (t: string) => { if (byId('mcStatus').textContent !== t) byId('mcStatus').textContent = t; byId('mcProg').textContent = ''; };
+const runner = new McRunner({
+  progress: (done, runs) => { const t = `Simulating ${runs.toLocaleString('da-DK')} markets…`; if (byId('mcStatus').textContent !== t) byId('mcStatus').textContent = t; byId('mcProg').textContent = `${Math.round(done / runs * 100)}%`; },
+  done: (summary, ms, where) => {
+    mc = summary; mcKey = pendingKey;
+    mcCache.delete(mcKey); mcCache.set(mcKey, { summary, alt: null }); trimCache();
+    status(''); void ms; void where; mcAlt = null;
+    renderMc();
+    queueBg();
+  },
+  alt: p => { mcAlt = p; const c = mcCache.get(mcKey); if (c) c.alt = p; renderMc(); },
+});
+let mcAlt: number | null = null; // the chance the money lasts with the other spending rule
+/** Simulated markets of recent inputs (by their JSON), so switching between plans shows them at once. */
+const mcCache = new Map<string, { summary: E.McSummary; alt: number | null }>();
+const MC_CACHE = 12;
+/**
+ * The other plans' markets, simulated one at a time in the background once the plan shown is done: the
+ * baseline (for the KPI comparison) and the plans compared. Any change to the plan shown stops it first.
+ */
+let bgKey = '';
+const bgRunner = new McRunner({
+  progress: () => { /* quiet: the plan shown's progress is the one reported */ },
+  done: summary => { mcCache.set(bgKey, { summary, alt: null }); trimCache(); bgKey = ''; if (last) renderMc(); queueBg(); },
+});
+function trimCache(): void { while (mcCache.size > MC_CACHE) mcCache.delete(mcCache.keys().next().value!); }
+/** Inputs of the plans whose markets the page shows besides the plan shown, most useful first. */
+function bgWanted(): E.Inputs[] {
+  const out: E.Inputs[] = inScenario() ? [S.base] : [];
+  for (const id of S.scen.compare) if (id !== S.scen.active && (id === BASE || findScenario(S.scen, id))) out.push(inputsOf(id));
+  if (cmpCache) out.push(cmpCache.res.inputs);
+  return out;
 }
-function fillFields(){
-  for (const [,list] of FIELDS) for (const [k,,t] of list) {
-    const el = $('f_'+k), v = S.inp[k];
-    if (t==='bool') el.checked = !!v;
-    else if (t==='sel') el.value = v;
-    else if (t==='money') el.value = Math.round(v / rate()).toLocaleString('da-DK');
-    else if (t==='pct') el.value = +(v*100).toFixed(2);
-    else el.value = v;
+function queueBg(): void {
+  if (bgKey || mcKey !== pendingKey) return; // one at a time, and the plan shown first
+  const next = bgWanted().find(I => !mcCache.has(keyOf(I)));
+  if (!next) return;
+  bgKey = keyOf(next);
+  bgRunner.request(next);
+}
+/** The same text for the same inputs whatever the order of their keys (undo and loading reorder them). */
+const keyOf = (x: unknown): string => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v));
+
+function renderMc(): void {
+  if (!last) return;
+  const v = view(), stale = mcKey !== pendingKey;
+  const mcv: McView = { summary: mc, stale };
+  const baseMc = baseLast ? mcCache.get(keyOf(S.base)) : undefined;
+  const chance = baseMc && mc && !stale ? { cur: mc.pLasts, base: baseMc.summary.pLasts } : null;
+  renderSummary(last.res, last.ms, v, mcv, stopFor(), baseLast ? kpiDeltas(last, baseLast, S.real, d => v.money(d), chance) : undefined);
+  // phone bar: the verdict's figure once the markets are in, else net worth at retirement
+  const k = byId('kpis').querySelectorAll('.kpi'), pick = mc && !stale ? k[1] : k[0];
+  byId('pbFig').textContent = pick?.querySelector('b')?.textContent ?? '';
+  byId('pbSub').textContent = (inScenario() ? `${activeName()}: ` : '') + (pick?.querySelector('span')?.textContent ?? '');
+  (byId('undo') as HTMLButtonElement).disabled = !canUndo();
+  const uw = undoWhat();
+  byId('undo').title = uw ? `Undo ${uw}` : 'Nothing to undo';
+  byId('undo').setAttribute('aria-label', uw ? `Undo ${uw}` : 'Undo');
+  byId('fig3').classList.toggle('stale', stale);
+  if (mc) {
+    // compared plans whose markets are done: their medians, in their line patterns
+    const others = comparedPlans().map(p => ({ name: p.name, k: p.k, mc: mcCache.get(keyOf(p.inputs))?.summary })).filter((o): o is { name: string; k: number; mc: E.McSummary } => !!o.mc);
+    const on = others.length ? (S.scen.list.length ? activeName() : 'This plan') : '';
+    byId('keys3').innerHTML = fanKeys(on) + others.map(o => `<span class="dashkey">${dashSwatch(o.k)}Median, ${esc(o.name)}</span>`).join('');
+    byId('c3cap').textContent = fanCaption(S.inp, E.MC_RUNS) + (others.length ? ` ${fanCompareNote}` : '');
+    byId('chart3').setAttribute('aria-label', `Fan chart of total net worth by age: 10th, 25th, 50th, 75th and 90th percentile of simulated markets${on ? ` for ${on}, with the median of ${others.map(o => o.name).join(', ')}` : ''}`);
+    renderFan(c3, mc, S.inp, v, others);
   }
-  document.querySelectorAll('.u').forEach(u => { if (u.textContent==='€'||u.textContent==='kr') u.textContent = S.cur==='EUR'?'€':'kr'; });
-}
-function readField(el){
-  const k = el.id.slice(2), t = el.dataset.t;
-  let v;
-  if (el.type==='checkbox') v = el.checked;
-  else if (el.tagName==='SELECT') v = el.value;
-  else {
-    const n = parseFloat(String(el.value).replace(/\./g,'').replace(',', '.').replace(/[^\d.\-]/g,''));
-    if (!isFinite(n)) return;
-    v = t==='money' ? n * rate() : t==='pct' ? n/100 : n;
-  }
-  hist.push(JSON.stringify(S.inp)); if (hist.length>50) hist.shift();
-  S.inp[k] = v; save(); update();
+  { const g = mc && !stale ? guardrailLine(S.inp, mc, mcAlt) : null, el = byId('mcSpend'); el.hidden = !g; el.textContent = g ?? ''; }
+  if (S.inp.homes.length) byId('c7cap').innerHTML = housingLine(S.inp, last.res, v, stale ? null : mc);
+  renderTable(last.res, v, stale ? null : mc);
+  // the side-by-side chance column fills in as each plan's markets are done
+  renderSide(last.res, comparedPlans(), v);
 }
 
-// ---- charts ----
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
-const resolve = v => { const d = document.createElement('i'); d.style.color = v; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
-let c1, c2;
-function initCharts(){ c1 = echarts.init($('chart1')); c2 = echarts.init($('chart2')); const ro = new ResizeObserver(()=>{c1.resize();c2.resize();}); ro.observe($('chart1')); ro.observe($('chart2')); }
+/** The footer's rules line: which year's amounts, and the pending ASK caps when Denmark is in the plan. */
+function renderFootNote(): void {
+  byId('rulesAsOf').textContent = rulesAsOf(+S.inp.startDate.slice(0, 4), E.RULES_YEAR).text;
+  byId('checkWith').textContent = countriesLivedIn(S.inp).has('dk') ? 'skat.dk' : 'your tax authority';
+}
+byId('buildInfo').textContent = `Version ${fmtDate(__BUILD__.date)}${__BUILD__.commit ? ` (${__BUILD__.commit})` : ''}`;
+byId('footRules').onclick = () => { selectTab('tabA'); byId('tabA').scrollIntoView({ block: 'start' }); byId('tabA').focus(); };
 
-function update(){
-  const res = E.run(S.inp), Y = res.years, I = res.inputs;
-  const val = (r,k) => (S.real ? r[k]/r.deflator : r[k]) / rate();
+function update(): void {
+  refreshShown();
+  const res = E.run(S.inp, { points: true }), v = view();
   const ms = E.milestones(res, S.real);
-  const C = { ink:resolve('var(--ink)'), mute:resolve('var(--mute)'), rule:resolve('var(--rule)'), bg:resolve('var(--bg)'), route:resolve('var(--route)'),
-    s:[1,2,3,4,5].map(i=>resolve(`var(--s${i})`)) };
-  const ages = Y.map(r=>r.age);
-  const basis = S.real ? "today's money" : 'nominal';
-
-  // headline
-  const ret = Y.find(r=>r.age===I.retireAge) || Y[Y.length-1];
-  $('headline').textContent = `${fmt(S.real?ret.netWorth/ret.deflator:ret.netWorth)} by ${ret.age}${ms.fiAge && ms.fiAge < I.retireAge ?`, work optional from ${ms.fiAge}`:''}`;
-  $('subline').textContent = `Net worth at retirement (${basis}), ${E.TAX_SYSTEM_NAMES[I.taxSystem]}. Median market path; uncertainty bands come in the next version.`;
-  const kp = [
-    [fmt(ms.atRetire*rate()/rate()), `Net worth at ${I.retireAge}`],
-    [ms.fiAge ? (ms.fiAge < I.retireAge ? `Age ${ms.fiAge}` : `Age ${ms.fiAge}, after retiring`) : 'Not reached', `Financial independence (${(I.swr*100).toFixed(1)}% rule)`],
-    [ms.millionEur ? `Age ${ms.millionEur}` : 'Not reached', `Net worth passes 1 M€`],
-    [ms.debtFree ? `Age ${ms.debtFree}` : (I.buy?'After '+I.endAge:'No loans'), 'Debt-free'],
-    [ms.ranOut ? `Age ${ms.ranOut}` : `Past ${I.endAge}`, 'Money lasts until'],
-  ];
-  $('kpis').innerHTML = kp.map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
-
-  const al = [];
-  if (res.ranOut) al.push(`Cash and investments run out at age ${res.ranOut}. Lower spending, retire later or save more.`);
-  if (res.buyShortfall > 0) al.push(`The home purchase in ${I.buyYear} needs ${fmt(res.buyShortfall)} more cash than you have, so the model goes into overdraft.`);
-  const lowCash = Y.find(r => r.working && r.cash < 0); if (lowCash && !res.buyShortfall) al.push(`Cash goes negative at age ${lowCash.age}: spending exceeds income and investments.`);
-  $('alerts').innerHTML = al.map(a=>`<div class="warn">${esc(a)}</div>`).join('');
-
-  // chart 1: stacked areas
-  const series = [['Cash','cash'],['ASK','ask'],['Free account','depot'],['Pension','pension'],['Home equity','equity']];
-  $('keys1').innerHTML = series.map(([n],i)=>`<span><i style="background:var(--s${i+1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Total</span>`;
-  const total = Y.map(r=>val(r,'netWorth')); const maxT = Math.max(...total);
-  const mk = [];
-  if (ms.fiAge) mk.push({ name:'Financial independence', coord:[String(ms.fiAge), total[ms.fiAge-I.startAge]] });
-  if (ms.millionEur) mk.push({ name:'1 M€', coord:[String(ms.millionEur), total[ms.millionEur-I.startAge]] });
-  if (ms.debtFree) mk.push({ name:'Debt-free', coord:[String(ms.debtFree), total[ms.debtFree-I.startAge]] });
-  const vlines = [{ xAxis:String(I.retireAge), label:{formatter:'Retire'} }];
-  if (I.buy && I.buyYear>=I.startYear) vlines.push({ xAxis:String(I.startAge + I.buyYear - I.startYear), label:{formatter:'Buy home'} });
-  const narrow = $('chart1').clientWidth < 520;
-  const axisFmt = v => { const a=Math.abs(v); return a>=1e6?(v/1e6)+'M':a>=1e3?(v/1e3)+'k':v; };
-  const tip = { trigger:'axis', backgroundColor:resolve('var(--panel)'), borderColor:C.rule, textStyle:{color:C.ink, fontFamily:'Overpass'},
-    valueFormatter: v => fmt(v*rate()) };
-  c1.setOption({
-    animationDuration:500, textStyle:{fontFamily:'Overpass, system-ui, sans-serif'},
-    grid:{left:56,right:narrow?16:96,top:40,bottom:36},
-    tooltip:{...tip, formatter: ps => { const r = Y[ps[0].dataIndex]; return `<b>Age ${r.age} · ${r.year}</b><br>` + ps.map(p=>`${p.marker}${p.seriesName}: <b>${fmt(p.value*rate())}</b>`).join('<br>') + `<br>Debt: ${fmt(val(r,'debt')*rate())}`; } },
-    xAxis:{type:'category',data:ages.map(String),boundaryGap:false,axisLine:{lineStyle:{color:C.rule}},axisLabel:{color:C.mute,interval:narrow?9:4},axisTick:{show:false}},
-    yAxis:{type:'value',axisLabel:{color:C.mute,formatter:axisFmt},splitLine:{lineStyle:{color:C.rule,opacity:.6}}},
-    series:[
-      ...series.map(([n,k],i)=>({ name:n, type:'line', stack:'nw', symbol:'none', lineStyle:{width:1,color:C.bg}, areaStyle:{color:C.s[i],opacity:.92}, itemStyle:{color:C.s[i]},
-        emphasis:{focus:'series'}, data:Y.map(r=>Math.max(0,val(r,k))),
-        endLabel: narrow ? undefined : { show:true, formatter: p => p.value < maxT*0.05 ? '' : p.seriesName, color:C.ink, fontSize:12 } })),
-      { name:'Total', type:'line', symbol:'none', lineStyle:{width:2.5,color:C.ink}, itemStyle:{color:C.ink}, data:total,
-        markPoint:{ symbol:'circle', symbolSize:10, itemStyle:{color:C.route,borderColor:C.bg,borderWidth:2}, label:{position:'left',distance:8,color:C.ink,fontSize:12,formatter:p=>p.name}, data:mk },
-        markLine:{ symbol:'none', silent:true, lineStyle:{color:C.mute,type:'dashed'}, label:{color:C.mute,fontSize:12,position:'end'}, data:vlines } },
-    ],
-  }, true);
-
-  // chart 2: income use
-  const uses = [['Income tax & AM-bidrag', r=>r.incomeTax], ['Investment & property taxes', r=>r.shareTax+r.askTax+r.palTax+r.propTax], ['Housing', r=>r.housing - r.principalPaid], ['Living costs', r=>r.living], ['Left to save', null]];
-  const ucol = [C.s[1], C.s[2], C.s[4], C.s[0], C.s[3]];
-  $('keys2').innerHTML = uses.map(([n],i)=>`<span><i style="background:${ucol[i]}"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Income before tax</span>`;
-  const inc = Y.map(r => r.gross + r.penPay + r.statePen);
-  const dv = (r, x) => (S.real ? x/r.deflator : x) / rate();
-  const data = uses.map(([n,fn]) => Y.map((r,i) => { if (fn) return dv(r, fn(r)); const spent = uses.slice(0,4).reduce((s,[,g])=>s+g(r),0); return dv(r, inc[i] - spent); }));
-  c2.setOption({
-    animationDuration:500, textStyle:{fontFamily:'Overpass, system-ui, sans-serif'},
-    grid:{left:56,right:16,top:16,bottom:36},
-    tooltip:{...tip, axisPointer:{type:'shadow'}, formatter: ps => { const r=Y[ps[0].dataIndex]; return `<b>Age ${r.age} · ${r.year}</b><br>`+ps.map(p=>`${p.marker}${p.seriesName}: <b>${fmt(p.value*rate())}</b>`).join('<br>'); } },
-    xAxis:{type:'category',data:ages.map(String),axisLine:{lineStyle:{color:C.rule}},axisLabel:{color:C.mute,interval:narrow?9:4},axisTick:{show:false}},
-    yAxis:{type:'value',axisLabel:{color:C.mute,formatter:axisFmt},splitLine:{lineStyle:{color:C.rule,opacity:.6}}},
-    series:[
-      ...uses.map(([n],i)=>({ name:n, type:'bar', stack:'u', barCategoryGap:'18%', itemStyle:{color:ucol[i], borderColor:C.bg, borderWidth:narrow?0:1}, data:data[i] })),
-      { name:'Income before tax', type:'line', symbol:'none', step:false, lineStyle:{width:2,color:C.ink}, itemStyle:{color:C.ink}, data:Y.map((r,i)=>dv(r,inc[i])) },
-    ],
-  }, true);
-
-  // table
-  const cols = [['Age',r=>r.age],['Year',r=>r.year],['Income',r=>fmt((S.real?(r.gross+r.penPay+r.statePen)/r.deflator:(r.gross+r.penPay+r.statePen)))],
-    ['Taxes',r=>fmt(dvk(r,r.incomeTax+r.shareTax+r.askTax+r.palTax+r.propTax))],['Housing',r=>fmt(dvk(r,r.housing))],['Living',r=>fmt(dvk(r,r.living))],
-    ['Invested',r=>fmt(dvk(r,r.invested-r.withdrawn))],['Cash',r=>fmt(dvk(r,r.cash))],['ASK',r=>fmt(dvk(r,r.ask))],['Free acct',r=>fmt(dvk(r,r.depot))],
-    ['Pension',r=>fmt(dvk(r,r.pension))],['Home',r=>fmt(dvk(r,r.home))],['Debt',r=>fmt(dvk(r,r.debt))],['Net worth',r=>fmt(dvk(r,r.netWorth))]];
-  function dvk(r,x){ return S.real ? x/r.deflator : x; }
-  $('panelT').innerHTML = `<p class="cap note">All figures in ${basis}, ${S.cur==='EUR'?'€':'DKK'}. Invested is net of withdrawals.</p><div class="scroll"><table><thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${Y.map(r=>`<tr class="${r.age===I.retireAge?'ret':''}">${cols.map(c=>`<td>${esc(c[1](r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  last = { res, ms };
+  baseLast = inScenario() && changeCount(S.base, findScenario(S.scen, S.scen.active)!) > 0 ? (r => ({ res: r, ms: E.milestones(r, S.real) }))(E.run(S.base)) : null;
+  renderScenarioBar();
+  decorateForm();
+  if (inScenario()) { taxSel.setAttribute('aria-disabled', 'true'); taxSel.setAttribute('aria-describedby', 'ctryNote'); } else { taxSel.removeAttribute('aria-disabled'); taxSel.removeAttribute('aria-describedby'); }
+  byId('ctryNote').hidden = !inScenario();
+  renderFootNote();
+  const key = keyOf(S.inp);
+  // the "Moved" note stays until the inputs change some other way
+  if (movedKey && key !== movedKey) { movedKey = ''; byId('evMoved').hidden = true; }
+  if (key !== pendingKey) {
+    pendingKey = key;
+    const hit = mcCache.get(key);
+    if (hit) { runner.cancel(); mc = hit.summary; mcKey = key; mcAlt = hit.alt; status(''); }
+    else if (key !== mcKey) { bgRunner.cancel(); bgKey = ''; status(`Simulating ${E.MC_RUNS.toLocaleString('da-DK')} markets…`); runner.request(S.inp); }
+  }
+  queueBg();
+  renderZoomBar(...planYears(res)); renderZoomNotes();
+  const plans = comparedPlans(), evAlt = eventCompare(res);
+  const cmp = [...plans.map(p => ({ name: p.name, res: p.res, k: p.k })), ...(evAlt ? [{ ...evAlt, event: true }] : [])];
+  renderCmpWith();
+  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp), cmp.length ? `${S.scen.list.length ? activeName() : 'This plan'} (total)` : 'Total') + cmp.map(c => `<span class="dashkey">${'event' in c ? solidSwatch(26, true) : dashSwatch(c.k)}${esc(c.name)}</span>`).join('');
+  byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
+  renderNetWorth(c1, res, ms, v, wrapperShort(S.inp), cmp, S.scen.list.length ? activeName() : 'This plan');
+  setEventGrips(c1, res, dragHandlers);
+  byId('keys2').innerHTML = incomeUseKeys(res);
+  renderIncomeUse(c2, res, v);
+  renderSk(res, v);
+  byId('keys6').innerHTML = taxKeys(res);
+  byId('c6cap').innerHTML = taxLine(S.inp, v);
+  renderTaxes(c6, res, v);
+  renderHs(res, v);
+  renderEvInfo();
+  { const ok = byId('stopDone'); if (!ok.hidden && +ok.dataset.age! !== S.inp.retireAge) ok.hidden = true; }
+  scheduleSens();
+  renderWf(res, v);
+  renderHomeReadouts(res, v);
+  renderCareerReadouts();
+  byId('keys3').innerHTML = fanKeys();
+  byId('c3cap').textContent = fanCaption(S.inp, E.MC_RUNS);
+  renderToday(S.inp, v);
+  renderTrack(c4, v);
+  renderMc();
 }
 
-// ---- model check & rules (static per load) ----
-function renderCheck(){
-  $('panelC').innerHTML = `<p>The engine was checked against the original spreadsheet (Money_check_v4, sheet <i>Future calculation</i>): a replica of the sheet's own logic reproduced its totals to within 0.001% at every checked age. Differences in this projection therefore come from the corrected rules below, not from arithmetic. The check runs as a test in <code>tests/replica.test.ts</code>.</p>
-  <ul class="check">
-   <li>Home purchase is now in the cash flow and in net worth (the old Asset block was disconnected).</li>
-   <li>Starting balances are inputs, not hard-coded cells.</li>
-   <li>Pension contributions are a share of each year's salary, paid before income tax with 8% AM-bidrag (labour market contribution), and returns pay 15.3% PAL-skat (pension return tax).</li>
-   <li>Income tax uses the 2026 brackets instead of a flat 37%.</li>
-   <li>Retirement is modelled: salary stops, spending changes, pensions pay out, investments are drawn down.</li>
-   <li>Results can be shown in today's money.</li>
-  </ul>`;
-  $('panelA').innerHTML = `<p>Denmark, 2026 amounts, indexed each year by the rate you set. Change any rate in the Tax group; other countries can be added as new tax modules.</p>
-  <div class="scroll"><table><thead><tr><th>Rule</th><th>Value used</th></tr></thead><tbody>${[
-   ['AM-bidrag','8% of salary and of employer-scheme pension contributions'],['Bundskat (bottom-bracket tax)','12.01% above personfradrag 54,100 kr'],
-   ['Mellemskat (middle bracket)','7.5% above 641,200 kr'],['Topskat','7.5% above 777,900 kr'],['Top-topskat','5% above 2,592,700 kr'],
-   ['Beskæftigelsesfradrag (employment deduction)','12.75%, max 63,300 kr; jobfradrag 4.5% above 235,200 kr, max 3,100 kr'],
-   ['Negative capital income','Deducted at the municipal rate, plus 8% extra on the first 50,000 kr'],
-   ['Aktieindkomst (share income)','27% up to 79,400 kr, 42% above'],['ASK','17% on yearly gains; cap 174,200 kr (2026), 257,300 kr (2027), 334,300 kr (2028), 514,600 kr from 2029 per the Nov 2026 agreement'],
-   ['PAL-skat','15.3% on yearly pension returns'],['Ejendomsværdiskat (home value tax)','5.1‰ of 80% of value up to 10,018,000 kr, 14‰ above'],
-   ['Grundskyld','Your promille × land value × 80%'],['Tinglysning (registration fees)','Deed 1,850 kr + 0.6%; mortgage 1,825 kr + 1.45%'],
-  ].map(r=>`<tr><td>${r[0]}</td><td style="white-space:normal;text-align:left">${r[1]}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">Not yet modelled: aldersopsparing limits, senior employment deduction, the ASK cap agreement still needing legislation, freezes on property tax increases, selling the home. State pension is an estimate you can edit.</p>`;
+// ---- compare: other plans (scenarios) and a saved plan (frozen), on the chart and side by side ----
+let cmpId = '', cmpCache: { key: string; res: E.RunResult } | null = null;
+/** Deterministic runs of plans compared, by their inputs, so redrawing does not re-run them. */
+const planRuns = new Map<string, E.RunResult>();
+function runOf(I: E.Inputs): E.RunResult {
+  const k = keyOf(I);
+  let r = planRuns.get(k);
+  if (!r) { r = E.run(I, { points: true }); planRuns.set(k, r); if (planRuns.size > 10) planRuns.delete(planRuns.keys().next().value!); }
+  return r;
+}
+/** `k`: the plan's line pattern, kept while other plans are ticked or unticked. */
+interface CmpPlan { id: string; name: string; inputs: E.Inputs; res: E.RunResult; k: number; frozen?: boolean }
+let slots = new Map<string, number>();
+const inputsOf = (id: string): E.Inputs => (id === BASE ? S.base : applyScenario(S.base, findScenario(S.scen, id)));
+/** The plans compared with the one shown: scenarios ticked under the chart, then the saved plan picked. */
+function comparedPlans(): CmpPlan[] {
+  const ids = S.scen.compare.filter(id => id !== S.scen.active && (id === BASE || findScenario(S.scen, id)));
+  const P = S.track.plans;
+  if (!P.some(p => p.id === cmpId)) cmpId = '';
+  const p = P.find(x => x.id === cmpId);
+  slots = assignSlots(slots, [...ids, ...(p ? ['saved:' + p.id] : [])]);
+  const out: CmpPlan[] = ids.map(id => { const I = inputsOf(id); return { id, name: planName(S.scen, id), inputs: I, res: runOf(I), k: slots.get(id)! }; });
+  if (p) {
+    const key = p.id + S.inp.startDate;
+    if (!cmpCache || cmpCache.key !== key) cmpCache = { key, res: rerunFrom(p.inputs, S.inp.startDate) };
+    out.push({ id: 'saved', name: `${p.name} (saved)`, inputs: cmpCache.res.inputs, res: cmpCache.res, k: slots.get('saved:' + p.id)!, frozen: true });
+  }
+  return out;
+}
+/** The "Compare with" row: the other plans as tick boxes, a saved plan, and the wide layout. */
+function renderCmpWith(): void {
+  const row = byId('cmpWith'), others = S.scen.list.length ? [BASE, ...S.scen.list.map(s => s.id)].filter(id => id !== S.scen.active) : [];
+  const P = S.track.plans;
+  row.hidden = !others.length && !P.length;
+  const full = S.scen.compare.filter(c => c !== S.scen.active).length >= MAX_COMPARE - 1;
+  const order = S.scen.compare.filter(id => id !== S.scen.active);
+  const ticks = others.map(id => {
+    const on = order.includes(id), off = !on && full;
+    return `<label class="cmpck"><input type="checkbox" data-cmp="${esc(id)}"${on ? ' checked' : ''}${off ? ' aria-disabled="true" aria-describedby="cmpMsg"' : ''}>${on ? dashSwatch(slots.get(id) ?? 0) : ''}<span>${esc(planName(S.scen, id))}</span></label>`;
+  }).join('');
+  // the limit, said as soon as it is reached (the boxes left point to it)
+  const msg = byId('cmpMsg'), limit = `Up to ${MAX_COMPARE - 1} plans with the one you're on: untick one to pick another.`;
+  if (full && others.length > order.length && !msg.textContent) msg.textContent = limit;
+  else if (!full && msg.textContent === limit) msg.textContent = '';
+  const saved = P.length ? `<label class="cmpsel">A saved plan (frozen) <select id="cmpSel"><option value="">None</option>${P.map(p => `<option value="${esc(p.id)}"${p.id === cmpId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : '';
+  row.innerHTML = `${others.length ? '<span class="cmplab">Compare with</span>' : ''}${ticks}${saved}`;
+}
+function renderSide(res: E.RunResult, plans: CmpPlan[], v: ReturnType<typeof view>): void {
+  const box = byId('cmpTable');
+  if (!plans.length) { box.innerHTML = ''; return; }
+  // redrawn as each plan's markets come in: keep the focus on the button it was on
+  const had = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : null;
+  const refocus = had?.switch ? `[data-switch="${CSS.escape(had.switch)}"]` : had?.promote ? '[data-promote]' : '';
+  const chance = (I: E.Inputs) => mcCache.get(keyOf(I))?.summary.pLasts ?? null;
+  const act = S.scen.active, inScen = inScenario(), here = S.scen.list.length ? activeName() : 'This plan';
+  // the baseline first, then the plan shown, then the others compared (the baseline only once).
+  // `k`: the line pattern; -1 for the baseline when it is not drawn
+  type Col = Omit<CmpPlan, 'k'> & { on?: boolean; k?: number };
+  const cols: Col[] = [
+    ...(inScen ? [{ id: BASE, name: planName(S.scen, BASE), inputs: S.base, res: runOf(S.base), k: plans.find(p => p.id === BASE)?.k ?? -1 }] : []),
+    { id: act, name: here, inputs: S.inp, res, on: true },
+    ...plans.filter(p => p.id !== BASE),
+  ];
+  const side: SidePlan[] = cols.map(c => ({ id: c.id, name: c.name, res: c.res, chance: chance(c.inputs), frozen: c.frozen }));
+  const rows = sideBySide(side, S.inp.retireAge, S.real, d => v.money(d), true);
+  const swatch = (c: Col) => (c.on ? solidSwatch(22) : c.k !== undefined && c.k >= 0 ? dashSwatch(c.k, 22) : '');
+  const head = cols.map(c => `<th scope="col"${c.on ? ' class="on"' : ''}>${swatch(c)}${esc(c.name)}${c.on ? ' <span class="note">(you\'re on it)</span>' : ''}${c.k === -1 ? ' <span class="note">(not drawn)</span>' : ''}</th>`).join('');
+  const cell = (x: (typeof rows)[number]['cells'][number], on: boolean) => `<td${on ? ' class="on"' : ''}${x.text === 'simulating…' ? ' aria-busy="true"' : ''}><b>${esc(x.text)}</b>${x.delta ? ` <span class="kd${x.delta.better === true ? ' pos' : x.delta.better === false ? ' loss' : ''}">${esc(x.delta.text).replace(/^([▲▼]) ?/, '<span aria-hidden="true">$1 </span>')}${x.delta.better === null ? '' : `<span class="sr"> (${x.delta.better ? 'better' : 'worse'})</span>`}</span>` : ''}</td>`;
+  const sw = cols.filter(c => !c.on && !c.frozen).map(c => `<button type="button" class="btn small" data-switch="${esc(c.id)}">Switch to ${esc(c.name)}</button>`);
+  const promote = inScen ? `<div class="promote"><button type="button" class="btn small" data-promote="${esc(act)}" aria-describedby="promoteWhy">Make ${esc(here)} the baseline</button>
+    <p class="note" id="promoteWhy">Its changes become the baseline, and the current baseline is kept as a scenario. You can undo this.</p></div>` : '';
+  box.innerHTML = `<h3 class="sub3">Side by side</h3><div class="tablewrap" tabindex="0" role="region" aria-label="Side by side, scrolls sideways"><table class="sidetab"><thead><tr><th scope="col"><span class="sr">Figure</span></th>${head}</tr></thead><tbody>${
+    rows.map(r => `<tr><th scope="row">${esc(r.label)}</th>${r.cells.map((x, i) => cell(x, !!cols[i].on)).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="note">Differences are against ${esc(cols[0].name)}${S.real ? ", in today's money" : ''}; median markets. ▲ better, ▼ worse. The chance fills in as each plan's 1.000 markets are simulated, the plan you're on first.${plans.some(p => p.frozen) ? ' A saved plan is frozen: its inputs as saved, re-run from today.' : ''}</p>
+    ${sw.length ? `<div class="btns">${sw.join('')}</div>` : ''}${promote}`;
+  if (refocus) box.querySelector<HTMLElement>(refocus)?.focus();
+}
+byId('cmpWith').addEventListener('change', e => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === 'cmpSel') { cmpId = t.value; update(); byId('cmpSel').focus(); return; }
+  const id = t.dataset.cmp;
+  if (!id) return;
+  if (t.getAttribute('aria-disabled') === 'true') { t.checked = false; byId('cmpMsg').textContent = `You can compare up to ${MAX_COMPARE - 1} plans with the one you're on. Untick one first.`; return; }
+  const next = toggleCompare(S.scen, id);
+  if (!next) return;
+  byId('cmpMsg').textContent = '';
+  S.scen = next; save(); update();
+  byId('cmpWith').querySelector<HTMLElement>(`[data-cmp="${CSS.escape(id)}"]`)?.focus();
+});
+byId('wideBtn').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('#wideBtn');
+  if (!b) return;
+  const on = document.body.classList.toggle('wide');
+  b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Show the inputs' : 'Wide charts';
+  // redrawn at the new width: end labels placed before a resize stay where they were
+  setTimeout(update, 50);
+  if (on) byId('results').scrollIntoView({ block: 'start' });
+});
+byId('cmpTable').addEventListener('click', e => {
+  const t = e.target as HTMLElement, sw = t.closest<HTMLElement>('[data-switch]'), pr = t.closest<HTMLElement>('[data-promote]');
+  if (sw) { showPlan(sw.dataset.switch!); return; }
+  if (pr) {
+    const name = activeName(), r = promoteScenario(S.base, S.scen, pr.dataset.promote!);
+    if (!r) return;
+    pushHistory(`making "${name}" the baseline`, false);
+    S.base = r.base; S.scen = r.st; reapply(); save();
+    planChanged();
+    sayInBar(`"${name}" is now the baseline, and you're on it. The old baseline is kept as the scenario "${planName(S.scen, pr.dataset.promote!)}", and the other scenarios run the same plans as before.`, true);
+    // the button is gone: the focus goes to the message's Undo (shown on the next frame)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('#sbMsg [data-sb=undo]')?.focus());
+  }
+});
+
+// ---- how you get there: today to retirement (or to the end once retired) ----
+function renderWf(res: E.RunResult, v: ReturnType<typeof view>): void {
+  const ageNow = Math.ceil(res.years[0].age), to = S.inp.retireAge > ageNow ? S.inp.retireAge : S.inp.endAge;
+  const steps = waterfall(res, v.real, to);
+  byId('c9title').textContent = `How you get there: today to ${steps.at(-1)!.label.replace('Net worth at ', 'age ')}`;
+  byId('c9cap').textContent = `Everything that comes in and goes out until then, added up${v.real ? " in today's money (each year's amounts at that year's prices)" : ', nominal'}. Pension payouts and loan repayments only move money between your own accounts, so they are left out.`;
+  byId('keys9').innerHTML = waterfallKeys();
+  renderWaterfall(c9, steps, v);
+}
+
+// ---- what moves the needle: ~15 extra runs, after the inputs settle ----
+let sensTimer: ReturnType<typeof setTimeout> | null = null, sensKey = '', sens: ReturnType<typeof sensitivity> | null = null, ins: Insight[] = [];
+let stopAge: number | null = null;
+/** The earliest stop age when it belongs to the current inputs, else undefined (still working it out). */
+const stopFor = () => (sensKey === JSON.stringify(S.inp) ? stopAge : undefined);
+function scheduleSens(): void {
+  const key = JSON.stringify(S.inp);
+  if (key === sensKey && sens) { drawSens(); return; }
+  if (sensTimer) clearTimeout(sensTimer);
+  byId('c8cap').textContent = 'Working out which inputs matter most…';
+  // 1.000 kr or 100 € a month, whichever the page shows
+  sensTimer = setTimeout(() => { sens = sensitivity(S.inp); ins = insights(S.inp, S.cur === 'EUR' ? 100 * S.inp.eurDkk : 1000); stopAge = earliestStop(S.inp); sensKey = key; drawSens(); if (last) setHeadline(last.res, last.ms, stopAge); }, 400);
+}
+function drawSens(): void {
+  if (!sens) return;
+  const v = view();
+  byId('keys8').innerHTML = tornadoKeys();
+  byId('c8cap').textContent = `Change in net worth at ${sens.age} (${v.money(sens.base)} in today's money in the plan) when one input moves and everything else stays: rates by 1 percentage point, living costs by 10%. Median markets; largest effect at the top.`;
+  renderTornado(c8, sens.nudges, v);
+  const I = S.inp;
+  const stopLine = stopAge === null
+    ? `<li>Even stopping work at ${I.retireAge}, the money does not last to ${I.endAge} in median markets: spend less, save more or work longer.</li>`
+    : stopAge < I.retireAge
+      ? `<li>You could stop working at <b>${stopAge}</b> instead of ${I.retireAge} and live from your savings, investment withdrawals and later pensions until ${I.endAge} (median markets). <button type="button" class="btn small" data-retire="${stopAge}">Stop working at ${stopAge}</button></li>`
+      : stopAge > I.retireAge
+        ? `<li>To have the money last to ${I.endAge}, work until <b>${stopAge}</b> (median markets). <button type="button" class="btn small" data-retire="${stopAge}">Stop working at ${stopAge}</button></li>`
+        : `<li>${I.retireAge} is the earliest age you can stop working and still have the money last to ${I.endAge} (median markets).</li>`;
+  byId('insights').innerHTML = stopLine + ins.map(x => `<li>${esc(insightText(x, d => v.money(d), d => fmtMoneyExact(d, S.cur, S.inp.eurDkk)))}</li>`).join('');
+}
+
+// ---- timeline events: click one to see what it does ----
+let evOpen: string[] = []; // kind|name of the events shown
+let evFrom: string | null = null; // data-ev of the key button that opened the panel, for focus (the key is redrawn)
+const evButton = (k: string | null) => (k === null ? null : byId('ev1').querySelector<HTMLElement>(`[data-ev="${k}"]`));
+const evId = (e: E.PlanEvent) => `${e.kind}|${e.name}`;
+/** eventInfo re-runs the plan without the event: keep the answer while the plan and view stay the same. */
+let evCache: { res: E.RunResult; real: boolean; id: string; info: ReturnType<typeof eventInfo> }[] = [];
+function infoFor(res: E.RunResult, e: E.PlanEvent): ReturnType<typeof eventInfo> {
+  const id = evId(e), hit = evCache.find(c => c.res === res && c.real === S.real && c.id === id);
+  if (hit) return hit.info;
+  const info = eventInfo(res, e, S.real);
+  evCache = [...evCache.filter(c => c.res === res), { res, real: S.real, id, info }].slice(-8);
+  return info;
+}
+/** With one event open, the plan without it is drawn on the net worth chart as the dashed line. */
+function eventCompare(res: E.RunResult): { name: string; res: E.RunResult } | null {
+  if (evOpen.length !== 1) return null;
+  const e = res.events.find(x => evId(x) === evOpen[0]);
+  const alt = e ? infoFor(res, e).alt : null;
+  return alt ? { name: alt.label[0].toUpperCase() + alt.label.slice(1), res: alt.res } : null;
+}
+function renderEvInfo(): void {
+  const box = byId('evInfo');
+  const res = last?.res, evs = res ? evOpen.map(id => res.events.find(e => evId(e) === id)).filter((e): e is E.PlanEvent => !!e) : [];
+  // the key buttons say which events the panel shows
+  byId('ev1').querySelectorAll<HTMLElement>('[data-ev]').forEach(b => {
+    const e = res?.events[+b.dataset.ev!];
+    b.setAttribute('aria-expanded', String(!!e && evs.includes(e)));
+  });
+  if (!res || !evs.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const v = view();
+  const amount = (a: { dkk: number; row: E.YearRow }) => `<b>${esc(Math.abs(a.dkk) < 20_000 * v.rate ? v.exact(v.basis(a.row, a.dkk)) : v.money(v.basis(a.row, a.dkk)))}</b>`;
+  const diffCell = (r: DiffRow) => {
+    if (r.a === null || r.b === null) return r.a === r.b ? 'same' : '–';
+    const x = r.a - r.b;
+    // reaching an age milestone later is worse; more money is better
+    const good = r.kind === 'age' ? x < 0 : x >= 0;
+    const text = r.kind === 'age' ? (x === 0 ? '' : `${Math.abs(x)} year${Math.abs(x) === 1 ? '' : 's'} ${x < 0 ? 'earlier' : 'later'}`) : (Math.abs(x) < 0.5 ? '' : `${x >= 0 ? '+' : '−'}${esc(v.money(Math.abs(x)))}`);
+    return text ? `<span class="${good ? 'pos' : 'loss'}"><span aria-hidden="true">${good ? '▲' : '▼'}</span> <span class="nw">${text}</span></span>` : 'same';
+  };
+  const val = (x: number | null, kind: 'money' | 'age', na = '–') => (x === null ? na : kind === 'money' ? esc(v.money(x)) : String(x));
+  const lasts = (x: number | null) => (x === null ? `to ${S.inp.endAge}` : `runs out at ${x}`);
+  box.innerHTML = evs.map(e => {
+    const info = infoFor(res, e), n = res.events.indexOf(e);
+    const num = circled(n + 1); // the key numbers events in date order
+    const facts = info.facts.map(fa => `<li>${esc(fa.text).replace(/\{(\d)\}/g, (_, i: string) => (fa.amounts[+i] ? amount(fa.amounts[+i]) : ''))}</li>`).join('');
+    const cap = info.alt ? `Compared with ${esc(info.alt.label)}${S.real ? " (today's money)" : ''}` : '';
+    const alt = info.alt ? `<div class="tblwrap"><table class="cmptab evtab"><caption class="evcmp">${cap}:</caption><thead><tr><th scope="col"><span class="sr">Figure</span></th><th scope="col">This plan</th><th scope="col">${esc(info.alt.label[0].toUpperCase() + info.alt.label.slice(1))}</th><th scope="col">Difference</th></tr></thead><tbody>
+      ${info.alt.diff.map(r => `<tr><th scope="row">${esc(r.label)}</th><td>${val(r.a, r.kind, r.naA)}</td><td>${val(r.b, r.kind, r.naB)}</td><td>${diffCell(r)}</td></tr>`).join('')}
+      <tr><th scope="row">Money lasts</th><td>${lasts(info.alt.lastsA)}</td><td>${lasts(info.alt.lastsB)}</td><td>${info.alt.lastsA === info.alt.lastsB ? 'same' : ''}</td></tr></tbody></table></div>` : '';
+    const target = editTarget(res.inputs, e);
+    const edit = target ? `<button type="button" class="btn small" data-edit="${target}">Edit this</button>` : '';
+    return `<section class="evcard" aria-label="${esc(eventText(e))}"><h3><span class="evnum">${num}</span> ${esc(eventText(e))} <span class="evwhen">${fmtDate(e.date)}, age ${Math.floor(e.age)}</span></h3><ul>${facts}</ul>${alt}${moveRows(res, e, n)}${edit ? `<p class="evedit">${edit}</p>` : ''}</section>`;
+  }).join('') + `<div class="evnav">${evs.length === 1 ? (() => {
+    const n = res.events.indexOf(evs[0]), N = res.events.length;
+    return `<button type="button" class="btn small" data-evstep="${n - 1}"${n === 0 ? ' disabled' : ''}>‹ Previous event</button><button type="button" class="btn small" data-evstep="${n + 1}"${n === N - 1 ? ' disabled' : ''}>Next event ›</button>`;
+  })() : ''}<button type="button" class="btn small" id="evClose">Close</button></div>`;
+  box.hidden = false;
+}
+// ---- moving events: drag a handle on the chart, or the Move buttons in the event panel ----
+/** Applies a move: one Undo step, and a note saying where the event went. */
+function applyMove(e: E.PlanEvent, m: Moved): void {
+  pushHistory(`moving ${eventText(e)}`);
+  S.inp = inputsFrom(m.inputs);
+  save(); fillFields(); update();
+  const note = byId('evMoved');
+  note.innerHTML = `${esc(eventText(e))} moved to ${esc(m.where)}. <button type="button" class="btn small" data-evundo>Undo</button>`;
+  note.hidden = false;
+  movedKey = keyOf(S.inp);
+}
+let movedKey = '';
+byId('evMoved').addEventListener('click', e => {
+  if (!(e.target as HTMLElement).closest('[data-evundo]')) return;
+  byId('undo').click();
+  byId('ev1').querySelector<HTMLElement>('.evbtn')?.focus();
+});
+const dragHandlers = {
+  preview: (k: number, edge: Edge, iso: string) => {
+    const e = last?.res.events[k], m = e ? moveEvent(last!.res.inputs, e, edge, E.dayOf(iso)) : null;
+    return m ? { days: m.days, text: m.text } : null;
+  },
+  commit: (k: number, edge: Edge, iso: string): boolean => {
+    const e = last?.res.events[k], m = e ? moveEvent(last!.res.inputs, e, edge, E.dayOf(iso)) : null;
+    if (!e || !m || m.day === edgeDay(last!.res.inputs, e, edge)) return false;
+    applyMove(e, m);
+    return true;
+  },
+  open: (k: number) => openEvents([k], evButton(String(k))),
+};
+/** The Move buttons of an event: by months and years, or years for an age; a break moves whole or changes length. */
+function moveRows(res: E.RunResult, e: E.PlanEvent, k: number): string {
+  const edges = moveEdges(res.inputs, e);
+  if (!edges.length) return '';
+  const btn = (edge: Edge, months: number, text: string, label: string) => {
+    const m = nudgeEvent(res.inputs, e, edge, months), off = !m || m.day === edgeDay(res.inputs, e, edge);
+    return `<button type="button" class="btn small" data-nudge="${k}|${edge}|${months}" aria-label="${esc(label)}"${off ? ' disabled' : ''}>${text}</button>`;
+  };
+  const what = eventText(e);
+  const row = (edge: Edge, title: string) => `<div class="evmove" role="group" aria-label="${esc(title)}"><span>${title}</span>`
+    + (movesByAge(e) ? btn(edge, -12, '‹ 1 year earlier', `${what} 1 year earlier`) + btn(edge, 12, '1 year later ›', `${what} 1 year later`)
+      : btn(edge, -12, '‹ 1 year', `${what} 1 year earlier`) + btn(edge, -1, '‹ 1 month', `${what} 1 month earlier`) + btn(edge, 1, '1 month ›', `${what} 1 month later`) + btn(edge, 12, '1 year ›', `${what} 1 year later`)) + '</div>';
+  if (e.kind === 'break') {
+    const c = res.inputs.career[stepAt(res.inputs, e)];
+    return row('span', `Move the break (${c ? `${fmtDate(c.from)} to ${fmtDate(c.to)}` : fmtDate(e.date)})`) + `<div class="evmove" role="group" aria-label="Length of the break"><span>Length</span>${btn('to', -1, '1 month shorter', `${what} 1 month shorter`)}${btn('to', 1, '1 month longer', `${what} 1 month longer`)}</div>`;
+  }
+  return row('at', `Move (now ${fmtDate(e.date)})`);
+}
+function openEvents(ks: number[], from: HTMLElement | null = null): void {
+  if (!last) return;
+  const ids = ks.map(k => last!.res.events[k]).filter(Boolean).map(evId);
+  // clicking the event that is already open closes it
+  if (ids.length && ids.every(id => evOpen.includes(id)) && evOpen.length === ids.length) { closeEvents(); return; }
+  evOpen = ids; evFrom = from?.dataset.ev ?? null;
+  update();
+  if (from) evButton(evFrom)?.focus();
+  byId('evInfo').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function closeEvents(): void {
+  const wasOpen = evOpen.length > 0;
+  evOpen = []; update();
+  if (wasOpen) evButton(evFrom)?.focus();
+  evFrom = null;
+}
+byId('ev1').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ev]'); if (b) openEvents([+b.dataset.ev!], b); });
+byId('evInfo').addEventListener('click', e => {
+  const t = e.target as HTMLElement;
+  if (t.id === 'evClose') { closeEvents(); return; }
+  const step = t.closest<HTMLElement>('[data-evstep]');
+  if (step) {
+    // keep keyboard focus on the same arrow in the redrawn panel (or the other one at the ends)
+    const k = +step.dataset.evstep!, fwd = step.textContent!.startsWith('Next');
+    openEvents([k], evButton(String(k)));
+    const [a, b] = [...byId('evInfo').querySelectorAll<HTMLButtonElement>('[data-evstep]')];
+    const want = fwd ? b : a, other = fwd ? a : b;
+    (want && !want.disabled ? want : other)?.focus();
+    return;
+  }
+  const nb = t.closest<HTMLButtonElement>('[data-nudge]');
+  if (nb && last) {
+    const [k, edge, months] = nb.dataset.nudge!.split('|'), e = last.res.events[+k];
+    const m = e ? nudgeEvent(last.res.inputs, e, edge as Edge, +months) : null;
+    if (e && m) applyMove(e, m);
+    // the panel is redrawn: keep focus on the same button (the event's number may have changed)
+    const again = [...byId('evInfo').querySelectorAll<HTMLButtonElement>('[data-nudge]')].find(b => b.dataset.nudge!.endsWith(`|${edge}|${months}`));
+    (again && !again.disabled ? again : byId('evInfo').querySelector<HTMLButtonElement>('[data-nudge]:not([disabled])'))?.focus();
+    return;
+  }
+  const ed = t.closest<HTMLElement>('[data-edit]');
+  if (ed) {
+    const el = byId(ed.dataset.edit!);
+    if (!el) return;
+    // open the form section and any closed part of a card around it
+    for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (el.matches('input, select') ? el : el.querySelector<HTMLElement>('input, select'))?.focus({ preventScroll: true });
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !evOpen.length) return;
+  const t = e.target as HTMLElement;
+  if (t.closest('#evInfo, #ev1') || t === document.body) closeEvents();
+});
+byId('insights').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-retire]');
+  if (!b) return;
+  const was = S.inp.retireAge, age = +b.dataset.retire!;
+  pushHistory('stopping work earlier');
+  S.inp = { ...S.inp, retireAge: age }; save(); fillFields(); update();
+  // say what changed where the button was, and how to go back
+  const ok = byId('stopDone');
+  ok.textContent = `Stop-working age set to ${age} (it was ${was}). Undo brings back ${was}.`;
+  ok.dataset.age = String(age); ok.hidden = false; ok.focus();
+});
+
+// ---- housing: one home at a time ----
+function renderHs(res: E.RunResult, v: ReturnType<typeof view>): void {
+  const H = S.inp.homes;
+  byId('hsCard').hidden = !H.length;
+  if (!H.length) return;
+  if (HS.i >= H.length) HS.i = 0;
+  byId('hsPick').hidden = H.length < 2;
+  byId('hsSel').innerHTML = H.map((h, i) => `<option value="${i}"${i === HS.i ? ' selected' : ''}>${esc(h.name)}</option>`).join('');
+  byId('keys7').innerHTML = housingKeys(S.inp);
+  byId('c7cap').innerHTML = housingLine(S.inp, res, v, mc && mcKey === pendingKey ? mc : null);
+  renderHousing(c7, res, v);
+}
+byId('hsSel').addEventListener('change', e => { HS.i = +(e.target as HTMLSelectElement).value; if (last) renderHs(last.res, view()); });
+
+// ---- one year's flows ----
+function renderSk(res: E.RunResult, v: ReturnType<typeof view>): void {
+  const s = sankeyYears(res), el = byId<HTMLInputElement>('skYear');
+  el.min = String(s.first); el.max = String(s.last); el.value = String(s.year);
+  byId('skOut').textContent = renderSankey(c5, res, v);
+}
+byId('skYear').addEventListener('input', e => {
+  SK.year = +(e.target as HTMLInputElement).value;
+  if (last) renderSk(last.res, view());
+});
+
+// ---- zoom: one range of years for the timeline charts ----
+function planYears(res: E.RunResult): [number, number, number | null] {
+  const ret = res.events.find(e => e.kind === 'retire');
+  return [res.years[0].year, res.years[res.years.length - 1].year, ret ? +ret.date.slice(0, 4) : null];
+}
+const zoomTo = (t: HTMLElement) => {
+  if (!last) return;
+  const r = zoomControl(t, ...planYears(last.res));
+  if (r === undefined) return;
+  Z.r = r; saveRange(); update();
+};
+byId('zoombar').addEventListener('click', e => zoomTo(e.target as HTMLElement));
+byId('zoombar').addEventListener('change', e => zoomTo(e.target as HTMLElement));
+document.querySelectorAll('[data-zn]').forEach(n => n.addEventListener('click', e => zoomTo(e.target as HTMLElement)));
+byId('panelT').addEventListener('click', e => {
+  if ((e.target as HTMLElement).closest('[data-csv]') && last) { const r = last.res; void saveFile(csvName(new Date().toISOString().slice(0, 10)), '\uFEFF' + tableCsv(r, view()), 'text/csv', m => { byId('csvMsg').textContent = m; }); return; }
+  zoomTo(e.target as HTMLElement);
+});
+let zoomTimer: ReturnType<typeof setTimeout> | null = null;
+function onChartZoom(): void {
+  if (!last) return;
+  const dz = (c1.getOption() as { dataZoom?: { startValue?: number; endValue?: number }[] }).dataZoom?.[0];
+  if (!dz || dz.startValue === undefined || dz.endValue === undefined) return;
+  const r = rangeFromIndices(last.res.points.map(pointYear), dz.startValue, dz.endValue, true);
+  if (JSON.stringify(r) === JSON.stringify(Z.r)) return;
+  Z.r = r; saveRange();
+  if (zoomTimer) clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(update, 250);
 }
 
 // ---- wiring ----
-$('taxSystem').innerHTML = Object.entries(E.TAX_SYSTEM_NAMES).map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join('');
-$('taxSystem').value = S.inp.taxSystem;
-$('taxSystem').addEventListener('change', e => { hist.push(JSON.stringify(S.inp)); S.inp.taxSystem = e.target.value; save(); update(); });
-const setSeg = () => { $('curEUR').setAttribute('aria-pressed', S.cur==='EUR'); $('curDKK').setAttribute('aria-pressed', S.cur==='DKK'); $('basisReal').setAttribute('aria-pressed', S.real); $('basisNom').setAttribute('aria-pressed', !S.real); };
-$('curEUR').onclick = () => { S.cur='EUR'; setSeg(); fillFields(); save(); update(); };
-$('curDKK').onclick = () => { S.cur='DKK'; setSeg(); fillFields(); save(); update(); };
-$('basisReal').onclick = () => { S.real=true; setSeg(); save(); update(); };
-$('basisNom').onclick = () => { S.real=false; setSeg(); save(); update(); };
-$('fields').addEventListener('change', e => { if (e.target.id?.startsWith('f_')) readField(e.target); });
-$('undo').onclick = () => { const h = hist.pop(); if (h) { S.inp = JSON.parse(h); $('taxSystem').value=S.inp.taxSystem; fillFields(); save(); update(); } };
-$('reset').onclick = () => { hist.push(JSON.stringify(S.inp)); S.inp = {...E.DEFAULTS}; $('taxSystem').value=S.inp.taxSystem; fillFields(); save(); update(); };
-const tabs = [['tabT','panelT'],['tabC','panelC'],['tabA','panelA']];
-tabs.forEach(([t,p]) => $(t).onclick = () => tabs.forEach(([t2,p2]) => { $(t2).setAttribute('aria-selected', t2===t); $(p2).hidden = t2!==t; }));
-const themeObs = new MutationObserver(() => update()); themeObs.observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
-try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => update()); } catch(e) {}
+const taxSel = byId<HTMLSelectElement>('taxSystem');
+taxSel.innerHTML = COUNTRY_OPTIONS().map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
+taxSel.value = S.inp.taxSystem;
+taxSel.addEventListener('change', () => {
+  if (inScenario()) { taxSel.value = S.inp.taxSystem; sayInBar('The country you live in today is the same in every scenario. Change it in the baseline, or add a move abroad to this scenario.'); return; }
+  pushHistory('the change of country'); S.inp.taxSystem = taxSel.value as E.TaxSystemId; save(); update(); });
+const planChanged = () => { taxSel.value = S.inp.taxSystem; fillFields(); update(); };
+initScenarioBar(planChanged);
 
-setSeg(); renderFields(); renderCheck();
+const setSeg = () => {
+  byId('curEUR').setAttribute('aria-pressed', String(S.cur === 'EUR')); byId('curDKK').setAttribute('aria-pressed', String(S.cur === 'DKK'));
+  byId('basisReal').setAttribute('aria-pressed', String(S.real)); byId('basisNom').setAttribute('aria-pressed', String(!S.real));
+};
+byId('curEUR').onclick = () => { S.cur = 'EUR'; setSeg(); fillFields(); renderCheckInForm(); save(); update(); };
+byId('curDKK').onclick = () => { S.cur = 'DKK'; setSeg(); fillFields(); renderCheckInForm(); save(); update(); };
+byId('basisReal').onclick = () => { S.real = true; setSeg(); save(); update(); };
+byId('basisNom').onclick = () => { S.real = false; setSeg(); save(); update(); };
+byId('fields').addEventListener('change', e => {
+  const t = e.target as HTMLInputElement | HTMLSelectElement | null;
+  if (t && lockedControl(t)) { fillFields(); update(); return; }
+  if (t?.id && /^(f_|h\d+_|c\d+_|k\d+$)/.test(t.id) && readField(t)) update();
+});
+byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (lockedControl(t) && (t as HTMLInputElement).type === 'checkbox') { e.preventDefault(); return; } if (scenarioFormClick(t)) return; if (homeClick(t) || careerClick(t) || childClick(t)) update(); });
+byId('fields').addEventListener('toggle', e => homeToggle(e.target as HTMLElement), true);
+byId('undo').onclick = () => { if (undo()) { taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); } };
+byId('reset').onclick = () => { resetInputs(); taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); };
+byId('trackCard').addEventListener('click', e => {
+  const t = e.target as HTMLElement;
+  if (t.closest('[data-tr="loadplan"]')) pushHistory('loading a saved plan');
+  if (trackClick(t, last?.res ?? null, () => { taxSel.value = S.inp.taxSystem; fillFields(); })) update();
+});
+byId('trackCard').addEventListener('change', e => { if (trackChange(e.target as HTMLElement) && last) renderTrack(c4, view()); });
+const tabs: [string, string][] = [['tabT', 'panelT'], ['tabC', 'panelC'], ['tabA', 'panelA']];
+const selectTab = (t: string) => tabs.forEach(([t2, p2]) => {
+  const on = t2 === t;
+  byId(t2).setAttribute('aria-selected', String(on)); byId(t2).tabIndex = on ? 0 : -1; byId(p2).hidden = !on;
+});
+tabs.forEach(([t], k) => {
+  byId(t).onclick = () => selectTab(t);
+  // arrow keys, Home and End move between the tabs
+  byId(t).addEventListener('keydown', e => {
+    const n = tabs.length, to = e.key === 'ArrowRight' ? (k + 1) % n : e.key === 'ArrowLeft' ? (k + n - 1) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault(); selectTab(tabs[to][0]); byId(tabs[to][0]).focus();
+  });
+});
+new MutationObserver(() => update()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => update()); } catch { /* old browsers */ }
+
+// ---- first visit: point at the inputs that matter most, until the first change ----
+const firstRun = byId('firstRun');
+const SEEN = 'nw-proj-seen';
+const seen = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return false; } };
+const markSeen = () => { firstRun.hidden = true; try { localStorage.setItem(SEEN, '1'); } catch { /* blocked */ } };
+firstRun.hidden = S.savedAt > 0 || seen();
+saveListeners.add(markSeen);
+byId('firstRunOk').onclick = markSeen;
+
+// ---- save status and the cloud copy ----
+const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+function showSave(st: CloudStatus): void {
+  // one short line; the longer explanation is in the tooltip. The account's email is never shown.
+  const text: Record<CloudStatus['state'], [string, string]> = {
+    local: ['Saved in this browser', 'Your inputs stay in this browser; this page sends them nowhere. Opened in Claude while signed in, it also keeps a private copy in your account.'],
+    connecting: ['Saved in this browser', 'Looking for your Claude account to keep a private copy there.'],
+    synced: [`Saved to your account${st.at ? `, ${fmtTime(st.at)}` : ''}`, 'A private copy in your Claude account, and one in this browser. Only you can see them.'],
+    saving: ['Saving to your account…', 'Saving a private copy in your Claude account.'],
+    error: ['Saved in this browser only', 'Could not reach your account just now; it will try again on your next change.'],
+    signedOut: ['Saved in this browser only', 'Sign in to Claude to keep a private copy in your account.'],
+  };
+  const [t, tip] = text[st.state];
+  byId('saveNote').dataset.s = st.state;
+  byId('saveNote').title = tip;
+  byId('saveText').textContent = t;
+}
+const cloud = new Cloud(showSave, () => {
+  taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
+});
+
+// ---- export and import: everything saved, as one file ----
+interface Downloads { save(r: { filename: string; data: string | Blob }): Promise<unknown> }
+let downloads: Downloads | null = null;
+void claudeUse().then(u => (u ? u('downloads') : null)).then(d => { downloads = d as Downloads | null; }).catch(() => { /* not in Claude */ });
+const ioMsg = (t: string) => { byId('ioMsg').textContent = t; };
+/** Saves a text file: through Claude's downloads when the app runs there, else an ordinary browser download. */
+async function saveFile(name: string, data: string | Blob, type: string, say: (m: string) => void): Promise<void> {
+  if (downloads) {
+    try { await downloads.save({ filename: name, data }); say(`Saved ${name}.`); }
+    catch (e) {
+      const code = (e as { code?: string })?.code;
+      say(code === 'declined' ? 'Not saved.' : code === 'rate_limited' ? 'A save is already waiting for you to confirm.' : code === 'host_unavailable' ? 'This app cannot save files here; open it in a browser or on a computer.' : 'Could not save the file here.');
+    }
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  say(`Saved ${name}.`);
+}
+byId('exportBtn').onclick = () => {
+  const today = new Date().toISOString().slice(0, 10);
+  void saveFile(backupName(today), backupText(savedPart(), today), 'application/json', ioMsg);
+};
+byId('importBtn').onclick = () => byId<HTMLInputElement>('importFile').click();
+byId('importFile').addEventListener('change', async e => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = '';
+  if (!f) return;
+  if (/\.xlsx$/i.test(f.name)) { await openSheet(f); return; }
+  if (f.size > 5_000_000) { ioMsg('That file is too large to be an export from this app.'); return; }
+  const text = await f.text();
+  // a balances file from Kontoro: its own dialog
+  let json: unknown = null;
+  try { json = JSON.parse(text); } catch { /* parseBackup says what is wrong */ }
+  if (looksLikeSnapshot(json)) {
+    const k = parseSnapshot(json);
+    if ('error' in k) ioMsg(k.error); else openKontoro(k.snap);
+    return;
+  }
+  const b = parseBackup(text, inputsFrom);
+  if ('error' in b) { ioMsg(b.error); return; }
+  const before = { c: S.track.checkins.length, p: S.track.plans.length };
+  pushHistory('the import');
+  S.cur = b.cur; S.real = b.real; S.track = mergeTrack(S.track, b.track);
+  if (b.scen) { S.base = b.inp; S.scen = b.scen; reapply(); } else loadIntoBaseline(b.inp);
+  save(); taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
+  const nc = S.track.checkins.length - before.c, np = S.track.plans.length - before.p;
+  ioMsg(`Imported ${b.exported ? `the export of ${fmtDate(b.exported)}` : 'the file'}: its inputs replace yours (Undo brings yours back)${nc > 0 || np > 0 ? `; ${[nc > 0 ? `${nc} check-in${nc === 1 ? '' : 's'}` : '', np > 0 ? `${np} plan${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} added` : ''}.`);
+});
+
+// ---- prefill from a spreadsheet: the values found are listed for the user to tick ----
+let sheetFound: Found[] = [], sheetName = '';
+const sheetDlg = byId<HTMLDialogElement>('sheetDlg');
+const labelOf = (key: string) => { const fd = FIELD_BY_KEY.get(key); return !fd ? key : typeof fd.label === 'function' ? fd.label(S.inp) : fd.label; };
+function sheetRows(): void {
+  const rate = byId<HTMLSelectElement>('sheetCur').value === 'eur' ? S.inp.eurDkk : 1;
+  const pos = (k: string) => FIELDS.findIndex(f => f.key === k);
+  const rows = findInputs(sheetBook, rate).sort((a, b) => pos(a.key) - pos(b.key)); // in the form's order
+  sheetFound = rows;
+  byId('sheetRows').innerHTML = rows.map((x, i) => {
+    const fd = FIELD_BY_KEY.get(x.key)!;
+    const kind = 'kind' in fd ? fd.kind : 'num';
+    const bad = fieldError(fd, x.value) !== null;
+    const fmt = (val: number) => kind === 'money' ? fmtMoneyExact(val, S.cur, S.inp.eurDkk) : kind === 'pct' ? `${(val * 100).toLocaleString('da-DK', { maximumFractionDigits: 2 })}%` : String(val);
+    const now = S.inp[x.key], where = sheetBook.length > 1 ? `${x.sheet} ${x.ref}` : x.ref;
+    return `<tr><td><input type="checkbox" id="sh${i}" ${bad ? 'disabled' : 'checked'} aria-label="Use ${esc(labelOf(x.key))}"></td><td><label for="sh${i}">${esc(labelOf(x.key))}</label></td><td><span class="src">${esc(where)}</span> “${esc(x.label)}”</td><td>${typeof now === 'number' ? `<span class="cur">${esc(fmt(now))} →</span>` : ''}<b>${esc(fmt(x.value))}</b>${bad ? '<br><span class="src">out of range, skipped</span>' : ''}</td></tr>`;
+  }).join('');
+  byId<HTMLButtonElement>('sheetApply').disabled = rows.length === 0;
+}
+let sheetBook: Awaited<ReturnType<typeof readXlsx>> = [];
+async function openSheet(f: File): Promise<void> {
+  if (f.size > 20_000_000) { ioMsg('That spreadsheet is too large to read here.'); return; }
+  try { sheetBook = await readXlsx(await f.arrayBuffer()); }
+  catch { ioMsg('Could not read that file as an Excel workbook (.xlsx).'); return; }
+  sheetName = f.name;
+  sheetRows();
+  if (!sheetFound.length) { ioMsg(`Found no labelled values to use in ${f.name}. Labels like "Salary", "Inflation", "Bank" or "Pension" next to a number are read.`); return; }
+  byId('sheetFrom').textContent = `Found ${sheetFound.length} value${sheetFound.length === 1 ? '' : 's'} in ${f.name}, read next to labels like "Salary" or "Bank". Check them before using them: the file stays on this device.`;
+  sheetDlg.showModal();
+}
+byId('sheetCur').addEventListener('change', sheetRows);
+sheetDlg.addEventListener('close', () => {
+  if (sheetDlg.returnValue !== 'apply') return;
+  const use = sheetFound.filter((x, i) => byId<HTMLInputElement>(`sh${i}`).checked && fieldError(FIELD_BY_KEY.get(x.key)!, x.value) === null);
+  if (!use.length) { ioMsg('Nothing was changed.'); return; }
+  pushHistory('the spreadsheet import');
+  const next = { ...S.inp } as Record<string, unknown>;
+  for (const x of use) next[x.key] = x.value;
+  const toBase = inScenario();
+  if (toBase) editBaseline(() => inputsFrom({ ...S.base, ...Object.fromEntries(use.map(x => [x.key, x.value])) }));
+  else S.inp = inputsFrom(next);
+  save(); taxSel.value = S.inp.taxSystem; fillFields(); update();
+  ioMsg(`Used ${use.length} value${use.length === 1 ? '' : 's'} from ${sheetName}${toBase ? ' in the baseline, which every scenario builds on' : ''} (Undo brings yours back).`);
+});
+
+initKontoro(m => { taxSel.value = S.inp.taxSystem; fillFields(); renderCheckInForm(); update(); ioMsg(m); });
+setSeg(); renderFields(); renderStaticPanels(); renderCheckInForm();
 initCharts(); update();
+void cloud.start();
