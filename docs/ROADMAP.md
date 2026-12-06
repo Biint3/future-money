@@ -30,7 +30,7 @@
 
 ## v3: scenarios and insights
 1. **Scenarios**: save named input sets ("buy 2028", "retire at 55", "+2,000 kr/month to ASK"), overlay up to four on one chart, table of key differences. Shareable via a compact `#hash` (no personal data in URLs unless the user chooses).
-2. **Sensitivity (tornado) chart**: net worth at 60 (or FI age) for ±1 point on each key input: return, inflation, salary growth, savings, retirement age, mortgage rate, home price growth.
+2. ✅ Done (2026-12-06): **Sensitivity (tornado) chart** ("What moves the needle", `src/ui/sensitivity.ts`): net worth at retirement in today's money for each input nudged down and up, deterministic re-runs computed after the inputs settle. Originally planned as: net worth at 60 (or FI age) for ±1 point on each key input: return, inflation, salary growth, savings, retirement age, mortgage rate, home price growth.
 3. **Wealth decomposition waterfall**: final net worth = own contributions + employer pension + market growth + home price growth − taxes (by type) − inflation erosion.
 4. **Insights panel** with generated sentences, each backed by a re-run of the engine:
    - "Every extra 1,000 kr/month invested now adds X at 60 (today's money)."

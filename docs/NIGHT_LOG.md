@@ -33,3 +33,4 @@ Order:
 - 00:19 v2.2: Sankey of one year's money flows with a year slider; flows balance to the change in cash (tested on every year of the example).
 - 00:20 v2.4: Taxes chart by type per year, today's average and marginal rate, distance to mellemskat/topskat.
 - 00:23 v2.3: Housing card per home (costs by type, loan-to-value milestones, buy vs. rent at the rent input); [hidden] always hides.
+- 00:25 v3.2: 'What moves the needle' tornado chart (7 inputs nudged ±, net worth at retirement in today's money).
