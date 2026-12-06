@@ -62,7 +62,8 @@ function load(): AppState {
 
 export const S: AppState = load();
 /** Undo steps: the baseline and scenarios (with the active plan) before a change, as JSON. */
-const hist: { snap: string; what: string }[] = [];
+/** Undo steps. `track`: the check-ins and plans before a step that changed them too (most steps don't). */
+const hist: { snap: string; what: string; track?: string }[] = [];
 
 /** Called after every save (the cloud copy listens). */
 export const saveListeners = new Set<() => void>();
@@ -137,9 +138,9 @@ export function newItemId(prefix: 'h' | 'c'): string {
 }
 
 /** Call before changing S.inp, S.base or S.scen so the change can be undone; `what` names it for the Undo button. */
-export function pushHistory(what = 'the last change', here = true): void {
+export function pushHistory(what = 'the last change', here = true, withTrack = false): void {
   const where = here && inScenario() ? ` in "${activeName()}"` : '';
-  hist.push({ snap: JSON.stringify({ inp: S.base, scen: S.scen }), what: what + where });
+  hist.push({ snap: JSON.stringify({ inp: S.base, scen: S.scen }), what: what + where, ...(withTrack ? { track: JSON.stringify(S.track) } : {}) });
   if (hist.length > HISTORY_MAX) hist.shift();
 }
 
@@ -156,6 +157,7 @@ export function undo(): boolean {
   const snap = JSON.parse(h.snap) as { inp: unknown; scen: unknown };
   S.base = inputsFrom(snap.inp);
   S.scen = sanitizeScenarios(snap.scen, S.base);
+  if (h.track) S.track = sanitizeTrack(JSON.parse(h.track), inputsFrom);
   reapply();
   return true;
 }

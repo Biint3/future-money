@@ -59,7 +59,7 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
       next[k] = inputToEngine(x, 'money', S.cur, S.inp.eurDkk);
     }
     // one step: the form's balances become today's (the baseline's: every scenario shares them), and today's check-in records them
-    pushHistory('updating your balances');
+    pushHistory('updating your balances', false, true);
     editBaseline(b => ({ ...b, ...Object.fromEntries(NOW_FIELDS.map(([k]) => [k, next[k]])) }));
     S.track = upsertCheckIn(S.track, checkInFromInputs(S.inp, newId()));
     save(); afterInputsChange();

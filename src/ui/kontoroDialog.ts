@@ -63,7 +63,7 @@ export function initKontoro(done: (msg: string) => void): void {
     const s = snap, mine = Object.fromEntries(s.accounts.map(a => [a.id, bucketOf(a, map)])) as Mapping;
     storeMap(mine);
     const { b, skipped } = totals(s, mine, fx()), f = formBalances(b);
-    pushHistory('the Kontoro update');
+    pushHistory('the Kontoro update', false, true);
     editBaseline(base => ({ ...base, cash: f.cash, ask: f.ask, depot: f.depot, pension: f.pension }));
     // homes and loans: Kontoro's when an account goes there, else the home cards' (today's values, also for past dates)
     const cards = balancesToday(S.base);
