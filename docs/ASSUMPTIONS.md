@@ -1,0 +1,101 @@
+# Assumptions register
+
+Every rule, rate and modelling choice the projection depends on, with its status, where it lives in the code, its
+source, when it was last checked and when to check it again. Figures and full sources are in `docs/RATES.md`; this
+file is the checklist for keeping them current. Last full review: **2026-12-06**.
+
+**Status**
+- **Law**: in force, from the statute or the authority's own page.
+- **Law (excerpt)**: in force, but read only through search results; the primary page (boe.es, skat.dk, AEAT,
+  seg-social.es, borger.dk) could not be fetched when checked. Confirm against the primary source at the next review.
+- **Pending**: agreed or announced, not yet law. Said so in the code and the UI.
+- **Ruling**: the tax authority's practice (binding rulings, guidance), not statute; may change without a new law.
+- **Unverified**: an estimate or rule of thumb. Marked `[UNVERIFIED]` in the code.
+- **Choice**: a modelling simplification of ours; not a legal claim.
+
+## How to recheck
+
+1. Go through the calendar below; for each due item open the source named in `docs/RATES.md`.
+2. A changed rate for a new income year goes in a new dated file (`tax/dk/rates-YYYY.ts`, `tax/es/rates-YYYY.ts`);
+   don't edit old years. A rule change goes in the engine with a test computed by hand from the rule.
+3. Update the row here (status, last checked) and the row in `docs/RATES.md`; run `npm test && npm run typecheck`.
+4. Pending items: when they pass, change the status, drop the "not law yet" wording in code and UI
+   (`ASK_CAP_PENDING` in `src/ui/schema.ts`, the Rules tab in `src/ui/panels.ts`).
+
+## Calendar
+
+| When | What to check |
+|---|---|
+| Each autumn (Sept–Nov), for the next year | Danish income year: brackets, personfradrag, fradrag, aktieindkomst, ASK cap, ratepension and aldersopsparing caps, ejendomsværdiskat thresholds, child benefit, folkepension rates (skat.dk, borger.dk, themis.dk "Oversigt over beløbsgrænser") |
+| February 2027 | The ASK bill (cap 2027–2029, deposits basis from 2028): passed as agreed? (D1) |
+| December–January | Spain: Ley de Presupuestos or a decree on IRPF and pensions; pension revaluation (CPI) and the maximum pension for the new year (S12) |
+| January–March | Spain: the Orden de cotización (maximum and minimum bases, solidarity rates) (S6, S13) |
+| Each spring | Spain's regions: Madrid's announced 0,5-point IRPF cut for 2027 (S2); Catalonia's budget (IRPF and wealth tax scales) (S3, S8) |
+| Each June–July | Spain's solidarity tax (ITSGF): still in force for the year? (S9) Modelo 718 filed in July |
+| Any time | Denmark–Spain tax treaty: still none? (X1). New DGT rulings on Danish pensions (S5, S10). Folkepension age law (D9) |
+
+## Denmark
+
+| ID | Assumption | Status | Code | Last checked | Recheck |
+|---|---|---|---|---|---|
+| D1 | ASK cap 257.300 / 334.300 / 514.600 kr for 2027–2029, measured on deposits from 2028 | Pending (bill expected February 2027) | `tax/dk/rates-2026.ts`, `ASK_CAP_PENDING` | 2026-12-06 | February 2027 |
+| D2 | 2026 brackets, personfradrag, AM-bidrag, beskæftigelsesfradrag, jobfradrag, aktieindkomst, PAL-skat | Law | `tax/dk/rates-2026.ts` | 2026-12-05 | Each autumn |
+| D3 | Thresholds rise with the indexation input after 2026 (default the same as inflation) | Choice | `thresholdIndex` | 2026-12-05 | — |
+| D4 | § 53 A: no deduction, return as capital income while fully liable, tax-free payouts | Law (excerpt) | `simulate.ts` (s53), `tax/dk` | 2026-12-06 | Yearly |
+| D5 | Non-resident tax on Danish pensions: 25% in place of kommuneskat, no AM-bidrag or kirkeskat, bund/mellem/top as residents, full personfradrag | Law (excerpt) | `dkNonResidentPensionTax`, `nonResidentKommune` | 2026-12-06 | Each autumn (the 25% is reset from the national average) |
+| D6 | Aldersopsparing and § 53 A payouts are outside limited tax liability | Law (excerpt) | `simulate.ts` (penFree) | 2026-12-06 | Yearly |
+| D7 | PAL-skat exemption abroad applied for (form 07.058); option on by default | Law (excerpt); applying is your choice | `palExemptAbroad` | 2026-12-06 | Yearly |
+| D8 | Folkepension: 9/10 rule from July 2025, share in whole percent; under a year nothing; the 3-year minimum and EU eligibility periods not checked | Law (excerpt) + Choice | `statePension.ts` `folkepensionShare` | 2026-12-06 | Each autumn |
+| D9 | Folkepension age: 67/68/69/70 by year of birth (input) | Law (L 149 2024-25); later steps need new laws | input `statePensionAge` | 2026-12-06 | When a new age law is debated (every 5 years) |
+| D10 | Folkepension amount is the user's input (grundbeløb 7.544 kr in 2026; pensionstillæg means-tested, not modelled) | Choice | input `statePension` | 2026-12-06 | Each autumn |
+| D11 | Exit tax on shares ≥ 100.000 kr, deferred interest-free (henstand) by default | Law | `tax/dk/exitDeferral.ts` | 2026-12-05 | Yearly |
+| D12 | ASK closed on moving abroad (value moves to the free account) | Choice (the law lets you keep it; Spain would then tax it like any account) | `simulate.ts` move | 2026-12-06 | — |
+| D13 | Ejendomsværdiskat and grundskyld after the 2024 reform; grundskyld promille is an input | Law | `tax/dk/rates-2026.ts` | 2026-12-05 | Each autumn |
+| D14 | Child benefit bands and income cut | Law | `rates-2026.ts` `childBenefit` | 2026-12-05 | Each autumn |
+| D15 | Kommuneskat default 23,39% (input) | Unverified | `defaults.ts` | 2026-12-05 | Each autumn |
+
+## Spain
+
+| ID | Assumption | Status | Code | Last checked | Recheck |
+|---|---|---|---|---|---|
+| S1 | State IRPF scale and savings scale (19–30%) | Law (excerpt) | `tax/es/rates-2026.ts` | 2026-12-06 | December–January |
+| S2 | Madrid regional scale; its own mínimo (5.956,65 € +1.234,26 € at 65 +1.502,58 € at 75, 2025 figures) | Law (excerpt); a 0,5-point cut for 2027 is announced only | `regional.madrid`, `regionalMinimo` | 2026-12-06 | Spring 2027 |
+| S3 | Catalonia regional scale (DL 5/2025), state mínimo | Law (excerpt) | `regional.catalonia` | 2026-12-06 | Spring (budget) |
+| S4 | Mínimo by age, set against savings when the general base is smaller; each half subtracts its own | Law | `esMinimo`, `makeES` | 2026-12-06 | December–January |
+| S5 | Ratepension, livrente, folkepension are work income in Spain (Nordic DGT rulings) | Ruling | `makeES` | 2026-12-06 | Any new DGT ruling |
+| S6 | Social security 6,5% to 61.214,40 €; solidarity 0,19 / 0,21 / 0,24% above (the last two derived from the totals) | Law (excerpt) | `ssEmployee`, `ssSolidarity` | 2026-12-06 | January–March |
+| S7 | Work-income reduction (art. 20); DA 61ª credit 2026 | Law (excerpt) | `red`, `smiCredit` | 2026-12-06 | December–January (the credit is set yearly) |
+| S8 | Wealth tax: state scale, Catalonia's scale and 500.000 € mínimo, Madrid's 100% bonificación, main home 300.000 € | Law (excerpt) | `wealth` in `rates-2026.ts`, `esWealthTax` | 2026-12-06 | Spring (regional budgets) |
+| S9 | Solidarity tax on large fortunes (ITSGF) in force with no end date | Law (excerpt), politically contested | `solidarity` | 2026-12-06 | Each June–July |
+| S10 | Danish pensions count in the wealth tax (only Spanish plans are exempt; DGT has taxed foreign schemes; no ruling on Danish ones) | Ruling (by analogy); option `esPensionWealth` | `makeES` | 2026-12-06 | Any new DGT ruling |
+| S11 | Aldersopsparing and § 53 A payouts taxed in full as work income (no ruling); option to tax only the growth | Choice (cautious reading) | `esFreePayout` | 2026-12-06 | Any new DGT ruling |
+| S12 | Pension: base reguladora with the dual window to 2040, 50–100% scale, gaps, 14 payments, CPI revaluation; maximum pension 3.359,60 € (+0,115 pt a year) | Law (excerpt) | `statePension.ts`, `ES_2026.pension` | 2026-12-06 | December–January |
+| S13 | Maximum base 5.101,20 € (+1,2 pt a year to 2050); minimum base 1.424,40 € | Law (excerpt); minimum base Unverified | `ES_2026.pension` | 2026-12-06 | January–March |
+| S14 | EU pro rata: Danish months count; in the window they take the nearest Spanish base (Annex XI Spain; C-2/17) | Law (excerpt) | `esPensionMonthly` | 2026-12-06 | Yearly |
+| S15 | Pension claimed at 67, or 65 with 38½ years (all EU years counted); no early or deferred retirement, no minimum-pension top-ups, no "2 of the last 15 years" check | Choice | `simulate.ts` (esClaim65/67) | 2026-12-06 | — |
+| S16 | Homes in the wealth tax at max(cost, 50% of market value as valor catastral) | Unverified ratio | `cadastralOfMarket` | 2026-12-06 | When a home's real valor catastral is known: enter it |
+| S17 | IBI 0,3% of market value; ITP 6/10/8%; notary etc. 1,5% | Unverified | `ibiOfMarket`, `itp`, `notaryEtc` | 2026-12-05 | — |
+| S18 | Main-home sale gain exempt (reinvested or over 65) | Choice | `taxableSaleGain` | 2026-12-05 | — |
+| S19 | Gains counted from what you paid after moving (no step-up) | Law | `depotCost` in `simulate.ts` | 2026-12-06 | — |
+| S20 | Spouses: married partners each own half the wealth; otherwise single taxation | Choice | `simulate.ts` wealth block | 2026-12-06 | — |
+| S21 | The 2026 rules are kept for later years, thresholds indexed with the indexation input (Spain does not index automatically) | Choice | `thresholdIndex` | 2026-12-06 | — |
+
+## Between countries
+
+| ID | Assumption | Status | Code | Last checked | Recheck |
+|---|---|---|---|---|---|
+| X1 | No Denmark–Spain tax treaty since 1 January 2009; the 2007/2008 grandfathering not modelled | Law (excerpt) | `simulate.ts` (dkSrc), Rules tab | 2026-12-06 | Any time (news of a new treaty) |
+| X2 | Spain credits the Danish tax up to its own average rate on that income (art. 80) | Law | `makeES` (`foreignTax`) | 2026-12-06 | Yearly |
+| X3 | Income taxed by the country you live in when earned; a year split by a move is taxed by each on its months | Choice (no split-year treaty rules) | `simulate.ts` buckets | 2026-12-05 | — |
+| X4 | Investments and wealth taxed by the country you live in on 31 December | Choice | `simulate.ts` | 2026-12-06 | — |
+| X5 | Exchange rates fixed (DKK per €, $, CHF inputs) | Choice | inputs | 2026-12-05 | — |
+| X6 | Other countries (US, Switzerland, generic) are simpler models; their unverified figures are marked in `docs/RATES.md` | Unverified in part | `tax/us`, `tax/ch`, `tax/flat` | 2026-12-05 | Before relying on them |
+
+## Markets and modelling
+
+| ID | Assumption | Status | Code |
+|---|---|---|---|
+| M1 | Returns, volatility, inflation, home price growth and their correlations are inputs (lognormal monthly draws in Monte Carlo) | Choice | `montecarlo.ts`, `defaults.ts` |
+| M2 | Monthly steps split on events, flows prorated by days, taxes settled each 31 December | Choice | `simulate.ts` |
+| M3 | Spare cash above 1,5 × the buffer is invested, also in retirement (option `sweep`) | Choice | `simulate.ts` |
+| M4 | Interest rates fixed except variable mortgages' resets | Choice | `simulate.ts` |

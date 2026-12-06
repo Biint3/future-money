@@ -31,7 +31,9 @@ const RULES: [string, string][] = [
   ['Beskæftigelsesfradrag (employment deduction)', '12,75%, max 63.300 kr; jobfradrag 4,5% above 235.200 kr, max 3.100 kr'],
   ['Negative capital income', 'Deducted at the municipal rate, plus 8% extra on the first 50.000 kr'],
   ['Aktieindkomst (share income)', '27% up to 79.400 kr, 42% above'], ['ASK', '17% on yearly gains; cap 174.200 kr (2026), 257.300 kr (2027), 334.300 kr (2028), 514.600 kr from 2029, as agreed in November 2026: not law yet (bill expected February 2027); until it passes the cap stays 174.200 kr and the plan is too optimistic'],
-  ['PAL-skat (pension return tax)', '15,3% on yearly pension returns'],
+  ['PAL-skat (pension return tax)', '15,3% on yearly pension returns; living abroad you can apply to be exempt (form 07.058), which the plan assumes unless you turn it off'],
+  ['Folkepension (state pension)', 'In full with 9/10 of the years from 15 to pension age lived in Denmark, else in proportion (from July 2025); 2026 grundbeløb 7.544 kr a month. Paid abroad in the EU'],
+  ['Danish pensions while living abroad', 'Ratepension, livrente and folkepension: Denmark taxes them at source, with 25% in place of kommuneskat, no AM-bidrag or kirkeskat. Aldersopsparing and § 53 A payouts: tax-free in Denmark'],
   ['§ 53 A pension', 'Contributions taxed as salary; the yearly return is capital income on your tax bill while you live in Denmark (losses carried forward), no PAL-skat; payouts tax-free in Denmark. Abroad, that country\'s rules apply: to the returns, and to the payouts as pension income. A partner\'s pension is always ordinary'], ['Ejendomsværdiskat (home value tax)', '5,1‰ of 80% of value up to 10.018.000 kr, 14‰ above'],
   ['Grundskyld (land tax)', 'Your promille × land value × 80%'], ['Tinglysning (registration fees)', 'Deed 1.850 kr + 0,6%; mortgage 1.825 kr + 1,45%'],
   ['Selling your home or summer house', 'Gain tax-free (parcelhusreglen / sommerhusreglen) if you have used it yourself and the plot is under 1.400 m²'],
@@ -41,12 +43,15 @@ const RULES: [string, string][] = [
 /** The other countries, in brief; full sources in docs/RATES.md. */
 const OTHER_RULES: [string, [string, string][], string][] = [
   ['Spain (2026)', [
-    ['Income tax (IRPF)', 'State + regional scale: Madrid 18–45%, Catalonia 19–50%, other regions 19–47%; mínimo personal 5.550 €, 2.000 € flat expense, work-income reduction for low earners'],
-    ['Social security', '6,5% of salary up to 61.214 € a year'],
-    ['Investments', 'Savings scale 19–30% on interest and on gains when sold; no tax-advantaged account'],
+    ['Income tax (IRPF)', 'State + regional scale: Madrid 18–45%, Catalonia 19–50%, other regions 19–47%; mínimo personal 5.550 € (more from 65 and 75; Madrid\'s own is higher), 2.000 € flat expense, work-income reduction and the 2026 credit for low earners'],
+    ['Social security', '6,5% of salary up to 61.214 € a year, and the solidarity contribution (0,19–0,24%) above'],
+    ['Investments', 'Savings scale 19–30% on interest and on gains when sold, counted from what you paid (no step-up on arrival); no tax-advantaged account'],
+    ['Danish pensions in Spain', 'Taxed as work income, with a credit for the Danish tax on them (no treaty since 2009). Aldersopsparing and § 53 A payouts: in full as income by default, or only their growth as an option (no ruling)'],
+    ['Wealth tax', 'On worldwide net wealth on 31 December, pensions counted: Catalonia 0,21–3,48% above 500.000 €; Madrid none; other regions 0,2–3,5% above 700.000 €. Main home exempt to 300.000 €. The solidarity tax (1,7–3,5% above 3 M€ after 700.000 €) tops it up. Together with income tax, at most 60% of income (cut at most 80%)'],
+    ['State pension', 'Work in Spain earns a contributory pension from 65 or 67: Danish years count towards the years needed and the percentage, and Spain pays its share'],
     ['Pension plans', 'Contributions deductible up to 1.500 € (10.000 € with an employer plan); payouts are work income'],
     ['Homes', 'IBI ≈ 0,3% of value a year; transfer tax 6–10% + 1,5% fees; main-home gain assumed reinvested (tax-free)'],
-  ], 'Not modelled: wealth tax, plusvalía municipal (add it to selling costs), regional credits. Catalonia\'s middle brackets are unconfirmed.'],
+  ], 'Not modelled: plusvalía municipal (add it to selling costs), regional credits, minimum pension top-ups, early retirement. Sources could only be read through search results: see docs/ASSUMPTIONS.md.'],
   ['United States (2026, federal)', [
     ['Income tax', '10–37% after a 16.100 $ standard deduction, plus your flat state rate'],
     ['Payroll tax (FICA)', '6,2% to 184.500 $, Medicare 1,45% (+0,9% above 200.000 $)'],
@@ -72,7 +77,7 @@ export function renderStaticPanels(): void {
    <li>Pension contributions are a share of each year's salary, paid before income tax with 8% AM-bidrag (labour market contribution), and returns pay 15,3% PAL-skat (pension return tax).</li>
    <li>A partner's salary, pension and state pension are taxed on their own, by the rules of the country you live in; capital income and rent count as yours. Married: the aktieindkomst threshold is shared (2 × 79.400 kr) and each of you can have an ASK.</li>
    <li>Børne- og ungeydelse (child benefit), tax-free, per child: 5.370 kr a quarter at 0–2, 4.248 kr at 3–6, 3.342 kr at 7–14 and 1.114 kr a month at 15–17; cut by 2% of income above 961.100 kr. Half if you share it with the other parent.</li>
-   <li>Ratepension (instalment pension) is deductible up to 68.700 kr a year; contributions above that go to a livrente (life annuity), paid until the plan ends. Choose "For life" to pay the whole pension as a livrente. Aldersopsparing (age savings) takes up to 9.900 kr a year of your own contribution (64.200 kr in the last 7 years before folkepension): no deduction, and paid out tax-free over the payout period while you live in Denmark. Living abroad, the plan has that country tax aldersopsparing and § 53 A payouts as pension income. It does not model Danish withholding on payouts to non-residents or tax treaties (Denmark has none with Spain since 2009): check with a tax adviser.</li>
+   <li>Ratepension (instalment pension) is deductible up to 68.700 kr a year; contributions above that go to a livrente (life annuity), paid until the plan ends. Choose "For life" to pay the whole pension as a livrente. Aldersopsparing (age savings) takes up to 9.900 kr a year of your own contribution (64.200 kr in the last 7 years before folkepension): no deduction, and paid out tax-free over the payout period while you live in Denmark. Living abroad, that country taxes them; Denmark taxes a ratepension, livrente and folkepension at source, and Spain (no treaty since 2009) credits that tax. Other treaties are not modelled: check with a tax adviser.</li>
    <li>Income tax uses the 2026 brackets instead of a flat 37%.</li>
    <li>Retirement is modelled: salary stops, spending changes, pensions pay out, investments are drawn down.</li>
    <li>Results can be shown in today's money.</li>
