@@ -56,7 +56,7 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
       next[k] = inputToEngine(x, 'money', S.cur, S.inp.eurDkk);
     }
     // one step: the form's balances become today's, and today's check-in records them
-    pushHistory();
+    pushHistory('updating your balances');
     S.inp = next;
     S.track = upsertCheckIn(S.track, checkInFromInputs(S.inp, newId()));
     save(); afterInputsChange();

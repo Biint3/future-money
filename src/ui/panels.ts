@@ -1,5 +1,6 @@
 // The tabbed panels: year-by-year table, model check and rules used.
 import type { McSummary, RunResult, YearRow } from '../engine';
+import { Z } from './zoom';
 import { wrapperShort } from './schema';
 import { esc, fmtDate, type View } from './format';
 
@@ -10,17 +11,18 @@ export function renderTable(res: RunResult, v: View, mc: McSummary | null): void
   const Y = res.years, I = res.inputs;
   const m = (r: YearRow, x: number) => v.money(v.basis(r, x)), fl = (r: YearRow, x: number) => v.money(v.flow(r, x));
   const cols: [string, (r: YearRow, i: number) => string | number][] = [
-    ['Age', r => r.age], ['Year', r => (r.months < 12 - 1e-9 ? `${r.year}*` : r.year)], ['Income', r => fl(r, r.gross + r.penPay + r.statePen + r.rentalIncome)],
+    ['Age', r => r.age], ['Year', r => (r.months < 12 - 1e-9 ? `${r.year}*` : r.year)], ['Net worth', r => m(r, r.netWorth)], ['Income', r => fl(r, r.gross + r.penPay + r.statePen + r.rentalIncome)],
     ['Taxes', r => fl(r, r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax)], ['Housing', r => fl(r, r.housing)], ['Living', r => fl(r, r.living)],
     ['Invested', r => fl(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], [wrapperShort(I), r => m(r, r.ask)], ['Free acct', r => m(r, r.depot)],
-    ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)], ['Net worth', r => m(r, r.netWorth)],
+    ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)],
   ];
   if (mc && mc.ages.length === Y.length) {
     const b = v.real ? mc.real : mc.nominal;
     cols.push(['Net worth P10', (_, i) => v.money(b.p10[i])], ['P50', (_, i) => v.money(b.p50[i])], ['P90', (_, i) => v.money(b.p90[i])]);
   }
   const part = Y[0] && Y[0].months < 12 - 1e-9 ? ` * ${Y[0].year} from today (${fmtDate(I.startDate)}).` : '';
-  byId('panelT').innerHTML = `<p class="cap note">All figures in ${v.basisLabel}, ${v.cur === 'EUR' ? '€' : 'DKK'}. Flows are totals for the year; balances are at 31 December.${part} Invested is net of withdrawals. Net worth follows the median market path; P10 / P50 / P90 are percentiles of the simulated markets.</p><div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${Y.map((r, i) => `<tr class="${r.age === I.retireAge ? 'ret' : ''}">${cols.map(c => `<td>${esc(c[1](r, i))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const zoomed = Z.r ? `<p class="note">Showing ${Z.r.from}–${Z.r.to}, as zoomed on the charts. <button type="button" class="btn small" data-z="all">Show every year</button></p>` : '';
+  byId('panelT').innerHTML = `<p class="cap note">All figures in ${v.basisLabel}, ${v.cur === 'EUR' ? '€' : 'DKK'}. Flows are totals for the year; balances are at 31 December.${part} Invested is net of withdrawals. Net worth follows the median market path; P10 / P50 / P90 are percentiles of the simulated markets.</p><div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${Y.map((r, i) => (Z.r && (r.year < Z.r.from || r.year > Z.r.to) ? '' : `<tr class="${r.age === I.retireAge ? 'ret' : ''}">${cols.map(c => `<td>${esc(c[1](r, i))}</td>`).join('')}</tr>`)).join('')}</tbody></table></div>${zoomed}`;
 }
 
 const RULES: [string, string][] = [

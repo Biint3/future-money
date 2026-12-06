@@ -69,7 +69,8 @@ export function commit<T>(next: Inputs, issueKey: string, f: Field<T>, el: HTMLI
   const blocking = crossChecks(next).find(i => i.level === 'error' && i.keys.includes(issueKey));
   if (blocking) { setError(el.id, blocking.msg); return false; }
   setError(el.id, null);
-  pushHistory();
+  const name = el.closest('label')?.firstChild?.textContent?.trim() || (typeof f.label === 'string' ? f.label : '');
+  pushHistory(name ? `the change to ${name}` : undefined);
   S.inp = next; save();
   if (f.kind === 'date') el.value = v as string;
   else if (f.kind !== 'bool' && f.kind !== 'sel' && f.kind !== 'text') el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk);

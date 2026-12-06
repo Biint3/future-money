@@ -1,6 +1,6 @@
 // Chart 2: where each year's income goes (taxes, housing, living, left to save) against income before tax.
 import type { ECharts } from 'echarts';
-import type { RunResult, YearRow } from '../../engine';
+import { careerSegments, dayOf, isoOf, planEnd, type RunResult, type YearRow } from '../../engine';
 import { axisFmt, type View } from '../format';
 import { dataZoom, zoomSpan } from '../zoom';
 import { FONT, ageAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
@@ -17,6 +17,15 @@ const COLOUR_INDEX = [1, 2, 4, 0, 3];
 
 export function incomeUseKeys(): string {
   return USES.map(([n], i) => `<span><i style="background:var(--s${COLOUR_INDEX[i] + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Income before tax</span>`;
+}
+
+/** Unpaid breaks as bands over the years they touch, named like the net worth chart's. */
+function breakBands(res: RunResult): [{ xAxis: number; name: string }, { xAxis: number }][] {
+  const I = res.inputs, end = planEnd(I), start = dayOf(I.startDate), years = res.years.map(r => r.year);
+  return careerSegments(I, end).filter(s => !s.paid && s.from > start && s.from < end && I.career[s.step]).flatMap(s => {
+    const a = years.indexOf(+isoOf(s.from).slice(0, 4)), b = years.indexOf(+isoOf(Math.min(s.to, end) - 1).slice(0, 4));
+    return a < 0 || b < 0 ? [] : [[{ xAxis: a - 0.5, name: I.career[s.step].name }, { xAxis: b + 0.5 }] as [{ xAxis: number; name: string }, { xAxis: number }]];
+  });
 }
 
 export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
@@ -42,7 +51,8 @@ export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
     yAxis: moneyAxis(C, axisFmt),
     series: [
       ...USES.map(([n], i) => ({ name: n, type: 'bar' as const, stack: 'u', barCategoryGap: '18%', itemStyle: { color: ucol[i], borderColor: C.bg, borderWidth: narrow ? 0 : 1 }, data: data[i] })),
-      { name: 'Income before tax', type: 'line', symbol: 'none', step: false, lineStyle: { width: 2, color: C.ink }, itemStyle: { color: C.ink }, data: Y.map((r, i) => v.dispFlow(r, inc[i])) },
+      { name: 'Income before tax', type: 'line', symbol: 'none', step: false, lineStyle: { width: 2, color: C.ink }, itemStyle: { color: C.ink }, data: Y.map((r, i) => v.dispFlow(r, inc[i])),
+        markArea: { silent: true, itemStyle: { color: C.mute, opacity: 0.12 }, label: { color: C.mute, fontSize: 12, position: 'insideTop', distance: 4 }, data: breakBands(res) } },
     ],
   };
   chart.setOption(opt, true);

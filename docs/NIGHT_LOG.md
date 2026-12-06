@@ -26,3 +26,4 @@ Order:
 - Review 2, P2: zoom ticks agree across charts (age / year at each year's end), every 5th age on all charts, minimum 2-year range, range kept between visits, hint moved to a tooltip, taller slider; Danish number format in the rules tab and fan caption.
 - 00:05 Today card compact; Plan vs. reality: verdict sentence, Undo after delete, 'Update my balances' form that records a check-in and updates the inputs in one step.
 - 00:07 Save status is one short line (no email shown); Export to a file / Import a file (inputs, check-ins, plans) via the artifact downloads capability.
+- 00:10 Review P3: Undo names what it undoes; year table follows the zoom with Net worth third; phone bar shows the chance the money lasts; break bands in the income chart.

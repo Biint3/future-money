@@ -44,7 +44,7 @@ function load(): AppState {
 }
 
 export const S: AppState = load();
-const hist: string[] = [];
+const hist: { inp: string; what: string }[] = [];
 
 /** Called after every save (the cloud copy listens). */
 export const saveListeners = new Set<() => void>();
@@ -67,24 +67,27 @@ export function adopt(s: Saved): void {
   writeLocal();
 }
 
-/** Call before changing S.inp so the change can be undone. */
-export function pushHistory(): void {
-  hist.push(JSON.stringify(S.inp));
+/** Call before changing S.inp so the change can be undone; `what` names the change for the Undo button. */
+export function pushHistory(what = 'the last change'): void {
+  hist.push({ inp: JSON.stringify(S.inp), what });
   if (hist.length > HISTORY_MAX) hist.shift();
 }
 
 /** Whether there is something to undo. */
 export const canUndo = (): boolean => hist.length > 0;
 
+/** What Undo would undo, e.g. "Salary before tax"; null when there is nothing. */
+export const undoWhat = (): string | null => hist.at(-1)?.what ?? null;
+
 export function undo(): boolean {
   const h = hist.pop();
   if (!h) return false;
-  S.inp = inputsFrom(JSON.parse(h));
+  S.inp = inputsFrom(JSON.parse(h.inp));
   return true;
 }
 
 export function resetInputs(): void {
-  pushHistory();
+  pushHistory('Reset to defaults');
   S.inp = freshInputs();
 }
 

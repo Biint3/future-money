@@ -116,7 +116,7 @@ export function careerClick(t: HTMLElement): boolean {
     return false;
   }
   if (t.id === 'addBreak' || t.id === 'addJob' || t.id === 'addMove') {
-    pushHistory();
+    pushHistory(t.id === 'addBreak' ? 'adding a break' : t.id === 'addJob' ? 'adding a job change' : 'adding a move');
     S.inp = { ...S.inp, career: [...S.inp.career, newCareerStep(S.inp, t.id === 'addBreak' ? 'break' : t.id === 'addJob' ? 'job' : 'move')] }; save();
     renderCareer();
     byId(cid(S.inp.career.length - 1, 'from'))?.focus();
@@ -125,7 +125,7 @@ export function careerClick(t: HTMLElement): boolean {
   const b = t.closest<HTMLElement>('[data-cact=remove]');
   if (b) {
     const i = +b.dataset.i!;
-    pushHistory();
+    pushHistory(`removing ${S.inp.career[i]?.name ? `"${S.inp.career[i].name}"` : 'a step'}`);
     S.inp = { ...S.inp, career: S.inp.career.filter((_, j) => j !== i) }; save();
     renderCareer();
     return true;

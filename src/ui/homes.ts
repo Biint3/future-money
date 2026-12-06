@@ -137,7 +137,7 @@ export function homeChanged(i: number, key: keyof Home, el: HTMLInputElement | H
 /** Add / remove buttons and remembering which sections are open. Returns true when the inputs changed. */
 export function homeClick(t: HTMLElement): boolean {
   if (t.id === 'addHome') {
-    pushHistory();
+    pushHistory('adding a home');
     S.inp = { ...S.inp, homes: [...S.inp.homes, newHome(S.inp)] }; save();
     renderHomes();
     byId(hid(S.inp.homes.length - 1, 'name'))?.focus();
@@ -147,7 +147,7 @@ export function homeClick(t: HTMLElement): boolean {
   if (pre) {
     const i = +pre.dataset.i!, p = HOME_PRESETS.find(x => x.id === pre.dataset.p);
     if (!p || !S.inp.homes[i]) return false;
-    pushHistory();
+    pushHistory(`the ${p.label} preset`);
     S.inp = { ...S.inp, homes: S.inp.homes.map((h, j) => (j === i ? { ...h, ...p.set } : h)) }; save();
     renderHomes();
     return true;
@@ -155,7 +155,7 @@ export function homeClick(t: HTMLElement): boolean {
   const b = t.closest<HTMLElement>('[data-act=remove]');
   if (b) {
     const i = +b.dataset.i!;
-    pushHistory();
+    pushHistory(`removing "${S.inp.homes[i]?.name ?? 'a home'}"`);
     S.inp = { ...S.inp, homes: S.inp.homes.filter((_, j) => j !== i) }; save();
     openSections.clear(); assumedDebt.clear();
     renderHomes();

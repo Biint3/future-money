@@ -5,7 +5,7 @@ import { esc, fmtDate } from './format';
 import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
-import { S, canUndo, inputsFrom, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
+import { S, canUndo, undoWhat, inputsFrom, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
 import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { COUNTRY_OPTIONS, wrapperShort } from './schema';
 import { renderSummary, type McView } from './summary';
@@ -49,9 +49,14 @@ function renderMc(): void {
   const v = view(), stale = mcKey !== pendingKey;
   const mcv: McView = { summary: mc, stale };
   renderSummary(last.res, last.ms, v, mcv);
-  byId('pbFig').textContent = byId('kpis').querySelector('b')?.textContent ?? '';
-  byId('pbSub').textContent = byId('kpis').querySelector('span')?.textContent ?? '';
+  // phone bar: the verdict's figure once the markets are in, else net worth at retirement
+  const k = byId('kpis').querySelectorAll('.kpi'), pick = mc && !stale ? k[1] : k[0];
+  byId('pbFig').textContent = pick?.querySelector('b')?.textContent ?? '';
+  byId('pbSub').textContent = pick?.querySelector('span')?.textContent ?? '';
   (byId('undo') as HTMLButtonElement).disabled = !canUndo();
+  const uw = undoWhat();
+  byId('undo').title = uw ? `Undo ${uw}` : 'Nothing to undo';
+  byId('undo').setAttribute('aria-label', uw ? `Undo ${uw}` : 'Undo');
   byId('fig3').classList.toggle('stale', stale);
   if (mc) renderFan(c3, mc, S.inp, v);
   renderTable(last.res, v, stale ? null : mc);
@@ -96,6 +101,7 @@ const zoomTo = (t: HTMLElement) => {
 byId('zoombar').addEventListener('click', e => zoomTo(e.target as HTMLElement));
 byId('zoombar').addEventListener('change', e => zoomTo(e.target as HTMLElement));
 document.querySelectorAll('[data-zn]').forEach(n => n.addEventListener('click', e => zoomTo(e.target as HTMLElement)));
+byId('panelT').addEventListener('click', e => zoomTo(e.target as HTMLElement));
 let zoomTimer: ReturnType<typeof setTimeout> | null = null;
 function onChartZoom(): void {
   if (!last) return;
@@ -112,7 +118,7 @@ function onChartZoom(): void {
 const taxSel = byId<HTMLSelectElement>('taxSystem');
 taxSel.innerHTML = COUNTRY_OPTIONS().map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
 taxSel.value = S.inp.taxSystem;
-taxSel.addEventListener('change', () => { pushHistory(); S.inp.taxSystem = taxSel.value as E.TaxSystemId; save(); update(); });
+taxSel.addEventListener('change', () => { pushHistory('the change of country'); S.inp.taxSystem = taxSel.value as E.TaxSystemId; save(); update(); });
 
 const setSeg = () => {
   byId('curEUR').setAttribute('aria-pressed', String(S.cur === 'EUR')); byId('curDKK').setAttribute('aria-pressed', String(S.cur === 'DKK'));
@@ -132,7 +138,7 @@ byId('undo').onclick = () => { if (undo()) { taxSel.value = S.inp.taxSystem; fil
 byId('reset').onclick = () => { resetInputs(); taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); };
 byId('trackCard').addEventListener('click', e => {
   const t = e.target as HTMLElement;
-  if (t.closest('[data-tr="loadplan"]')) pushHistory();
+  if (t.closest('[data-tr="loadplan"]')) pushHistory('loading a saved plan');
   if (trackClick(t, last?.res ?? null, () => { taxSel.value = S.inp.taxSystem; fillFields(); })) update();
 });
 const tabs: [string, string][] = [['tabT', 'panelT'], ['tabC', 'panelC'], ['tabA', 'panelA']];
@@ -202,7 +208,7 @@ byId('importFile').addEventListener('change', async e => {
   const b = parseBackup(await f.text(), inputsFrom);
   if ('error' in b) { ioMsg(b.error); return; }
   const before = { c: S.track.checkins.length, p: S.track.plans.length };
-  pushHistory();
+  pushHistory('the import');
   S.cur = b.cur; S.real = b.real; S.inp = b.inp; S.track = mergeTrack(S.track, b.track);
   save(); taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
   const nc = S.track.checkins.length - before.c, np = S.track.plans.length - before.p;
