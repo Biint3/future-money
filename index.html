@@ -43,8 +43,8 @@ dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
 @media(pointer:coarse){.btn.small{min-height:44px}}
 #cmpTable{overflow-x:auto}
 @media(max-width:560px){.cmptab{font-size:13px;width:100%}.cmptab th,.cmptab td{padding:4px 4px}.cmptab td:first-child{white-space:normal}}
-#f_pensionPayout{grid-column:1/-1}
-.f:has(#f_pensionPayout){grid-template-columns:minmax(0,1fr)}
+#f_pensionPayout,#f_spendRule{grid-column:1/-1}
+.f:has(#f_pensionPayout),.f:has(#f_spendRule){grid-template-columns:minmax(0,1fr)}
 .evhint{display:block;margin-bottom:2px}
 .evbtn{font:inherit;font-size:13px;color:var(--mute);background:none;border:1px solid var(--rule);border-radius:6px;padding:4px 6px;margin:0 2px 2px 0;cursor:pointer;min-height:32px;text-align:left}
 .evbtn:hover,.evbtn[aria-expanded=true]{border-color:var(--ink);color:var(--ink)}
@@ -55,6 +55,7 @@ dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
 .evcard ul{margin:0 0 8px;padding-left:20px;font-size:15px}.evcard li{margin:3px 0}
 .evcmp{margin:6px 0 2px;font-size:14px;color:var(--mute)}
 .tblwrap{overflow-x:auto;max-width:100%}
+.fhelp{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:var(--mute);line-height:1.4}
 .pngrow{margin:8px 0 0;text-align:right;font-size:14px;color:var(--mute)}.pngrow .btn.small{font-size:13px}
 .evtab caption{caption-side:top;text-align:left;padding:0}
 .evtab th{background:none;position:static}.evtab tbody th{text-align:left;font-weight:400;color:var(--ink);padding:4px 10px 4px 0;border-bottom:1px solid var(--rule)}
@@ -188,7 +189,7 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .legend summary{list-style-position:inside}
 .kpi b{text-wrap:nowrap}
 .phonebar{display:none}
-@media(max-width:900px){.phonebar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--rule);box-shadow:0 -2px 8px rgba(0,0,0,.08)}.phonebar b{font-size:15px;font-variant-numeric:tabular-nums}.phonebar span{font-size:12px;color:var(--mute);display:block}body{padding-bottom:64px}}
+@media(max-width:900px){.phonebar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--rule);box-shadow:0 -2px 8px rgba(0,0,0,.08)}.phonebar b{font-size:15px;font-variant-numeric:tabular-nums}.phonebar span{font-size:12px;color:var(--mute);display:block}body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}html{scroll-padding-bottom:120px}}
 .sub3{font-size:15px;margin:16px 0 6px}.ccard[data-kind=break]{border-style:dashed}
 .ccard .hhead{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
 .ctag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);border:1px solid var(--rule);border-radius:4px;padding:1px 6px}

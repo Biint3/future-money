@@ -3,15 +3,19 @@
 // done on the main thread in small chunks between frames instead.
 import { McAccumulator, MC_RUNS, type Inputs, type McSummary } from '../engine';
 import McWorker from './mc.worker?worker&inline';
+import { otherRule } from './stopWork';
 
 export interface McRequest { id: number; inputs: Inputs; runs: number }
 export type McResponse =
   | { id: number; type: 'progress'; done: number; runs: number }
-  | { id: number; type: 'done'; summary: McSummary; ms: number };
+  | { id: number; type: 'done'; summary: McSummary; ms: number }
+  /** The chance the money lasts with the other retirement spending rule, for the guardrails note. */
+  | { id: number; type: 'alt'; pLasts: number };
 
 export interface McCallbacks {
   progress: (done: number, runs: number) => void;
   done: (summary: McSummary, ms: number, where: 'worker' | 'main thread') => void;
+  alt?: (pLasts: number) => void;
 }
 
 const CHUNK = 25; // runs per main-thread slice (~6 ms)
@@ -55,7 +59,8 @@ export class McRunner {
       const m = e.data;
       if (m.id !== this.seq) return;
       if (m.type === 'progress') this.cb.progress(m.done, m.runs);
-      else { this.busy = false; this.cb.done(m.summary, m.ms, 'worker'); }
+      else if (m.type === 'done') this.cb.done(m.summary, m.ms, 'worker');
+      else { this.busy = false; this.cb.alt?.(m.pLasts); }
     };
     w.onerror = ev => {
       // Blocked or failed worker: fall back to the main thread for this and later runs.
@@ -75,7 +80,16 @@ export class McRunner {
       const end = Math.min(this.runs, acc.count + CHUNK);
       while (acc.count < end) acc.add(acc.count + 1);
       if (acc.count < this.runs) { this.cb.progress(acc.count, this.runs); setTimeout(step, 0); }
-      else this.cb.done(acc.summary(), performance.now() - t0, 'main thread');
+      else { this.cb.done(acc.summary(), performance.now() - t0, 'main thread'); setTimeout(alt, 0); }
+    };
+    // then the other spending rule, in the same slices
+    const other = new McAccumulator(otherRule(inputs), this.runs);
+    const alt = () => {
+      if (id !== this.seq) return;
+      const end = Math.min(this.runs, other.count + CHUNK);
+      while (other.count < end) other.add(other.count + 1);
+      if (other.count < this.runs) setTimeout(alt, 0);
+      else this.cb.alt?.(other.summary().pLasts);
     };
     step();
   }

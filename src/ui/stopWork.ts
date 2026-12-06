@@ -52,18 +52,28 @@ export function retirementView(res: RunResult): Retirement | null {
   };
 }
 
+/** The same inputs with the other retirement spending rule. */
+export const otherRule = (I: Inputs): Inputs => ({ ...I, spendRule: I.spendRule === 'guardrails' ? 'fixed' : 'guardrails' });
+
 /** "62%" (whole percent). */
 const pc = (x: number) => `${Math.round(x * 100)}%`;
 
 /**
- * Under the range of outcomes: how often the guardrails cut retirement spending and how deep, or, with
- * the fixed rule and a shaky plan, a pointer to them. Null when there is nothing to say.
+ * Under the range of outcomes: what the guardrails gain (the chance the money lasts with and without
+ * them, once the other rule's runs are in) and what they cost (how often and how deep spending is cut).
+ * With the fixed rule: what guardrails would gain, if anything. Null when there is nothing to say.
  */
-export function guardrailLine(I: Inputs, s: McSummary): string | null {
+export function guardrailLine(I: Inputs, s: McSummary, otherLasts: number | null = null): string | null {
   if (!Number.isFinite(s.pLasts)) return null;
+  const known = otherLasts !== null && Number.isFinite(otherLasts);
   if (I.spendRule === 'guardrails') {
-    if (!(s.pCut > 0)) return 'Guardrails: spending never needs cutting in these markets.';
-    return `Guardrails: retirement spending is cut at some point in ${pc(s.pCut)} of markets; in the worst tenth it falls to ${pc(s.lowSpendP10)} of the plan at its lowest (floor ${pc(I.spendFloor)}).`;
+    if (I.spendFloor >= 1 - 1e-9) return 'Floor 100%: the guardrails cannot cut anything. Lower it to see what they do.';
+    const gain = `With guardrails your money lasts to ${I.endAge} in ${pc(s.pLasts)} of markets${known ? ` (${pc(otherLasts!)} if you keep spending as planned)` : ''}.`;
+    if (!(s.pCut > 0)) return `${gain} Your investments never fall far enough below the expected path to cut spending.`;
+    const low = s.lowSpendP10 <= I.spendFloor + 1e-9 ? `the floor, ${pc(I.spendFloor)} of the plan` : `${pc(s.lowSpendP10)} of the plan`;
+    return `${gain} The cost: in ${pc(s.pCut)} of markets you spend less for at least a year; in the worst tenth, living and yearly costs drop to ${low}.`;
   }
-  return s.pLasts < 0.9 ? 'Spending less while markets are down (guardrails, under Spending) often raises the chance your money lasts.' : null;
+  if (known && Math.round(otherLasts! * 100) > Math.round(s.pLasts * 100)) return `Spending less in bad years (guardrails, under Spending) would raise this from ${pc(s.pLasts)} to ${pc(otherLasts!)}.`;
+  if (!known && s.pLasts < 0.9) return 'Spending less in bad years (guardrails, under Spending) can raise the chance your money lasts.';
+  return null;
 }

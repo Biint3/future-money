@@ -78,10 +78,12 @@ const runner = new McRunner({
   progress: (done, runs) => status(`Simulating ${runs.toLocaleString('da-DK')} markets… ${Math.round(done / runs * 100)}%`),
   done: (summary, ms, where) => {
     mc = summary; mcKey = pendingKey;
-    status(''); void ms; void where;
+    status(''); void ms; void where; mcAlt = null;
     renderMc();
   },
+  alt: p => { mcAlt = p; renderMc(); },
 });
+let mcAlt: number | null = null; // the chance the money lasts with the other spending rule
 
 function renderMc(): void {
   if (!last) return;
@@ -98,7 +100,7 @@ function renderMc(): void {
   byId('undo').setAttribute('aria-label', uw ? `Undo ${uw}` : 'Undo');
   byId('fig3').classList.toggle('stale', stale);
   if (mc) renderFan(c3, mc, S.inp, v);
-  { const g = mc && !stale ? guardrailLine(S.inp, mc) : null, el = byId('mcSpend'); el.hidden = !g; el.textContent = g ?? ''; }
+  { const g = mc && !stale ? guardrailLine(S.inp, mc, mcAlt) : null, el = byId('mcSpend'); el.hidden = !g; el.textContent = g ?? ''; }
   if (S.inp.homes.length) byId('c7cap').innerHTML = housingLine(S.inp, last.res, v, stale ? null : mc);
   renderTable(last.res, v, stale ? null : mc);
 }
@@ -241,8 +243,10 @@ function renderEvInfo(): void {
   const diffCell = (r: DiffRow) => {
     if (r.a === null || r.b === null) return r.a === r.b ? 'same' : '–';
     const x = r.a - r.b;
-    if (r.kind === 'age') return x === 0 ? 'same' : `${Math.abs(x)} year${Math.abs(x) === 1 ? '' : 's'} ${x < 0 ? 'earlier' : 'later'}`;
-    return Math.abs(x) < 0.5 ? 'same' : `<span class="${x >= 0 ? 'pos' : 'loss'}"><span aria-hidden="true">${x >= 0 ? '▲' : '▼'}</span> <span class="nw">${x >= 0 ? '+' : '−'}${esc(v.money(Math.abs(x)))}</span></span>`;
+    // reaching an age milestone later is worse; more money is better
+    const good = r.kind === 'age' ? x < 0 : x >= 0;
+    const text = r.kind === 'age' ? (x === 0 ? '' : `${Math.abs(x)} year${Math.abs(x) === 1 ? '' : 's'} ${x < 0 ? 'earlier' : 'later'}`) : (Math.abs(x) < 0.5 ? '' : `${x >= 0 ? '+' : '−'}${esc(v.money(Math.abs(x)))}`);
+    return text ? `<span class="${good ? 'pos' : 'loss'}"><span aria-hidden="true">${good ? '▲' : '▼'}</span> <span class="nw">${text}</span></span>` : 'same';
   };
   const val = (x: number | null, kind: 'money' | 'age', na = '–') => (x === null ? na : kind === 'money' ? esc(v.money(x)) : String(x));
   const lasts = (x: number | null) => (x === null ? `to ${S.inp.endAge}` : `runs out at ${x}`);

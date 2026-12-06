@@ -16,14 +16,15 @@ const unitOf = <T>(f: NumField<T>) => (f.kind === 'money' ? unitSymbol(S.cur) : 
 
 /** One labelled control. `id` is the control's id; its error box is "e_" + id. */
 export function fieldHtml<T>(f: Field<T>, o: T, id: string): string {
-  const label = esc(labelOf(f, o)), err = `<div class="ferr" id="e_${id}" role="alert" hidden></div>`;
+  const label = esc(labelOf(f, o)), help = f.help ? `<p class="fhelp" id="h_${id}">${esc(f.help)}</p>` : '';
+  const err = `<div class="ferr" id="e_${id}" role="alert" hidden></div>${help}`, desc = `e_${id}${f.help ? ` h_${id}` : ''}`;
   if (f.kind === 'bool') return `<div class="chk"><input type="checkbox" id="${id}"><label for="${id}">${label}</label></div>`;
-  if (f.kind === 'sel') return `<div class="f"><label for="${id}">${label}</label><select id="${id}">${f.options.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select></div>`;
+  if (f.kind === 'sel') return `<div class="f"><label for="${id}">${label}</label><select id="${id}"${f.help ? ` aria-describedby="h_${id}"` : ''}>${f.options.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select>${help}</div>`;
   if (f.kind === 'text') return `<div class="f"><label for="${id}">${label}</label><input id="${id}" maxlength="${f.maxLength}" aria-describedby="e_${id}">${err}</div>`;
   // the browser's date picker; its value is ISO whatever the display format
   if (f.kind === 'date') return `<div class="f"><label for="${id}">${label}</label><input type="date" id="${id}" min="${f.min}" max="${f.max}" required aria-describedby="e_${id}">${err}</div>`;
   const unit = unitOf(f);
-  return `<div class="f"><label for="${id}">${label}${unit ? `<span class="sr"> (${unit === '%' ? 'percent' : unit})</span>` : ''}</label><span class="inu"><input id="${id}" inputmode="decimal" data-t="${f.kind}" aria-describedby="e_${id}"${unit ? ` class="hasu"` : ''}>${unit ? `<span class="u" data-k="${f.kind}" aria-hidden="true">${unit}</span>` : ''}</span>${err}</div>`;
+  return `<div class="f"><label for="${id}">${label}${unit ? `<span class="sr"> (${unit === '%' ? 'percent' : unit})</span>` : ''}</label><span class="inu"><input id="${id}" inputmode="decimal" data-t="${f.kind}" aria-describedby="${desc}"${unit ? ` class="hasu"` : ''}>${unit ? `<span class="u" data-k="${f.kind}" aria-hidden="true">${unit}</span>` : ''}</span>${err}</div>`;
 }
 
 /** Writes a stored value into its control. */

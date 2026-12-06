@@ -59,10 +59,15 @@ describe('guardrails in the results', () => {
     expect(f.lowSpendP10).toBe(1);
     expect(g.pLasts).toBeGreaterThanOrEqual(f.pLasts);
   });
-  it('explains the cuts, or points to guardrails when the plan is shaky', () => {
+  it('says what guardrails gain and cost, or what they would gain', () => {
     const s = { pLasts: 0.95, pCut: 0.4, lowSpendP10: 0.8 } as Parameters<typeof guardrailLine>[1];
-    expect(guardrailLine(base(), s)).toBe('Guardrails: retirement spending is cut at some point in 40% of markets; in the worst tenth it falls to 80% of the plan at its lowest (floor 80%).');
-    expect(guardrailLine(base({ spendRule: 'fixed' }), s)).toBeNull();
-    expect(guardrailLine(base({ spendRule: 'fixed' }), { ...s, pLasts: 0.7 })).toMatch(/guardrails, under Spending/);
+    expect(guardrailLine(base(), s, 0.9)).toBe('With guardrails your money lasts to 75 in 95% of markets (90% if you keep spending as planned). The cost: in 40% of markets you spend less for at least a year; in the worst tenth, living and yearly costs drop to the floor, 80% of the plan.');
+    // before the other rule's runs are in, and a worst tenth above the floor
+    expect(guardrailLine(base({ spendFloor: 0.7 }), { ...s, lowSpendP10: 0.81 })).toBe('With guardrails your money lasts to 75 in 95% of markets. The cost: in 40% of markets you spend less for at least a year; in the worst tenth, living and yearly costs drop to 81% of the plan.');
+    expect(guardrailLine(base({ spendFloor: 1 }), s, 0.9)).toMatch(/^Floor 100%/);
+    // the fixed rule: the gain guardrails would bring, nothing when they bring none
+    expect(guardrailLine(base({ spendRule: 'fixed' }), { ...s, pLasts: 0.96 }, 0.982)).toBe('Spending less in bad years (guardrails, under Spending) would raise this from 96% to 98%.');
+    expect(guardrailLine(base({ spendRule: 'fixed' }), s, 0.952)).toBeNull();
+    expect(guardrailLine(base({ spendRule: 'fixed' }), { ...s, pLasts: 0.7 })).toMatch(/can raise the chance/);
   });
 });
