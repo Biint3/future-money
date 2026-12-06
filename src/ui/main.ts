@@ -29,7 +29,7 @@ import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
 import { earliestStop, guardrailLine } from './stopWork';
 import { chartPng, pngName } from './png';
-import { editTarget, eventInfo } from './eventInfo';
+import { editTarget, eventInfo, stepAt } from './eventInfo';
 import { renderWaterfall, waterfallKeys } from './charts/waterfall';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
@@ -282,19 +282,26 @@ function applyMove(e: E.PlanEvent, m: Moved): void {
   S.inp = inputsFrom(m.inputs);
   save(); fillFields(); update();
   const note = byId('evMoved');
-  note.textContent = `Moved: ${m.text}. Undo brings it back.`;
+  note.innerHTML = `${esc(eventText(e))} moved to ${esc(m.where)}. <button type="button" class="btn small" data-evundo>Undo</button>`;
   note.hidden = false;
   movedKey = JSON.stringify(S.inp);
 }
 let movedKey = '';
+byId('evMoved').addEventListener('click', e => {
+  if (!(e.target as HTMLElement).closest('[data-evundo]')) return;
+  byId('undo').click();
+  byId('ev1').querySelector<HTMLElement>('.evbtn')?.focus();
+});
 const dragHandlers = {
   preview: (k: number, edge: Edge, iso: string) => {
     const e = last?.res.events[k], m = e ? moveEvent(last!.res.inputs, e, edge, E.dayOf(iso)) : null;
     return m ? { days: m.days, text: m.text } : null;
   },
-  commit: (k: number, edge: Edge, iso: string) => {
+  commit: (k: number, edge: Edge, iso: string): boolean => {
     const e = last?.res.events[k], m = e ? moveEvent(last!.res.inputs, e, edge, E.dayOf(iso)) : null;
-    if (e && m && m.day !== edgeDay(last!.res.inputs, e, edge)) applyMove(e, m);
+    if (!e || !m || m.day === edgeDay(last!.res.inputs, e, edge)) return false;
+    applyMove(e, m);
+    return true;
   },
   open: (k: number) => openEvents([k], evButton(String(k))),
 };
@@ -310,8 +317,11 @@ function moveRows(res: E.RunResult, e: E.PlanEvent, k: number): string {
   const row = (edge: Edge, title: string) => `<div class="evmove" role="group" aria-label="${esc(title)}"><span>${title}</span>`
     + (movesByAge(e) ? btn(edge, -12, '‹ 1 year earlier', `${what} 1 year earlier`) + btn(edge, 12, '1 year later ›', `${what} 1 year later`)
       : btn(edge, -12, '‹ 1 year', `${what} 1 year earlier`) + btn(edge, -1, '‹ 1 month', `${what} 1 month earlier`) + btn(edge, 1, '1 month ›', `${what} 1 month later`) + btn(edge, 12, '1 year ›', `${what} 1 year later`)) + '</div>';
-  if (e.kind === 'break') return row('span', 'Move the break') + `<div class="evmove" role="group" aria-label="Length of the break"><span>Length</span>${btn('to', -1, '1 month shorter', `${what} 1 month shorter`)}${btn('to', 1, '1 month longer', `${what} 1 month longer`)}</div>`;
-  return row('at', 'Move');
+  if (e.kind === 'break') {
+    const c = res.inputs.career[stepAt(res.inputs, e)];
+    return row('span', `Move the break (${c ? `${fmtDate(c.from)} to ${fmtDate(c.to)}` : fmtDate(e.date)})`) + `<div class="evmove" role="group" aria-label="Length of the break"><span>Length</span>${btn('to', -1, '1 month shorter', `${what} 1 month shorter`)}${btn('to', 1, '1 month longer', `${what} 1 month longer`)}</div>`;
+  }
+  return row('at', `Move (now ${fmtDate(e.date)})`);
 }
 function openEvents(ks: number[], from: HTMLElement | null = null): void {
   if (!last) return;

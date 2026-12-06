@@ -6,14 +6,14 @@
 import { graphic, type ECharts } from 'echarts';
 import { isoOf, type RunResult } from '../../engine';
 import { edgeDay, moveEdges, type Edge } from '../eventMove';
-import { eventText, pointAt } from './netWorth';
+import { circled, eventText, pointAt } from './netWorth';
 import { FONT, palette } from './theme';
 
 export interface DragHandlers {
   /** Where an event would land with `edge` dropped on `iso`: the days to mark and a sentence. */
   preview(k: number, edge: Edge, iso: string): { days: number[]; text: string } | null;
-  /** Move event k so that `edge` lands on `iso`. */
-  commit(k: number, edge: Edge, iso: string): void;
+  /** Move event k so that `edge` lands on `iso`; false when it stays where it is. */
+  commit(k: number, edge: Edge, iso: string): boolean;
   /** A handle clicked without moving: open event k. */
   open(k: number): void;
 }
@@ -22,10 +22,9 @@ interface Grip { k: number; edge: Edge; idx: number; name: string }
 interface Rect { x: number; y: number; width: number; height: number }
 type El = InstanceType<typeof graphic.Group>;
 
-const W = 12, H = 20, GAP = 26;
-/** Hit targets: larger for fingers. */
+/** Pill size, hit target and the step between stacked handles: larger for fingers. */
 const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-let HIT_W = 32, HIT_H = 32;
+let W = 12, H = 20, HIT_W = 32, HIT_H = 36, GAP = 38;
 
 let cur: { chart: ECharts; res: RunResult; on: DragHandlers; layer: El | null; key: string; dragging: boolean } | null = null;
 
@@ -63,7 +62,7 @@ export function redrawGrips(): void {
   const { chart, res } = cur, rect = plotRect(chart), P = res.points;
   if (!rect || !P.length) return;
   const C = palette();
-  HIT_W = HIT_H = coarse() ? 44 : 32;
+  [W, H, HIT_W, HIT_H, GAP] = coarse() ? [16, 26, 44, 48, 50] : [12, 20, 32, 36, 38];
   const all = gripsOf(res).map(g => ({ ...g, x: xOf(chart, g.idx) }));
   // a break too narrow for three handles gets only the one that moves it whole (zoom in for its start and end)
   const narrow = new Set(all.filter(g => g.edge === 'from').filter(g => {
@@ -81,21 +80,25 @@ export function redrawGrips(): void {
   if (cur.layer) chart.getZr().remove(cur.layer);
   cur.key = key;
   const layer = new graphic.Group({ z: 100 } as object);
-  for (const g of withSlot) layer.add(grip(g, g.x, rect.y + rect.height - H / 2 - 6 - g.slot * GAP, rect));
+  for (const g of withSlot) layer.add(grip(g, g.x, rect.y + rect.height - H / 2 - 6 - g.slot * GAP, rect, g.slot > 0));
   onTop(layer, 100);
   chart.getZr().add(layer);
   cur.layer = layer;
 }
 
-function grip(g: Grip, x: number, y: number, rect: Rect): El {
-  const C = palette(), span = g.edge === 'span', w = span ? W + 8 : W;
-  const el = new graphic.Group({ x, y, draggable: true, cursor: span ? 'move' : 'ew-resize', z: 100 } as object);
-  // a larger, invisible target than the pill, for fingers
-  el.add(new graphic.Rect({ shape: { x: -HIT_W / 2, y: -HIT_H / 2, width: HIT_W, height: HIT_H }, style: { fill: 'rgba(0,0,0,0)' }, cursor: span ? 'move' : 'ew-resize' } as object));
+function grip(g: Grip, x: number, y: number, rect: Rect, stacked: boolean): El {
+  const C = palette(), span = g.edge === 'span', w = span ? W + 8 : W, cursor = span ? 'move' : 'ew-resize';
+  const el = new graphic.Group({ x, y, draggable: true, cursor, z: 100 } as object);
+  // a stacked handle has a thin leader down to the foot of its line
+  if (stacked) el.add(new graphic.Line({ shape: { x1: 0, y1: H / 2, x2: 0, y2: rect.y + rect.height - y }, style: { stroke: C.ink, lineWidth: 1 }, silent: true } as object));
+  // a larger, invisible target than the pill, for fingers; it covers the number above the pill too
+  el.add(new graphic.Rect({ shape: { x: -HIT_W / 2, y: H / 2 - HIT_H, width: HIT_W, height: HIT_H }, style: { fill: 'rgba(0,0,0,0)' }, cursor } as object));
   el.add(new graphic.Rect({ shape: { x: -w / 2, y: -H / 2, width: w, height: H, r: 4 }, style: { fill: C.panel, stroke: C.ink, lineWidth: 1.5 }, silent: true } as object));
-  const bars = span ? [-4, 0, 4] : [-2, 2];
-  for (const dx of bars) el.add(new graphic.Line({ shape: { x1: dx, y1: -5, x2: dx, y2: 5 }, style: { stroke: C.ink, lineWidth: 1.25 }, silent: true } as object));
-  const tip = label(`${g.name}: drag to move`, 0, -H / 2 - 6, rect, x);
+  const bars = span ? [-4, 0, 4] : [-2, 2], bh = H / 4;
+  for (const dx of bars) el.add(new graphic.Line({ shape: { x1: dx, y1: -bh, x2: dx, y2: bh }, style: { stroke: C.ink, lineWidth: 1.25 }, silent: true } as object));
+  // the event's number, as on the lines and in the key
+  el.add(new graphic.Text({ style: { text: circled(g.k + 1), fill: C.ink, font: `600 12px ${FONT}`, align: 'center', verticalAlign: 'bottom' }, x: 0, y: -H / 2 - 1, silent: true } as object));
+  const tip = label(`${g.name}: drag to move`, 0, -H / 2 - 16, rect, x);
   tip.traverse(c => { (c as unknown as { z: number }).z = 102; });
   tip.hide();
   el.add(tip);
@@ -104,33 +107,49 @@ function grip(g: Grip, x: number, y: number, rect: Rect): El {
   el.on('mousemove', () => cur?.chart.dispatchAction({ type: 'hideTip' }));
   el.on('mouseout', () => tip.hide());
 
-  let guide: El | null = null, target = '';
+  let guide: El | null = null, target = '', cancelled = false, p0: [number, number] = [0, 0], p1: [number, number] = [0, 0];
   const startX = x, startY = y, n = cur!.res.points.length;
+  const at = (e: unknown): [number, number] => { const o = e as { offsetX?: number; offsetY?: number }; return [o.offsetX ?? 0, o.offsetY ?? 0]; };
   // the chart's tooltip is switched off while dragging: the guide's label says where the event lands
   const tipOn = (show: boolean) => { if (!cur) return; cur.chart.setOption({ tooltip: { show } }); if (!show) cur.chart.dispatchAction({ type: 'hideTip' }); };
-  el.on('dragstart', () => { if (!cur) return; cur.dragging = true; tip.hide(); target = ''; tipOn(false); });
-  el.on('drag', () => {
+  const clearGuide = () => { if (guide && cur) cur.chart.getZr().remove(guide); guide = null; };
+  // Escape puts the handle back and moves nothing
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !cur?.dragging) return;
+    cancelled = true; clearGuide(); el.x = startX; el.y = startY; cur.dragging = false; tipOn(true);
+    document.removeEventListener('keydown', onKey);
+  };
+  el.on('dragstart', e => {
     if (!cur) return;
+    cur.dragging = true; cancelled = false; tip.hide(); target = ''; p0 = p1 = at(e); tipOn(false);
+    document.addEventListener('keydown', onKey);
+  });
+  el.on('drag', e => {
+    if (!cur || cancelled) { el.x = startX; el.y = startY; return; }
+    p1 = at(e);
     el.y = startY; // horizontal only
     el.x = Math.max(rect.x, Math.min(rect.x + rect.width, el.x));
     const iso = cur.res.points[idxAt(cur.chart, el.x, n)].date;
     if (iso === target) return;
     target = iso;
-    if (guide) cur.chart.getZr().remove(guide);
+    clearGuide();
     const p = cur.on.preview(g.k, g.edge, iso);
     guide = p ? onTop(guideOf(cur.chart, cur.res, p.days, p.text, rect), 99) : null;
     if (guide) cur.chart.getZr().add(guide);
     cur.chart.dispatchAction({ type: 'hideTip' });
   });
   el.on('dragend', () => {
-    if (!cur) return;
+    document.removeEventListener('keydown', onKey);
+    if (!cur || cancelled) return;
     const c = cur;
-    if (guide) c.chart.getZr().remove(guide);
+    clearGuide();
     c.dragging = false;
     tipOn(true);
-    const moved = Math.abs(el.x - startX) > 3 && target;
     el.x = startX; el.y = startY;
-    if (moved) c.on.commit(g.k, g.edge, target); else c.on.open(g.k);
+    // a press that barely moved is a click: open the event. A swipe that moves nothing does nothing.
+    const still = Math.abs(p1[0] - p0[0]) < 4 && Math.abs(p1[1] - p0[1]) < 4;
+    if (target && Math.abs(p1[0] - p0[0]) >= 4 && c.on.commit(g.k, g.edge, target)) return;
+    if (still) c.on.open(g.k);
   });
   return el;
 }
@@ -146,7 +165,7 @@ function guideOf(chart: ECharts, res: RunResult, days: number[], text: string, r
   const C = palette(), g = new graphic.Group({ z: 99, silent: true } as object);
   const xs = days.map(d => xOf(chart, pointAt(res.points, isoOf(d)))).filter(Number.isFinite);
   for (const x of xs) g.add(new graphic.Line({ shape: { x1: x, y1: rect.y, x2: x, y2: rect.y + rect.height }, style: { stroke: C.ink, lineWidth: 2, lineDash: [6, 4] }, silent: true } as object));
-  if (xs.length === 2) g.add(new graphic.Rect({ shape: { x: Math.min(...xs), y: rect.y, width: Math.abs(xs[1] - xs[0]), height: rect.height }, style: { fill: C.ink, opacity: 0.08 }, silent: true } as object));
+  if (xs.length === 2) g.add(new graphic.Rect({ shape: { x: Math.min(...xs), y: rect.y, width: Math.abs(xs[1] - xs[0]), height: rect.height }, style: { fill: C.ink, opacity: 0.14 }, silent: true } as object));
   g.add(label(text, xs[0] ?? rect.x, rect.y + 4, rect, 0, true));
   return g;
 }

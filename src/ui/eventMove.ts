@@ -15,6 +15,8 @@ export interface Moved {
   days: number[];
   /** Where the event now sits: "Buy Flat on 01.06.2031", "Retire at 62 (14.03.2058)". */
   text: string;
+  /** Just the when, for "… moved to …": "01.06.2031", "age 62 (14.03.2058)", "01.06.2030–01.01.2031". */
+  where: string;
 }
 
 const homeOf = (I: Inputs, e: PlanEvent) => I.homes.findIndex(h => h.name === e.name);
@@ -72,7 +74,8 @@ export function moveEvent(I: Inputs, e: PlanEvent, edge: Edge, day: number): Mov
     const a0 = ageOn(birth, day), near = day - birthday(birth, a0) <= birthday(birth, a0 + 1) - day ? a0 : a0 + 1;
     const a = clamp(near, Math.max(age.min, ageOn(birth, start) + 1), Math.min(age.max, ageOn(birth, hi)));
     out[age.key] = a;
-    return { inputs: out, day: birthday(birth, a), days: [birthday(birth, a)], text: `${age.label} at ${a} (${fmtDate(isoOf(birthday(birth, a)))})` };
+    const on = fmtDate(isoOf(birthday(birth, a)));
+    return { inputs: out, day: birthday(birth, a), days: [birthday(birth, a)], text: `${age.label} at ${a} (${on})`, where: `age ${a} (${on})` };
   }
   const k = e.kind === 'job' || e.kind === 'move' || e.kind === 'break' ? stepAt(I, e) : -1;
   switch (e.kind) {
@@ -84,28 +87,35 @@ export function moveEvent(I: Inputs, e: PlanEvent, edge: Edge, day: number): Mov
       else if (e.kind === 'sell') { d = clamp(day, Math.max(lo, bought + 1, Number.isFinite(refi) ? refi + 1 : lo), hi); h.sellDate = isoOf(d); }
       else { d = clamp(day, Math.max(lo, bought + 1), Math.min(hi, sold - 1)); h.refiDate = isoOf(d); }
       const verb = e.kind === 'buy' ? 'Buy' : e.kind === 'sell' ? 'Sell' : 'Refinance';
-      return { inputs: out, day: d, days: [d], text: `${verb} ${h.name} on ${fmtDate(isoOf(d))}` };
+      return { inputs: out, day: d, days: [d], text: `${verb} ${h.name} on ${fmtDate(isoOf(d))}`, where: fmtDate(isoOf(d)) };
     }
     case 'job': case 'move': {
       const d = clamp(day, lo, hi);
       out.career[k].from = isoOf(d);
-      return { inputs: out, day: d, days: [d], text: `${e.kind === 'move' ? `Move to ${e.name}` : `${e.name} starts`} on ${fmtDate(isoOf(d))}` };
+      return { inputs: out, day: d, days: [d], text: `${e.kind === 'move' ? `Move to ${e.name}` : `${e.name} starts`} on ${fmtDate(isoOf(d))}`, where: fmtDate(isoOf(d)) };
     }
     case 'break': {
       const c = out.career[k], from = dayOf(c.from), to = dayOf(c.to);
       let f = from, t = to;
       if (edge === 'from') f = clamp(day, lo, to - 1);
       else if (edge === 'to') t = clamp(day, from + 1, Math.max(hi, from + 1));
-      else { const shift = clamp(day - from, lo - from, Math.max(0, hi - to)); f = from + shift; t = to + shift; }
+      else {
+        // whole months, so a break from the 1st to the 1st stays on the 1st
+        const near = (x: number) => { const a = ymd(from), b = ymd(x); let n = (b.y - a.y) * 12 + b.m - a.m; if (Math.abs(addMonths(from, n + 1) - x) < Math.abs(addMonths(from, n) - x)) n++; if (Math.abs(addMonths(from, n - 1) - x) < Math.abs(addMonths(from, n) - x)) n--; return n; };
+        let n = near(day);
+        while (addMonths(from, n) < lo) n++;
+        while (n > 0 && addMonths(to, n) > Math.max(hi, to)) n--;
+        f = addMonths(from, n); t = addMonths(to, n);
+      }
       c.from = isoOf(f); c.to = isoOf(t);
       // the job you go back to after the break starts the day it ends
       if (t !== to) out.career.forEach((j, i) => { if (i !== k && j.kind === 'job' && j.from === I.career[k].to) j.from = isoOf(t); });
-      return { inputs: out, day: edge === 'to' ? t : f, days: [f, t], text: `${c.name}: ${fmtDate(isoOf(f))} to ${fmtDate(isoOf(t))}` };
+      return { inputs: out, day: edge === 'to' ? t : f, days: [f, t], text: `${c.name}: ${fmtDate(isoOf(f))} to ${fmtDate(isoOf(t))}`, where: `${fmtDate(isoOf(f))}–${fmtDate(isoOf(t))}` };
     }
     case 'child': {
       const d = clamp(day, lo, hi), i = childOf(I, e);
       out.children[i] = isoOf(d);
-      return { inputs: out, day: d, days: [d], text: `${e.name} born on ${fmtDate(isoOf(d))}` };
+      return { inputs: out, day: d, days: [d], text: `${e.name} born on ${fmtDate(isoOf(d))}`, where: fmtDate(isoOf(d)) };
     }
   }
   return null;

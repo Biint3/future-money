@@ -60,7 +60,8 @@ dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
 .evmove{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0}.evmove>span{font-size:14px;color:var(--mute);min-width:7.5em}
 .evmoved{margin:2px 0 6px}
 .evedit{margin:8px 0 0}.evnav{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.evnav #evClose{margin-left:auto}
-@media(max-width:600px){.evedit .btn,.evnav .btn,.evmove .btn{min-height:44px}}
+@media(max-width:600px){.evedit .btn,.evnav .btn,.evmove .btn{min-height:44px}.evmove>span{flex-basis:100%}}
+.evmoved .btn{margin-left:6px}
 .fhelp{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:var(--mute);line-height:1.4}
 .pngrow{margin:8px 0 0;text-align:right;font-size:14px;color:var(--mute)}.pngrow .btn.small{font-size:13px}
 .evtab caption{caption-side:top;text-align:left;padding:0}
@@ -235,9 +236,9 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <div class="zoombar" id="zoombar" role="group" aria-label="Years to show in the charts"></div>
     <div class="keys" id="keys1"></div>
     <div class="evkey" id="ev1" hidden></div>
-    <div class="fig"><div id="chart1" role="img" aria-label="Stacked area chart of net worth by account and age"></div></div>
     <p class="note evmoved" id="evMoved" role="status" hidden></p>
-    <div class="evinfo" id="evInfo" aria-live="polite" hidden></div>
+    <div class="fig"><div id="chart1" role="img" aria-label="Stacked area chart of net worth by account and age"></div></div>
+    <div class="evinfo" id="evInfo" hidden></div>
     <label class="cmpsel" id="cmpPick" hidden>Compare with a saved plan <select id="cmpSel"></select></label>
     <div id="cmpTable"></div>
   </div>

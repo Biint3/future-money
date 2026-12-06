@@ -82,12 +82,18 @@ describe('a break moves by its start, its end or as a whole', () => {
     expect([m.inputs.career[0].from, m.inputs.career[0].to]).toEqual(['2030-01-01', '2031-07-01']);
   });
 
-  it('dragging the whole break keeps its length (365 days)', () => {
+  it('dragging the whole break moves it by whole months, keeping its length', () => {
     const m = moveEvent(I, e, 'span', d('2034-01-01'))!;
     expect([m.inputs.career[0].from, m.inputs.career[0].to]).toEqual(['2034-01-01', '2035-01-01']);
-    // not before tomorrow: starts 7.12.2026, 365 days later is 7.12.2027
+    // not before tomorrow: the first 1st of a month after today
     const early = moveEvent(I, e, 'span', d('2020-01-01'))!;
-    expect([early.inputs.career[0].from, early.inputs.career[0].to]).toEqual(['2026-12-07', '2027-12-07']);
+    expect([early.inputs.career[0].from, early.inputs.career[0].to]).toEqual(['2027-01-01', '2028-01-01']);
+    // 18 months, moved a year earlier by the panel
+    const J = base({ career: [brk('2029-01-01', '2030-07-01')] });
+    const m2 = nudgeEvent(J, ev(J, 'break'), 'span', -12)!;
+    expect([m2.inputs.career[0].from, m2.inputs.career[0].to]).toEqual(['2028-01-01', '2029-07-01']);
+    expect(m2.where).toBe('01.01.2028–01.07.2029');
+    expect(nudgeEvent(J, ev(J, 'break'), 'to', 1)!.inputs.career[0].to).toBe('2030-08-01');
   });
 
   it('the job you go back to moves with the end of the break', () => {
@@ -106,6 +112,7 @@ describe('ages land on a birthday', () => {
     expect(m.inputs.retireAge).toBe(62);
     expect(isoOf(m.day)).toBe('2052-03-01');
     expect(m.text).toBe('Retire at 62 (01.03.2052)');
+    expect(m.where).toBe('age 62 (01.03.2052)');
     expect(moveEvent(I, ev(I, 'retire'), 'at', d('2051-05-01'))!.inputs.retireAge).toBe(61);
   });
 

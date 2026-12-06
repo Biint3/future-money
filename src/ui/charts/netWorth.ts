@@ -93,7 +93,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const cmpAt = new Map((cmp?.res.points ?? []).map(q => [q.date, q]));
   const ev = eventLines(res);
   const key = document.getElementById('ev1');
-  if (key) { key.innerHTML = ev.key ? `<span class="evhint">Events: click one to see what it does. Drag a handle at the foot of the chart to move it.</span>${ev.key}` : ''; key.hidden = !ev.key; }
+  if (key) { key.innerHTML = ev.key ? `<span class="evhint">Events: click one to see what it does or move it by a month or a year. You can also drag a handle at the foot of the chart.</span>${ev.key}` : ''; key.hidden = !ev.key; }
   lineEvents = ev.groups;
   // on a phone, lift every other label of lines that sit close together so the numbers don't overlap
   if (narrow) {
