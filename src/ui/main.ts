@@ -138,7 +138,7 @@ function renderMc(): void {
   const mcv: McView = { summary: mc, stale };
   const baseMc = baseLast ? mcCache.get(keyOf(S.base)) : undefined;
   const chance = baseMc && mc && !stale ? { cur: mc.pLasts, base: baseMc.summary.pLasts } : null;
-  renderSummary(last.res, last.ms, v, mcv, stopFor(), baseLast ? kpiDeltas(last, baseLast, S.real, d => v.money(d), chance) : undefined);
+  renderSummary(last.res, last.ms, v, mcv, stopFor(), baseLast ? kpiDeltas(last, baseLast, S.real, d => v.money(d), chance) : undefined, { id: `${S.scen.active}|${S.real}`, inputs: keyOf(last.res.inputs) });
   // phone bar: the verdict's figure once the markets are in, else net worth at retirement
   const k = byId('kpis').querySelectorAll('.kpi'), pick = mc && !stale ? k[1] : k[0];
   byId('pbFig').textContent = pick?.querySelector('b')?.textContent ?? '';
@@ -654,7 +654,7 @@ for (const k of ['', '2']) {
 byId('fields').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement | null;
   if (t && lockedControl(t)) { fillFields(); update(); return; }
-  if (t?.id && /^(f_|h\d+_|c\d+_|k\d+$)/.test(t.id) && readField(t)) { update(); keepFocusAfter(t); }
+  if (t?.id && /^(f_|h\d+_|c\d+_|pc\d+_|k\d+$)/.test(t.id) && readField(t)) { update(); keepFocusAfter(t); }
 });
 /**
  * Tab out of an input put back to the baseline's: the "Baseline ↺" chip it was moving to is gone, so

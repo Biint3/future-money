@@ -26,7 +26,7 @@ export function stepIgnored(I: Inputs, c: CareerStep, end: number): string | nul
   const start = dayOf(I.startDate), f = dayOf(c.from);
   if (!Number.isFinite(f)) return 'its date is not valid';
   if (f >= end) return 'it starts after the plan ends';
-  if (c.kind === 'job' && f < start) return 'it starts before today (today\'s job is set under Income)';
+  if (c.kind === 'job' && f < start) return 'it starts before today (today\'s job is set above)';
   if (c.kind === 'move' && f <= start) return 'it is not after today (the country you live in today is set at the top)';
   if (c.kind === 'move' && !c.country) return 'no country is chosen';
   if (c.kind === 'break') {
@@ -81,6 +81,18 @@ export function careerSegments(I: Inputs, end: number): Segment[] {
   }
   out.push(cur);
   return out;
+}
+
+/**
+ * The partner's work as inputs shaped like yours, for careerSegments and stepIgnored: their salary, raises and
+ * pension rates are today's job, their breaks and job changes the career. They have no moves of their own (the
+ * household lives where you do), so a country on a step is ignored.
+ */
+export function partnerWork(I: Inputs): Inputs {
+  return {
+    ...I, salary: I.partnerSalary, salaryGrowth: I.partnerGrowth, pensionOwn: I.partnerPensionOwn, pensionEmployer: I.partnerPensionEmployer,
+    career: (I.partnerCareer ?? []).map(c => (c.kind === 'move' ? { ...c, kind: 'break' as const, from: '', country: '' as const } : c.country ? { ...c, country: '' as const } : c)),
+  };
 }
 
 /** Where you live, from the start: the country today, then moves and job changes abroad, in date order. */

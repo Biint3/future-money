@@ -24,9 +24,9 @@ export interface ListChanges<T> { edit?: Record<string, Partial<T>>; add?: T[]; 
 /** Planned children (dates) added or left out. */
 export interface DateChanges { add?: string[]; remove?: string[] }
 
-export type ListKey = 'homes' | 'career';
+export type ListKey = 'homes' | 'career' | 'partnerCareer';
 export type ScalarKey = Exclude<keyof Inputs, ListKey | 'children'>;
-export type Changes = Partial<Pick<Inputs, ScalarKey>> & { homes?: ListChanges<Home>; career?: ListChanges<CareerStep>; children?: DateChanges };
+export type Changes = Partial<Pick<Inputs, ScalarKey>> & { homes?: ListChanges<Home>; career?: ListChanges<CareerStep>; partnerCareer?: ListChanges<CareerStep>; children?: DateChanges };
 
 /** One what-if: its name and what it changes from the baseline. */
 export interface Scenario { id: string; name: string; changes: Changes }
@@ -42,7 +42,7 @@ export interface ScenarioState {
 export const emptyScenarios = (): ScenarioState => ({ list: [], active: BASE, compare: [] });
 
 type Key = keyof Inputs;
-const SCALAR_KEYS = (Object.keys(DEFAULTS) as Key[]).filter((k): k is ScalarKey => k !== 'homes' && k !== 'career' && k !== 'children');
+const SCALAR_KEYS = (Object.keys(DEFAULTS) as Key[]).filter((k): k is ScalarKey => k !== 'homes' && k !== 'career' && k !== 'partnerCareer' && k !== 'children');
 
 /** Inputs that describe today, always the baseline's. The partner's only when the baseline has one (a scenario may add a partner). */
 /** Where you live today too: a scenario moves abroad with a move on a date. */
@@ -76,7 +76,7 @@ const field = (x: unknown, k: string) => (x as Record<string, unknown>)[k];
 
 /** A list's rules: fields of a baseline item a scenario cannot change, items it cannot leave out or add. */
 interface ListRule<T> { prefix: string; locked(item: T): readonly string[]; keep(item: T): boolean; addable(item: T): boolean; sanitize(raw: unknown, defaults?: T): T }
-const RULES: { homes: ListRule<Home>; career: ListRule<CareerStep> } = {
+const RULES: { homes: ListRule<Home>; career: ListRule<CareerStep>; partnerCareer: ListRule<CareerStep> } = {
   homes: {
     // you own what you own: a home owned today keeps its value and loans, and cannot be left out or added
     prefix: 'h',
@@ -86,6 +86,7 @@ const RULES: { homes: ListRule<Home>; career: ListRule<CareerStep> } = {
     sanitize: (raw, d) => sanitizeHome(raw, undefined, d),
   },
   career: { prefix: 'c', locked: () => ['id'], keep: () => false, addable: () => true, sanitize: (raw, d) => sanitizeCareerStep(raw, d) },
+  partnerCareer: { prefix: 'p', locked: () => ['id'], keep: () => false, addable: () => true, sanitize: (raw, d) => sanitizeCareerStep(raw, d) },
 };
 
 function applyList<T extends Item>(base: T[], ch: ListChanges<T> | undefined, rule: ListRule<T>): T[] {
@@ -160,6 +161,7 @@ export function applyScenario(base: Inputs, s: Scenario | undefined): Inputs {
   for (const k of SCALAR_KEYS) if (k in c && !shared.has(k)) (out as unknown as Record<Key, unknown>)[k] = clone(c[k]);
   out.homes = applyList(base.homes, c.homes, RULES.homes);
   out.career = applyList(base.career, c.career, RULES.career);
+  out.partnerCareer = applyList(base.partnerCareer ?? [], c.partnerCareer, RULES.partnerCareer);
   out.children = applyChildren(base, c.children);
   return out;
 }
@@ -170,9 +172,11 @@ export function diffInputs(base: Inputs, edited: Inputs): Changes {
   for (const k of SCALAR_KEYS) if (k in edited && !shared.has(k) && !deepEqual(base[k], edited[k])) (out as Record<string, unknown>)[k] = clone(edited[k]);
   const homes = diffList(base.homes, edited.homes ?? base.homes, RULES.homes);
   const career = diffList(base.career, edited.career ?? base.career, RULES.career);
+  const pCareer = diffList(base.partnerCareer ?? [], edited.partnerCareer ?? base.partnerCareer ?? [], RULES.partnerCareer);
   const children = diffChildren(base, edited.children ?? base.children);
   if (homes) out.homes = homes;
   if (career) out.career = career;
+  if (pCareer) out.partnerCareer = pCareer;
   if (children) out.children = children;
   return out;
 }
@@ -212,7 +216,7 @@ export function changeCount(base: Inputs, s: Scenario): number {
   const items = (list: ListKey) => (I[list] as Item[]).reduce((n, x) => { const c = itemChanges(base, s, list, x.id); return n + (c.added ? 1 : c.fields.length); }, 0)
     + (removedItems(base, s, list) as Item[]).length;
   const kids = childChanges(base, s);
-  return changedKeys(base, s).length + items('homes') + items('career') + kids.add.length + kids.remove.length;
+  return changedKeys(base, s).length + items('homes') + items('career') + items('partnerCareer') + kids.add.length + kids.remove.length;
 }
 
 /** Market assumptions a scenario changes: shown as a warning, since the plans no longer face the same markets. */
@@ -307,7 +311,7 @@ export function scenarioFromPlan(st: ScenarioState, base: Inputs, id: string, na
     const b = baseItems.find(y => y.name === x.name);
     return { ...x, id: b?.id };
   });
-  return addScenario(st, id, name, BASE, diffInputs(base, { ...inputs, homes: match(inputs.homes, base.homes), career: match(inputs.career, base.career) }));
+  return addScenario(st, id, name, BASE, diffInputs(base, { ...inputs, homes: match(inputs.homes, base.homes), career: match(inputs.career, base.career), partnerCareer: match(inputs.partnerCareer ?? [], base.partnerCareer ?? []) }));
 }
 
 /** A name cut to NAME_MAX at a word boundary, with "…" when cut. */
@@ -458,8 +462,10 @@ export function sanitizeScenarios(raw: unknown, base: Inputs): ScenarioState {
     const clean = sanitizeInputs({ ...base, ...Object.fromEntries(keys.map(k => [k, c[k]])) }, base);
     const changes = Object.fromEntries(keys.map(k => [k, clean[k]])) as Changes;
     const homes = sanitizeList(c.homes, base.homes, RULES.homes), career = sanitizeList(c.career, base.career, RULES.career);
+    const pCareer = sanitizeList(c.partnerCareer, base.partnerCareer ?? [], RULES.partnerCareer);
     if (homes) changes.homes = homes;
     if (career) changes.career = career;
+    if (pCareer) changes.partnerCareer = pCareer;
     const kids = obj(c.children);
     if (kids) {
       const dates = (a: unknown) => (Array.isArray(a) ? a.filter(isoDate).slice(0, 12) : []);

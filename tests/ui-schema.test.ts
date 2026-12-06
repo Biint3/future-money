@@ -12,7 +12,7 @@ const keysOf = (I: Inputs) => crossChecks(I).map(i => i.keys);
 describe('field schema', () => {
   it('covers every input exactly once (tax system in the header, homes in their cards, the start date is today)', () => {
     const keys = FIELDS.map(f => f.key).sort();
-    const expected = (Object.keys(D) as (keyof Inputs)[]).filter(k => k !== 'taxSystem' && k !== 'homes' && k !== 'career' && k !== 'children' && k !== 'startDate').sort();
+    const expected = (Object.keys(D) as (keyof Inputs)[]).filter(k => k !== 'taxSystem' && k !== 'homes' && k !== 'career' && k !== 'partnerCareer' && k !== 'children' && k !== 'startDate').sort();
     expect(keys).toEqual(expected);
     expect(HOME_FIELDS.map(f => f.key).sort()).toEqual(Object.keys(HOME_DEFAULTS).sort());
   });

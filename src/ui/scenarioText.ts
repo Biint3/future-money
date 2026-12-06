@@ -26,7 +26,7 @@ export type Revert = { kind: 'input'; key: ScalarKey } | { kind: 'item'; list: L
 /** One line of "what this scenario changes": "Retirement age: 65 → 60". */
 export interface ChangeLine { text: string; revert: Revert }
 
-const itemName = (list: ListKey, x: { name?: string; kind?: string }) => x.name || (list === 'homes' ? 'Home' : 'Work change');
+const itemName = (list: ListKey, x: { name?: string; kind?: string }) => (list === 'partnerCareer' ? `Partner: ${x.name || 'work change'}` : x.name || (list === 'homes' ? 'Home' : 'Work change'));
 
 /** Every change a scenario makes, in form order: plain inputs, then homes, work changes and children. */
 export function changeLines(base: Inputs, s: Scenario, cur: Currency): ChangeLine[] {
@@ -36,12 +36,12 @@ export function changeLines(base: Inputs, s: Scenario, cur: Currency): ChangeLin
     if (!f) continue;
     out.push({ text: `${labelOf(f, I)}: ${valueText(f, base[k], cur, r)} → ${valueText(f, I[k], cur, r)}`, revert: { kind: 'input', key: k } });
   }
-  for (const list of ['homes', 'career'] as const) {
+  for (const list of ['homes', 'career', 'partnerCareer'] as const) {
     const fields = (list === 'homes' ? HOME_FIELD_BY_KEY : CAREER_FIELD_BY_KEY) as Map<string, Field<unknown>>;
-    for (const x of I[list] as { id?: string; name?: string }[]) {
+    for (const x of (I[list] ?? []) as { id?: string; name?: string }[]) {
       const c = itemChanges(base, s, list, x.id);
       if (c.added) { out.push({ text: `${itemName(list, x)}: added`, revert: { kind: 'item', list, id: x.id! } }); continue; }
-      const b = (base[list] as { id?: string }[]).find(y => y.id === x.id) as Record<string, unknown>;
+      const b = ((base[list] ?? []) as { id?: string }[]).find(y => y.id === x.id) as Record<string, unknown>;
       for (const k of c.fields) {
         const f = fields.get(k);
         if (!f) continue;

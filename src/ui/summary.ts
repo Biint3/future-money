@@ -52,14 +52,89 @@ export interface MiniFacts {
   atRetire: string; retireAge: number; retired: boolean; chance: string | null; endAge: number; ageNow: number;
   fi: number | null; million: number | null; stop: number | null | undefined; debtFree: number | null; hasDebt: boolean;
 }
-export function miniItems(f: MiniFacts): string[] {
-  const out = [f.retired ? `<b>${esc(f.atRetire)}</b> this year` : `<b>${esc(f.atRetire)}</b> at ${f.retireAge}`];
-  if (f.chance) out.push(`<b>${esc(f.chance)}</b> lasts to ${f.endAge}`);
-  out.push(f.million === null ? `1 M€ <b>not by ${f.endAge}</b>` : f.million <= f.ageNow ? '<b>Over 1 M€</b>' : `1 M€ at <b>${f.million}</b>`);
-  out.push(f.fi === null ? `FI <b>not by ${f.endAge}</b>` : `FI at <b>${f.fi}</b>`);
-  if (!f.retired && f.stop !== undefined) out.push(f.stop === null ? `<b>Runs short</b> before ${f.endAge}` : f.stop <= f.retireAge ? `Could stop at <b>${f.stop}</b>` : `Work to <b>${f.stop}</b>`);
-  if (f.hasDebt) out.push(f.debtFree === null ? `Debt-free <b>after ${f.endAge}</b>` : `Debt-free at <b>${f.debtFree}</b>`);
+export type MiniKey = 'atRetire' | 'chance' | 'million' | 'fi' | 'stop' | 'debtFree';
+/** One tile: a short label over a big figure. */
+export interface MiniItem { key: MiniKey; label: string; value: string; title?: string }
+export function miniItems(f: MiniFacts): MiniItem[] {
+  const out: MiniItem[] = [{ key: 'atRetire', label: f.retired ? 'Net worth this year' : `Net worth at ${f.retireAge}`, value: f.atRetire }];
+  if (f.chance) out.push({ key: 'chance', label: `Lasts to ${f.endAge}`, value: f.chance, title: `Chance your money lasts to ${f.endAge}, in simulated markets` });
+  out.push(f.million === null ? { key: 'million', label: '1 M€', value: `not by ${f.endAge}` } : f.million <= f.ageNow ? { key: 'million', label: '1 M€', value: 'reached' } : { key: 'million', label: '1 M€ at', value: String(f.million) });
+  const fiTitle = 'Financial independence: investments alone pay your costs';
+  out.push(f.fi === null ? { key: 'fi', label: 'FI', value: `not by ${f.endAge}`, title: fiTitle } : { key: 'fi', label: 'FI at', value: String(f.fi), title: fiTitle });
+  if (!f.retired && f.stop !== undefined) {
+    out.push(f.stop === null ? { key: 'stop', label: 'Runs short', value: `before ${f.endAge}` }
+      : f.stop <= f.retireAge ? { key: 'stop', label: 'Could stop at', value: String(f.stop), title: 'The earliest age you could stop working and still have the money last' }
+      : { key: 'stop', label: 'Work to', value: String(f.stop), title: 'Work until this age for the money to last' });
+  }
+  if (f.hasDebt) out.push(f.debtFree === null ? { key: 'debtFree', label: 'Debt-free', value: `after ${f.endAge}` } : { key: 'debtFree', label: 'Debt-free at', value: String(f.debtFree) });
   return out;
+}
+
+/** The strip's figures as numbers (DKK, in the view's basis), to compare before and after an edit. null: not reached; undefined: not known yet. */
+export interface MiniNums { atRetire: number; chance: number | null | undefined; million: number | null; fi: number | null; stop: number | null | undefined; debtFree: number | null }
+export interface MiniChange { text: string; better: boolean | null }
+
+/**
+ * What an edit changed in the strip: each figure against the one before the edit, as the change in the figure itself,
+ * with whether that is better. Net worth when it moves by at least 0,5% (and 1.000 kr); the chance by whole percentage
+ * points; ages by whole years, sooner (−) being better. A milestone newly reached or lost says so.
+ */
+export function miniChanges(before: MiniNums, now: MiniNums, money: (dkk: number) => string): Partial<Record<MiniKey, MiniChange>> {
+  const out: Partial<Record<MiniKey, MiniChange>> = {};
+  const d = now.atRetire - before.atRetire;
+  if (Math.abs(d) >= Math.max(1000, Math.abs(before.atRetire) * 0.005)) out.atRetire = { text: `${d > 0 ? '+' : '−'}${money(Math.abs(d))}`, better: d > 0 };
+  if (typeof before.chance === 'number' && typeof now.chance === 'number') {
+    const p = Math.round(now.chance * 100) - Math.round(before.chance * 100);
+    if (p) out.chance = { text: `${p > 0 ? '+' : '−'}${Math.abs(p)} pt${Math.abs(p) === 1 ? '' : 's'}`, better: p > 0 };
+  }
+  const age = (a: number | null | undefined, b: number | null | undefined, gained: string, lost: string): MiniChange | undefined => {
+    if (a === undefined || b === undefined || a === b) return undefined;
+    if (a === null) return { text: gained, better: true };
+    if (b === null) return { text: lost, better: false };
+    // the change in the age itself: −2 yrs is two years sooner, which is better
+    const y = b - a, n = Math.abs(y);
+    return { text: `${y < 0 ? '−' : '+'}${n} yr${n === 1 ? '' : 's'}`, better: y < 0 };
+  };
+  const set = (k: MiniKey, c: MiniChange | undefined) => { if (c) out[k] = c; };
+  set('million', age(before.million, now.million, 'reached', 'lost'));
+  set('fi', age(before.fi, now.fi, 'reached', 'lost'));
+  set('stop', age(before.stop, now.stop, 'now lasts', 'runs short'));
+  set('debtFree', age(before.debtFree, now.debtFree, 'paid off', 'not paid off'));
+  return out;
+}
+
+/**
+ * Which figures the strip compares with: those of the inputs before the last edit. A new plan shown (a scenario, or
+ * today's money against nominal) starts over; the same inputs again (the markets finishing) keep the reference and
+ * fill in what was not known. A figure still being worked out when you edit keeps the one known before.
+ */
+export interface MiniTrack { ref: MiniNums | null; last: { plan: string; inputs: string; nums: MiniNums } | null }
+export function trackMini(st: MiniTrack, plan: string, inputs: string, nums: MiniNums): MiniTrack {
+  if (!st.last || st.last.plan !== plan) return { ref: null, last: { plan, inputs, nums } };
+  if (st.last.inputs === inputs) return { ref: st.ref, last: { plan, inputs, nums } };
+  const p = st.last.nums;
+  const ref: MiniNums = { ...p, chance: p.chance ?? st.ref?.chance, stop: p.stop === undefined ? st.ref?.stop : p.stop };
+  return { ref, last: { plan, inputs, nums } };
+}
+
+let miniState: MiniTrack = { ref: null, last: null };
+let miniShown = '';
+
+function renderMini(f: MiniFacts, nums: MiniNums, plan: string | undefined, inputs: string, v: View): void {
+  const el = document.getElementById('miniK');
+  if (!el) return;
+  if (plan !== undefined) miniState = trackMini(miniState, plan, inputs, nums);
+  const ch = plan !== undefined && miniState.ref ? miniChanges(miniState.ref, nums, d => v.money(d)) : {};
+  const sig = JSON.stringify(ch);
+  // a highlight when the changes are new (an edit), not when the same ones are drawn again (markets finishing)
+  const fresh = sig !== miniShown && sig !== '{}';
+  miniShown = sig;
+  el.innerHTML = miniItems(f).map(it => {
+    const c = ch[it.key];
+    const how = c?.better === true ? 'better' : c?.better === false ? 'worse' : '';
+    const chip = c ? `<em class="md${c.better === true ? ' pos' : c.better === false ? ' loss' : ''}" title="${how ? `${how[0].toUpperCase()}${how.slice(1)} since` : 'Since'} your last change">${esc(c.text)}<span class="sr"> since your last change${how ? `, ${how}` : ''}</span></em>` : '';
+    return `<span class="mk${c && fresh ? ' flash' : ''}${c ? ' moved' : ''}"${it.title ? ` title="${esc(it.title)}"` : ''}><small>${esc(it.label)}</small><span class="mv"><b>${esc(it.value)}</b>${chip}</span></span>`;
+  }).join('');
 }
 
 export function setHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined): void {
@@ -71,7 +146,9 @@ export function setHeadline(res: RunResult, ms: Milestones, stop: number | null 
 const deltaHtml = (d: Delta | null | undefined) => (!d ? '' : `<span class="kd${d.better === true ? ' pos' : d.better === false ? ' loss' : ''}">${esc(d.text).replace(/^([▲▼]) /, '<span aria-hidden="true">$1 </span>')}${d.better === null ? '' : `<span class="sr"> (${d.better ? 'better' : 'worse'})</span>`}</span>`);
 
 /** `deltas`: in a scenario, each KPI against the baseline (scenarioText.kpiDeltas). */
-export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McView, stop?: number | null, deltas?: (Delta | null)[]): void {
+/** `plan`: which plan is shown and how (scenario, today's money or nominal), `inputs` its inputs as a key: the strip
+ * shows what an edit changed while the plan stays the same. */
+export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McView, stop?: number | null, deltas?: (Delta | null)[], plan?: { id: string; inputs: string }): void {
   const Y = res.years, I = res.inputs, s = mc.summary, stale = !s || mc.stale;
   const ageNow = Math.floor(res.points[0]?.age ?? Y[0].age);
   const retired = I.retireAge <= ageNow;
@@ -98,9 +175,11 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
     millionKpi(ms, s, mc.stale, v.real, I.endAge),
     [ms.debtFree ? `Age ${ms.debtFree}` : (Y.some(r => r.debt > 1) ? `After ${I.endAge}` : 'No loans'), 'Debt-free', 'kpi'],
   ];
-  const mini = document.getElementById('miniK');
-  if (mini) mini.innerHTML = miniItems({ atRetire: atRet, retireAge: I.retireAge, retired, chance: s && !mc.stale ? fmtPct(s.pLasts) : null, endAge: I.endAge, ageNow,
-    fi: ms.fiAge, million: ms.millionEur, stop, debtFree: ms.debtFree, hasDebt: Y.some(r => r.debt > 1) }).map(x => `<span>${x}</span>`).join('');
+  const hasDebt = Y.some(r => r.debt > 1), fresh = !!s && !mc.stale;
+  renderMini({ atRetire: atRet, retireAge: I.retireAge, retired, chance: fresh ? fmtPct(s!.pLasts) : null, endAge: I.endAge, ageNow,
+    fi: ms.fiAge, million: ms.millionEur, stop, debtFree: ms.debtFree, hasDebt },
+  { atRetire: v.basis(ret, ret.netWorth), chance: fresh ? s!.pLasts : undefined, million: ms.millionEur, fi: ms.fiAge, stop: retired ? null : stop, debtFree: hasDebt ? ms.debtFree : null },
+  plan?.id, plan?.inputs ?? '', v);
   byId('kpis').innerHTML = kp.map(([b, t, c], i) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(t)}</span>${deltaHtml(deltas?.[i])}</div>`).join('');
 
   const al: string[] = [];

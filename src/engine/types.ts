@@ -68,6 +68,8 @@ export interface Inputs {
   partnerPensionOwn: number; partnerPensionEmployer: number; partnerRetireAge: number;
   /** Their pension savings today, and their state pension per month (today's money) from the state pension age. */
   partnerPension: number; partnerStatePension: number;
+  /** The partner's breaks and job changes (no moves: the household lives where you do). */
+  partnerCareer: CareerStep[];
   /** Married (Denmark): the aktieindkomst threshold is shared (doubled) and each of you can have an ASK. */
   married: boolean;
   /** Children's dates of birth (ISO; a future date is a planned child). Their costs run from birth to 18. */
@@ -466,7 +468,7 @@ export interface Point {
 
 export interface PlanEvent {
   date: string; age: number;
-  kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi' | 'payout' | 'take53' | 'state' | 'esPension' | 'child' | 'partner' | 'together';
+  kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi' | 'payout' | 'take53' | 'state' | 'esPension' | 'child' | 'partner' | 'together' | 'pbreak' | 'pjob';
   name: string;
   /**
    * What happened that day, DKK nominal. buy: price, cashOut (deposit and costs), loans. sell: net (after
