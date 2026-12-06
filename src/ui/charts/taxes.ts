@@ -1,0 +1,54 @@
+// Chart 6: taxes by type per year, with a read-out of today's average and marginal rate.
+import type { ECharts } from 'echarts';
+import type { Inputs, RunResult, YearRow } from '../../engine';
+import { axisFmt, esc, fmtDecimal, type View } from '../format';
+import { taxToday } from '../taxview';
+import { dataZoom, zoomSpan } from '../zoom';
+import { FONT, ageAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
+
+type Kind = [string, (r: YearRow) => number];
+const kinds = (dk: boolean): Kind[] => [
+  ['Income tax', r => r.incomeTax - r.am],
+  [dk ? 'AM-bidrag (labour market contribution)' : 'Social contributions', r => r.am],
+  ['Property taxes', r => r.propTax],
+  ['Tax on investments', r => r.shareTax + r.askTax],
+  ['Tax on pension returns', r => r.palTax],
+];
+
+export function taxKeys(I: Inputs): string {
+  return kinds(I.taxSystem === 'dk').map(([n], i) => `<span><i style="background:var(--u${i + 1})"></i>${esc(n)}</span>`).join('');
+}
+
+const pc = (x: number) => `${fmtDecimal(x * 100, 1)}%`;
+
+/** "Today: 31,2% of your salary goes in income tax, and 40,4% of a raise. 126.000 kr more salary reaches mellemskat." */
+export function taxLine(I: Inputs, v: View): string {
+  if (I.salary <= 0) return '';
+  const t = taxToday(I);
+  const b = t.next[0];
+  return `Today: <b>${pc(t.avg)}</b> of your salary goes in income tax${I.taxSystem === 'dk' ? ' and AM-bidrag' : ''}, and <b>${pc(t.marginal)}</b> of a raise (marginal rate, after your own pension contribution).${
+    b ? ` ${esc(v.money(b.gapSalary))} more salary a year reaches ${esc(b.name)} (${esc(v.money(b.threshold))} of personal income after AM-bidrag).` : I.taxSystem === 'dk' ? ' Your salary is already in the top brackets.' : ''}`;
+}
+
+export function renderTaxes(chart: ECharts, res: RunResult, v: View): void {
+  const Y = res.years, C = palette(), K = kinds(res.inputs.taxSystem === 'dk');
+  const narrow = chart.getDom().clientWidth < 520;
+  const years = Y.map(r => r.year), span = zoomSpan(years);
+  const opt: Option = {
+    animationDuration: 500, textStyle: { fontFamily: FONT },
+    grid: { left: 56, right: 16, top: 16, bottom: span <= 15 ? 50 : 36 },
+    dataZoom: dataZoom(C, years, false, false, narrow),
+    tooltip: {
+      ...tooltipBase(C, v), axisPointer: { type: 'shadow' },
+      formatter: (ps: unknown) => {
+        const items = tipItems(ps), r = Y[items[0].dataIndex];
+        const tot = items.reduce((s, p) => s + p.value, 0);
+        return `<b>Age ${r.age} · ${r.year}</b><br>` + items.filter(p => Math.abs(p.value) > 0.5).map(p => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`).join('<br>') + `<br>Total: <b>${v.money(tot * v.rate)}</b>`;
+      },
+    },
+    xAxis: ageAxis(C, Y.map(r => r.age), narrow, true, years, span),
+    yAxis: moneyAxis(C, axisFmt),
+    series: K.map(([n, fn], i) => ({ name: n, type: 'bar' as const, stack: 't', barCategoryGap: '18%', itemStyle: { color: C.u[i], borderColor: C.bg, borderWidth: narrow ? 0 : 1 }, data: Y.map(r => v.dispFlow(r, fn(r))) })),
+  };
+  chart.setOption(opt, true);
+}
