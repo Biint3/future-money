@@ -39,7 +39,7 @@ import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
 import { earliestStop, guardrailLine } from './stopWork';
 import { chartPng, pngName } from './png';
-import { editTarget, eventInfo, stepAt } from './eventInfo';
+import { editTarget, eventInfo, partnerStepAt, stepAt } from './eventInfo';
 import { renderWaterfall, waterfallKeys } from './charts/waterfall';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
@@ -517,8 +517,8 @@ function moveRows(res: E.RunResult, e: E.PlanEvent, k: number): string {
   const row = (edge: Edge, title: string) => `<div class="evmove" role="group" aria-label="${esc(title)}"><span>${title}</span>`
     + (movesByAge(e) ? btn(edge, -12, '‹ 1 year earlier', `${what} 1 year earlier`) + btn(edge, 12, '1 year later ›', `${what} 1 year later`)
       : btn(edge, -12, '‹ 1 year', `${what} 1 year earlier`) + btn(edge, -1, '‹ 1 month', `${what} 1 month earlier`) + btn(edge, 1, '1 month ›', `${what} 1 month later`) + btn(edge, 12, '1 year ›', `${what} 1 year later`)) + '</div>';
-  if (e.kind === 'break') {
-    const c = res.inputs.career[stepAt(res.inputs, e)];
+  if (e.kind === 'break' || e.kind === 'pbreak') {
+    const c = e.kind === 'break' ? res.inputs.career[stepAt(res.inputs, e)] : res.inputs.partnerCareer[partnerStepAt(res.inputs, e)];
     return row('span', `Move the break (${c ? `${fmtDate(c.from)} to ${fmtDate(c.to)}` : fmtDate(e.date)})`) + `<div class="evmove" role="group" aria-label="Length of the break"><span>Length</span>${btn('to', -1, '1 month shorter', `${what} 1 month shorter`)}${btn('to', 1, '1 month longer', `${what} 1 month longer`)}</div>`;
   }
   return row('at', `Move (now ${fmtDate(e.date)})`);

@@ -21,7 +21,7 @@ function rulesLine(I: RunResult['inputs']): string {
 export interface McView { summary: McSummary | null; stale: boolean }
 
 /** The break or job change running at an age, for naming a cash gap. */
-const stepAt = (res: RunResult, age: number) => res.events.filter(e => (e.kind === 'break' || e.kind === 'buy') && e.age <= age + 1e-9 && e.age > age - 1.5).at(-1);
+const stepAt = (res: RunResult, age: number) => res.events.filter(e => (e.kind === 'break' || e.kind === 'pbreak' || e.kind === 'buy') && e.age <= age + 1e-9 && e.age > age - 1.5).at(-1);
 
 /** "Age 58" / "1 M€; 52 in good markets, 66 in bad" from the median path and the simulated markets. */
 export function millionKpi(ms: Milestones, s: McSummary | null, stale: boolean, real: boolean, endAge: number): [string, string, string] {
@@ -203,7 +203,7 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
   if (res.gap) {
     const g = res.gap, e = stepAt(res, g.age), m = Math.max(1, Math.round(g.months));
     const often = s && !mc.stale && Number.isFinite(s.pGap) ? ` It happens in ${fmtPct(s.pGap)} of simulated markets.` : '';
-    al.push(`Short of cash at age ${g.age}${e ? `, ${e.kind === 'buy' ? `after buying ${e.name}` : `during "${e.name}"`}` : ''}: up to ${v.money(g.worst)} for about ${m} month${m === 1 ? '' : 's'}, with no investments left to sell. The plan goes into overdraft until income catches up: save more beforehand, ${e?.kind === 'break' ? 'shorten the break' : 'buy later or borrow more'} or spend less.${often}`);
+    al.push(`Short of cash at age ${g.age}${e ? `, ${e.kind === 'buy' ? `after buying ${e.name}` : `during ${e.kind === 'pbreak' ? 'the partner\'s ' : ''}"${e.name}"`}` : ''}: up to ${v.money(g.worst)} for about ${m} month${m === 1 ? '' : 's'}, with no investments left to sell. The plan goes into overdraft until income catches up: save more beforehand, ${e?.kind === 'break' || e?.kind === 'pbreak' ? 'shorten the break' : 'buy later or borrow more'} or spend less.${often}`);
   }
   if (res.ranOutRetired !== null) al.push(`In retirement, cash and investments run out at age ${res.ranOutRetired}. Lower spending, retire later or save more.`);
   if (res.buyShortfall > 0 && !res.gap) al.push(`The home purchase in ${res.buyShortfallYear} needs ${v.money(res.buyShortfall)} more cash than you have, so the model goes into overdraft.`);

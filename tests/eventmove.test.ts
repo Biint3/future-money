@@ -146,3 +146,36 @@ describe('nudging from the event panel', () => {
     expect(isoOf(addMonths(d('2030-12-01'), 13))).toBe('2032-01-01');
   });
 });
+
+describe("the partner's breaks and job changes move like yours", () => {
+  const P = (partnerCareer: CareerStep[]) => base({
+    partner: true, partnerBirth: '1992-01-01', partnerSalary: 400_000, partnerRetireAge: 65, partnerFrom: '2000-01-01', partnerCareer,
+  });
+
+  it('a future break moves by its start, end or whole; a job change by its date', () => {
+    const I = P([brk('2030-01-01', '2031-01-01', 'Leave'), job('2031-01-01', 'Back')]);
+    const b = ev(I, 'pbreak'), j = ev(I, 'pjob');
+    expect(moveEdges(I, b)).toEqual(['from', 'to', 'span']);
+    expect(moveEdges(I, j)).toEqual(['at']);
+    expect(edgeDay(I, b, 'to')).toBe(d('2031-01-01'));
+    const m = moveEvent(I, j, 'at', d('2032-03-01'))!;
+    expect(m.inputs.partnerCareer[1].from).toBe('2032-03-01');
+    expect(m.inputs.career).toEqual([]);
+    expect(m.text).toBe('Partner: Back starts on 01.03.2032');
+  });
+
+  it('a longer break takes the job they go back to with it; yours stay', () => {
+    const I = P([brk('2030-01-01', '2031-01-01', 'Leave'), job('2031-01-01', 'Back')]);
+    const m = nudgeEvent(I, ev(I, 'pbreak'), 'to', 2)!;
+    expect(m.inputs.partnerCareer[0].to).toBe('2031-03-01');
+    expect(m.inputs.partnerCareer[1].from).toBe('2031-03-01');
+    const s = nudgeEvent(I, ev(I, 'pbreak'), 'span', 12)!;
+    expect([s.inputs.partnerCareer[0].from, s.inputs.partnerCareer[0].to]).toEqual(['2031-01-01', '2032-01-01']);
+  });
+
+  it('one that started before today does not move', () => {
+    const I = P([brk('2026-01-01', '2027-06-01', 'Leave')]);
+    const e = run(I).events.find(x => x.kind === 'pbreak');
+    if (e) expect(moveEdges(I, e)).toEqual([]);
+  });
+});

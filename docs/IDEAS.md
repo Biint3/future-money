@@ -41,8 +41,6 @@ source and written into `docs/RATES.md` when the idea is built.
   change how income and gains are split.
 - **A partner who lives or works in another country** (L). Today the household lives where you do; the partner's
   steps have no country of their own.
-- **Moving a partner's break or job change on the chart** (S). Their events show on the timeline and explain
-  themselves, but cannot be dragged yet (yours can).
 
 ## Denmark
 
