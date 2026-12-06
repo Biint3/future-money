@@ -627,14 +627,30 @@ taxSel.addEventListener('change', () => {
 const planChanged = () => { taxSel.value = S.inp.taxSystem; fillFields(); update(); };
 initScenarioBar(planChanged, goToChange);
 
+// the switches in the header and their copies in the compact strip at the top
 const setSeg = () => {
-  byId('curEUR').setAttribute('aria-pressed', String(S.cur === 'EUR')); byId('curDKK').setAttribute('aria-pressed', String(S.cur === 'DKK'));
-  byId('basisReal').setAttribute('aria-pressed', String(S.real)); byId('basisNom').setAttribute('aria-pressed', String(!S.real));
+  for (const k of ['', '2']) {
+    byId('curEUR' + k).setAttribute('aria-pressed', String(S.cur === 'EUR')); byId('curDKK' + k).setAttribute('aria-pressed', String(S.cur === 'DKK'));
+    byId('basisReal' + k).setAttribute('aria-pressed', String(S.real)); byId('basisNom' + k).setAttribute('aria-pressed', String(!S.real));
+  }
 };
-byId('curEUR').onclick = () => { S.cur = 'EUR'; setSeg(); fillFields(); renderCheckInForm(); save(); update(); };
-byId('curDKK').onclick = () => { S.cur = 'DKK'; setSeg(); fillFields(); renderCheckInForm(); save(); update(); };
-byId('basisReal').onclick = () => { S.real = true; setSeg(); save(); update(); };
-byId('basisNom').onclick = () => { S.real = false; setSeg(); save(); update(); };
+for (const k of ['', '2']) {
+  byId('curEUR' + k).onclick = () => { S.cur = 'EUR'; setSeg(); fillFields(); renderCheckInForm(); save(); update(); };
+  byId('curDKK' + k).onclick = () => { S.cur = 'DKK'; setSeg(); fillFields(); renderCheckInForm(); save(); update(); };
+  byId('basisReal' + k).onclick = () => { S.real = true; setSeg(); save(); update(); };
+  byId('basisNom' + k).onclick = () => { S.real = false; setSeg(); save(); update(); };
+}
+// the compact strip shows once the key figures have scrolled out of view
+{
+  const mini = byId('mini'), kpis = byId('kpis');
+  const show = (on: boolean) => {
+    if (mini.hidden === !on) return;
+    mini.hidden = !on;
+    document.documentElement.style.setProperty('--minih', on ? `${mini.offsetHeight}px` : '0px');
+  };
+  if (typeof IntersectionObserver === 'function') new IntersectionObserver(([e]) => show(!e.isIntersecting && e.boundingClientRect.top < 0)).observe(kpis);
+  window.addEventListener('resize', () => { if (!mini.hidden) document.documentElement.style.setProperty('--minih', `${mini.offsetHeight}px`); });
+}
 byId('fields').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement | null;
   if (t && lockedControl(t)) { fillFields(); update(); return; }
