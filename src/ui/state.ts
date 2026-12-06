@@ -2,7 +2,7 @@
 // (localStorage) and, when the page runs in Claude with a signed-in account, in that account (cloud.ts).
 import { DEFAULTS, todayIso, type Inputs } from '../engine';
 import { makeView, type Currency, type View } from './format';
-import { sanitizeInputs } from './schema';
+import { sanitizeInputs, withIds } from './schema';
 import { emptyScenarios, sanitizeScenarios, type ScenarioState } from './scenarios';
 import { emptyTrack, sanitizeTrack, type Track } from './tracking';
 
@@ -25,7 +25,7 @@ const HISTORY_MAX = 50;
 
 /** The plan always starts today: balances are entered as of today. */
 export const TODAY = todayIso();
-export const freshInputs = (): Inputs => ({ ...DEFAULTS, homes: DEFAULTS.homes.map(h => ({ ...h })), startDate: TODAY });
+export const freshInputs = (): Inputs => ({ ...DEFAULTS, homes: withIds(DEFAULTS.homes.map(h => ({ ...h })), 'h'), career: withIds(DEFAULTS.career.map(c => ({ ...c })), 'c'), startDate: TODAY });
 /** Valid inputs from anything, starting today. */
 export const inputsFrom = (raw: unknown): Inputs => sanitizeInputs({ ...(raw && typeof raw === 'object' ? raw : {}), startDate: TODAY }, freshInputs());
 

@@ -93,8 +93,8 @@ describe('sanitizing saved inputs', () => {
     expect(s.salary).toBe(700000);
     expect(s.homes).toHaveLength(2);
     // homes saved without a country are in the country you live in
-    expect(s.homes[0]).toEqual({ ...HOME_DEFAULTS, country: 'flat', name: 'Flat', price: 2e6 });
-    expect(s.homes[1]).toEqual({ ...HOME_DEFAULTS, country: 'flat', name: 'Home 2' });
+    expect(s.homes[0]).toEqual({ ...HOME_DEFAULTS, id: 'h1', country: 'flat', name: 'Flat', price: 2e6 });
+    expect(s.homes[1]).toEqual({ ...HOME_DEFAULTS, id: 'h2', country: 'flat', name: 'Home 2' });
     expect(s.retireAge).toBe(D.retireAge);
     expect(s.taxSystem).toBe('flat');
     expect('bogus' in s).toBe(false);
@@ -109,12 +109,21 @@ describe('sanitizing saved inputs', () => {
   });
   it('migrates the old single purchase', () => {
     const s = sanitizeInputs({ buy: true, buyYear: 2027, startYear: 2027, price: 2e6, downPct: 0.1 }, D);
-    expect(s.homes).toEqual([{ ...HOME_DEFAULTS, name: 'Home 1', buyDate: '2027-01-01', price: 2e6, downPct: 0.1 }]);
+    expect(s.homes).toEqual([{ ...HOME_DEFAULTS, id: 'h1', name: 'Home 1', buyDate: '2027-01-01', price: 2e6, downPct: 0.1 }]);
     expect(sanitizeInputs({ buy: false }, D).homes).toEqual([]);
   });
   it('returns defaults for garbage', () => {
-    expect(sanitizeInputs(null, D)).toEqual(D);
-    expect(sanitizeInputs('x', D)).toEqual(D);
+    // the defaults, with ids for their homes and work changes
+    const withIds = { ...D, homes: D.homes.map((h, i) => ({ ...h, id: `h${i + 1}` })), career: D.career.map((c, i) => ({ ...c, id: `c${i + 1}` })) };
+    expect(sanitizeInputs(null, D)).toEqual(withIds);
+    expect(sanitizeInputs('x', D)).toEqual(withIds);
+  });
+  it('gives every home and work change an id unique in its list, keeping valid ones', () => {
+    const s = sanitizeInputs({ homes: [{ name: 'A', id: 'h2' }, { name: 'B' }, { name: 'C', id: 'h2' }, { name: 'D', id: 'bad id!' }], career: [{ kind: 'job' }] }, D);
+    expect(s.homes.map(h => h.id)).toEqual(['h2', 'h1', 'h3', 'h4']);
+    expect(s.career.map(c => c.id)).toEqual(['c1']);
+    // the same saved inputs get the same ids
+    expect(sanitizeInputs({ homes: [{ name: 'A' }] }, D).homes[0].id).toBe(sanitizeInputs({ homes: [{ name: 'A' }] }, D).homes[0].id);
   });
 });
 

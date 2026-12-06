@@ -96,6 +96,8 @@ export interface Inputs {
  *   Then `growth` per year, and the job's own pension rates.
  */
 export interface CareerStep {
+  /** Stable id within the list, for scenarios (the app's own; the engine ignores it). */
+  id?: string;
   kind: 'break' | 'job' | 'move';
   name: string;
   from: string; to: string;
@@ -115,6 +117,8 @@ export type HomeUse = 'home' | 'holiday' | 'rental';
  * is financed by a down payment, a realkredit (mortgage credit) loan and a bank loan for the rest.
  */
 export interface Home {
+  /** Stable id within the list, for scenarios (the app's own; the engine ignores it). */
+  id?: string;
   name: string;
   /** Where the home is: its property taxes, buying costs and loans follow that country's rules. */
   country: TaxSystemId;

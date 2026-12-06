@@ -3,17 +3,18 @@ import { DEFAULTS, HOME_DEFAULTS, run, type Home, type Inputs } from '../src/eng
 import { sanitizeSaved } from '../src/ui/state';
 import {
   BASE, MAX_COMPARE, MAX_SCENARIOS, NAME_MAX, activeInputs, addScenario, applyScenario, changedKeys, commitEdit, copyName,
-  deleteScenario, diffInputs, emptyScenarios, homesWithToday, marketChanges, renameScenario, revertInput, sanitizeScenarios,
-  scenarioFromPlan, setActive, shownPlans, toggleCompare, uniqueName, type ScenarioState,
+  changeCount, childChanges, deleteScenario, diffInputs, emptyScenarios, itemChanges, marketChanges, removedItems, renameScenario,
+  revertChild, revertInput, revertItem, sanitizeScenarios, scenarioFromPlan, setActive, shownPlans, toggleCompare, uniqueName,
+  type Changes, type ScenarioState,
 } from '../src/ui/scenarios';
 
-const owned = (name: string, price: number, debt: number): Home => ({ ...HOME_DEFAULTS, name, ownedNow: true, price, mortgageDebt: debt, bankDebt: 0 });
-const later = (name: string, price: number): Home => ({ ...HOME_DEFAULTS, name, ownedNow: false, price, buyDate: '2030-06-01' });
+const owned = (id: string, name: string, price: number, debt: number): Home => ({ ...HOME_DEFAULTS, id, name, ownedNow: true, price, mortgageDebt: debt, bankDebt: 0 });
+const later = (id: string, name: string, price: number): Home => ({ ...HOME_DEFAULTS, id, name, ownedNow: false, price, buyDate: '2030-06-01' });
 const base = (): Inputs => ({
   ...DEFAULTS, startDate: '2026-12-06', cash: 100_000, ask: 50_000, retireAge: 65, living: 20_000,
-  homes: [owned('Flat', 3_000_000, 2_000_000)], children: ['2020-04-01'], career: [],
+  homes: [owned('h1', 'Flat', 3_000_000, 2_000_000), later('h2', 'House', 6_000_000)], children: ['2020-04-01', '2028-01-01'], career: [],
 });
-const st1 = (changes: Partial<Inputs>): ScenarioState => ({ list: [{ id: 's1', name: 'Retire at 60', changes }], active: 's1', compare: [] });
+const st1 = (changes: Changes): ScenarioState => ({ list: [{ id: 's1', name: 'Retire at 60', changes }], active: 's1', compare: [] });
 
 describe('a scenario is the baseline plus its changes', () => {
   it('runs with its changes and the baseline everywhere else', () => {
@@ -46,27 +47,39 @@ describe('a scenario is the baseline plus its changes', () => {
     expect([keep.partnerBirth, keep.partnerPension]).toEqual(['1993-03-03', 100_000]);
   });
 
-  it("homes owned today keep the baseline's value and loans; the scenario's future choices stay", () => {
-    // the scenario sells the flat in 2035 and buys a house; the baseline's flat is now worth 3,2 M with 1,9 M owed
-    const B = { ...base(), homes: [{ ...owned('Flat', 3_200_000, 1_900_000), appreciation: 0.02 }] };
-    const scen = [{ ...owned('Flat', 3_000_000, 2_000_000), sell: true, sellDate: '2035-01-01', appreciation: 0.03 }, later('House', 6_000_000)];
-    const I = applyScenario(B, { id: 'x', name: 'x', changes: { homes: scen } });
-    expect(I.homes.map(h => [h.name, h.price, h.mortgageDebt])).toEqual([['Flat', 3_200_000, 1_900_000], ['House', 6_000_000, 0]]);
-    expect([I.homes[0].sell, I.homes[0].sellDate, I.homes[0].appreciation]).toEqual([true, '2035-01-01', 0.03]);
+  it('a home is changed field by field: the baseline still reaches the fields the scenario left alone', () => {
+    const st = st1({ homes: { edit: { h2: { price: 8_000_000 } } } });
+    // the baseline moves the purchase to 2032: the scenario follows, with its own price
+    const B = { ...base(), homes: base().homes.map(h => (h.id === 'h2' ? { ...h, buyDate: '2032-01-01', price: 6_500_000 } : h)) };
+    const house = activeInputs(B, st).homes[1];
+    expect([house.buyDate, house.price]).toEqual(['2032-01-01', 8_000_000]);
+    expect(itemChanges(B, st.list[0], 'homes', 'h2')).toEqual({ added: false, fields: ['price'] });
+    expect(itemChanges(B, st.list[0], 'homes', 'h1')).toEqual({ added: false, fields: [] });
   });
 
-  it('a scenario cannot drop or invent a home owned today', () => {
-    const now = [owned('A', 1, 0), owned('B', 2, 0)];
-    // scenario lost B and invented C owned today: B comes back at the end, C goes
-    const out = homesWithToday([...now], [owned('A', 9, 9), later('New', 5)]);
-    expect(out.map(h => [h.name, h.price])).toEqual([['A', 1], ['New', 5], ['B', 2]]);
-    expect(homesWithToday([owned('A', 1, 0)], [owned('A', 1, 0), owned('C', 3, 0)]).map(h => h.name)).toEqual(['A']);
+  it("homes owned today keep the baseline's value and loans; their future (selling, costs) the scenario may change", () => {
+    const B = base();
+    const I = applyScenario(B, { id: 'x', name: 'x', changes: { homes: { edit: { h1: { price: 1, mortgageDebt: 1, ownedNow: false, sell: true, sellDate: '2035-01-01' } } } } });
+    expect([I.homes[0].price, I.homes[0].mortgageDebt, I.homes[0].ownedNow]).toEqual([3_000_000, 2_000_000, true]);
+    expect([I.homes[0].sell, I.homes[0].sellDate]).toEqual([true, '2035-01-01']);
   });
 
-  it("children already born come from the baseline, planned ones from the scenario", () => {
-    const B = base(); // born 2020-04-01; today 2026-12-06
-    const I = applyScenario(B, { id: 'x', name: 'x', changes: { children: ['2028-05-01'] } });
-    expect(I.children).toEqual(['2020-04-01', '2028-05-01']);
+  it('a scenario adds homes and leaves out planned ones, but not one owned today', () => {
+    const B = base();
+    const I = applyScenario(B, { id: 'x', name: 'x', changes: { homes: { remove: ['h1', 'h2'], add: [later('h3', 'Cabin', 2_000_000), owned('h4', 'Invented', 1, 0)] } } });
+    expect(I.homes.map(h => h.name)).toEqual(['Flat', 'Cabin']);
+    const s = { id: 'x', name: 'x', changes: { homes: { remove: ['h2'], add: [later('h3', 'Cabin', 2_000_000)] } } };
+    expect(removedItems(B, s, 'homes').map(h => h.name)).toEqual(['House']);
+    expect(itemChanges(B, s, 'homes', 'h3')).toEqual({ added: true, fields: [] });
+  });
+
+  it('children already born stay; planned ones can be added or left out', () => {
+    const B = base(); // born 2020-04-01, planned 2028-01-01; today 2026-12-06
+    const I = applyScenario(B, { id: 'x', name: 'x', changes: { children: { remove: ['2028-01-01', '2020-04-01'], add: ['2030-05-01', '2019-01-01'] } } });
+    expect(I.children).toEqual(['2020-04-01', '2030-05-01']);
+    // a baseline change to another planned child still reaches the scenario
+    const B2 = { ...B, children: [...B.children, '2033-03-03'] };
+    expect(applyScenario(B2, { id: 'x', name: 'x', changes: { children: { remove: ['2028-01-01'] } } }).children).toEqual(['2020-04-01', '2033-03-03']);
   });
 
   it('the plan it builds runs like any other', () => {
@@ -83,11 +96,36 @@ describe('editing a scenario keeps only what differs from the baseline', () => {
     expect(diffInputs(B, B)).toEqual({});
   });
 
-  it("changing only today's facts of a home owned today is no change; a future choice is", () => {
+  it('records per field which homes change, which are added and which left out', () => {
     const B = base();
-    expect(diffInputs(B, { ...B, homes: [{ ...B.homes[0], price: 1 }] })).toEqual({});
-    const sold = [{ ...B.homes[0], sell: true }];
-    expect(diffInputs(B, { ...B, homes: sold })).toEqual({ homes: sold });
+    const edited = { ...B, homes: [{ ...B.homes[0], price: 1, sell: true }, later('', 'Cabin', 2_000_000)] };
+    expect(diffInputs(B, edited)).toEqual({ homes: { edit: { h1: { sell: true } }, add: [{ ...later('', 'Cabin', 2_000_000), id: 'h3' }], remove: ['h2'] } });
+    expect(diffInputs(B, { ...B, homes: [{ ...B.homes[0], price: 1 }, B.homes[1]] })).toEqual({});
+  });
+
+  it('records planned children added and left out', () => {
+    const B = base();
+    expect(diffInputs(B, { ...B, children: ['2020-04-01', '2031-01-01'] })).toEqual({ children: { add: ['2031-01-01'], remove: ['2028-01-01'] } });
+    expect(diffInputs(B, { ...B, children: ['2028-01-01'] })).toEqual({}); // a child already born cannot be left out
+  });
+
+  it('counts each changed field, item and child', () => {
+    const B = base();
+    const s = { id: 'x', name: 'x', changes: { retireAge: 60, homes: { edit: { h2: { price: 1, buyDate: '2031-01-01' } }, add: [later('h3', 'Cabin', 1)] }, children: { remove: ['2028-01-01'] } } };
+    expect(changeCount(B, s)).toBe(5);
+    expect(childChanges(B, s)).toEqual({ add: [], remove: ['2028-01-01'] });
+  });
+
+  it('reverts one field of an item, a whole item, or a child', () => {
+    let st = st1({ homes: { edit: { h2: { price: 1, buyDate: '2031-01-01' } }, add: [later('h3', 'Cabin', 1)], remove: [] }, children: { remove: ['2028-01-01'], add: ['2031-01-01'] } });
+    st = revertItem(st, 's1', 'homes', 'h2', 'price');
+    expect(st.list[0].changes.homes!.edit).toEqual({ h2: { buyDate: '2031-01-01' } });
+    st = revertItem(st, 's1', 'homes', 'h2', 'buyDate');
+    expect(st.list[0].changes.homes!.edit).toEqual({});
+    st = revertItem(st, 's1', 'homes', 'h3');
+    expect(st.list[0].changes.homes!.add).toEqual([]);
+    st = revertChild(revertChild(st, 's1', '2028-01-01'), 's1', '2031-01-01');
+    expect(st.list[0].changes.children).toEqual({ remove: [], add: [] });
   });
 
   it('on the baseline an edit replaces the inputs; on a scenario it becomes its changes', () => {
@@ -211,6 +249,27 @@ describe('saved scenarios are checked on load', () => {
     expect(st.active).toBe(BASE);
     expect(st.compare).toEqual(['b', 'a']);
     expect(sanitizeScenarios(undefined, B)).toEqual(emptyScenarios());
+  });
+
+  it('checks list changes: unknown items, locked fields, bad values and the old whole-list form are dropped', () => {
+    const B = base();
+    const st = sanitizeScenarios({ list: [
+      { id: 'a', name: 'A', changes: { homes: { edit: { h1: { price: 1, sell: true }, h2: { downPct: 7, mortgagePct: 0.7, appreciation: 0.03 }, gone: { price: 1 } }, add: [{ name: 'Cabin', id: 'h1' }, { name: 'Mine', ownedNow: true }], remove: ['h1', 'h2', 'nope'] } } },
+      { id: 'b', name: 'B', changes: { homes: [later('h9', 'Old form', 1)], children: { add: ['2031-01-01', 'bad'], remove: ['2020-04-01'] } } },
+    ] }, B);
+    const a = st.list[0].changes.homes!;
+    // downPct 7 is out of bounds: it falls back to the baseline home's
+    expect(a.edit).toEqual({ h1: { sell: true }, h2: { downPct: B.homes[1].downPct, mortgagePct: 0.7, appreciation: 0.03 } });
+    expect(a.add!.map(h => [h.id, h.name])).toEqual([['h3', 'Cabin']]);
+    expect(a.remove).toEqual(['h2']);
+    expect(st.list[1].changes).toEqual({ children: { add: ['2031-01-01'] } });
+  });
+
+  it('a saved plan from before ids matches homes by name', () => {
+    const B = base();
+    const old = { ...B, homes: [{ ...B.homes[1], id: undefined, price: 7_000_000 }] };
+    const st = scenarioFromPlan(emptyScenarios(), B, 'p', 'Old plan', old)!;
+    expect(st.list[0].changes.homes).toEqual({ edit: { h2: { price: 7_000_000 } } });
   });
 
   it('a state saved before scenarios existed loads with none', () => {

@@ -62,7 +62,7 @@
 
 ## v5: scenarios (2026-12-06, in progress)
 A baseline and up to 8 what-ifs, each kept as the inputs it changes, compared up to 4 at a time. Design: the scenarios proposal canvas.
-1. ✅ **Core** (`src/ui/scenarios.ts`, `tests/scenarios.test.ts`): a scenario keeps only what differs from the baseline, so baseline changes reach it; today's facts (start date, birth dates, balances, value and loans of homes owned today, children already born) always come from the baseline. Saved in the browser, the Claude account and the export file; Undo covers scenarios; older saves load with none.
+1. ✅ **Core** (`src/ui/scenarios.ts`, `tests/scenarios.test.ts`): a scenario keeps only what differs from the baseline, so baseline changes reach it. Homes and work changes have stable ids (`h1`, `c1`, …) and are changed field by field, added or left out; planned children are added or left out. Today's facts (start date, birth dates, balances, value and loans of homes owned today, children already born) always come from the baseline. Saved in the browser, the Claude account and the export file; Undo covers scenarios; older saves load with none.
 2. Scenario bar and editing: sticky bar under the headline, "Baseline: x ↺" chips on changed inputs, locked fields for today, a warning when a scenario changes market assumptions.
 3. Compare: other plans as dashed lines on the net worth chart and a side-by-side table with differences; a full-width compare layout.
 4. Monte Carlo per scenario, the active one first.

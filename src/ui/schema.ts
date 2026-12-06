@@ -331,15 +331,44 @@ function sanitizeObject<T extends object>(src: Record<string, unknown>, fields: 
   return out;
 }
 
-export function sanitizeHome(raw: unknown, name = HOME_DEFAULTS.name): Home {
+const validId = (x: unknown): x is string => typeof x === 'string' && /^[\w-]{1,40}$/.test(x);
+const withId = <T extends { id?: string }>(out: T, src: Record<string, unknown>): T => (validId(src.id) ? { id: src.id, ...out } : out);
+
+/** A valid home from anything; invalid values fall back to `defaults` (a new home named `name`). */
+export function sanitizeHome(raw: unknown, name = HOME_DEFAULTS.name, defaults?: Home): Home {
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  return sanitizeObject(src, HOME_FIELDS, { ...HOME_DEFAULTS, name });
+  const { id: _, ...d } = defaults ?? { ...HOME_DEFAULTS, name };
+  return withId(sanitizeObject(src, HOME_FIELDS, d as Home), src);
 }
 
-export function sanitizeCareerStep(raw: unknown): CareerStep {
+/** A valid break, job change or move from anything; invalid values fall back to `defaults`. */
+export function sanitizeCareerStep(raw: unknown, defaults?: CareerStep): CareerStep {
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const kind = src.kind === 'job' || src.kind === 'move' ? src.kind : 'break';
-  return sanitizeObject(src, CAREER_FIELDS, { ...CAREER_DEFAULTS, name: NAMES[kind] });
+  const { id: _, ...d } = defaults ?? { ...CAREER_DEFAULTS, name: NAMES[kind] };
+  return withId(sanitizeObject(src, CAREER_FIELDS, d as CareerStep), src);
+}
+
+/** The first id `prefix1`, `prefix2`, … not in use. */
+export const freeId = (prefix: string, used: Iterable<string | undefined>): string => {
+  const u = new Set(used);
+  for (let k = 1; ; k++) if (!u.has(`${prefix}${k}`)) return `${prefix}${k}`;
+};
+
+/**
+ * Every home and work change gets an id unique in its list (scenarios refer to them). Missing or
+ * repeated ids are filled in order with h1, h2, … (c1, … for work changes), so the same saved
+ * inputs always get the same ids.
+ */
+export function withIds<T extends { id?: string }>(list: T[], prefix: string): T[] {
+  const seen = new Set<string>();
+  const kept = list.map(x => (x.id && !seen.has(x.id) ? (seen.add(x.id), x.id) : undefined));
+  return list.map((x, i) => {
+    if (kept[i]) return x.id === kept[i] ? x : { ...x, id: kept[i] };
+    const id = freeId(prefix, [...seen]);
+    seen.add(id);
+    return { ...x, id };
+  });
 }
 
 /**
@@ -349,9 +378,9 @@ export function sanitizeCareerStep(raw: unknown): CareerStep {
 export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Inputs {
   const src = migrateInputs((raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>);
   const out = sanitizeObject(src, FIELDS, defaults);
-  out.homes = Array.isArray(src.homes) ? src.homes.map((h, i) => sanitizeHome(h, `Home ${i + 1}`)) : defaults.homes.map(h => ({ ...h }));
+  out.homes = withIds(Array.isArray(src.homes) ? src.homes.map((h, i) => sanitizeHome(h, `Home ${i + 1}`)) : defaults.homes.map(h => ({ ...h })), 'h');
   out.children = Array.isArray(src.children) ? src.children.filter(isIsoDate).slice(0, 12) : [...defaults.children];
-  out.career = Array.isArray(src.career) ? src.career.slice(0, 20).map(sanitizeCareerStep) : defaults.career.map(c => ({ ...c }));
+  out.career = withIds(Array.isArray(src.career) ? src.career.slice(0, 20).map(c => sanitizeCareerStep(c)) : defaults.career.map(c => ({ ...c })), 'c');
   if (typeof src.taxSystem === 'string' && src.taxSystem in TAX_SYSTEM_NAMES) out.taxSystem = src.taxSystem as Inputs['taxSystem'];
   // homes saved before homes had a country are in the country you lived in
   if (Array.isArray(src.homes)) src.homes.forEach((h, i) => { if (!(h && typeof h === 'object' && 'country' in h)) out.homes[i].country = out.taxSystem; });
@@ -363,7 +392,7 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
 /** A new home for the "Add a home" button: bought on 1 January next year, named after its position. */
 export function newHome(I: Inputs): Home {
   const y = ymd(dayOf(I.startDate)).y;
-  return { ...HOME_DEFAULTS, country: I.taxSystem, name: `Home ${I.homes.length + 1}`, buyDate: `${y + 1}-01-01`, sellDate: `${y + 30}-01-01` };
+  return { ...HOME_DEFAULTS, id: freeId('h', I.homes.map(h => h.id)), country: I.taxSystem, name: `Home ${I.homes.length + 1}`, buyDate: `${y + 1}-01-01`, sellDate: `${y + 30}-01-01` };
 }
 
 const jan1 = (y: number) => `${y}-01-01`;
@@ -378,7 +407,7 @@ export function newCareerStep(I: Inputs, kind: CareerStep['kind']): CareerStep {
     const y0m = ymd(dayOf(I.startDate)).y, lastM = I.career.at(-1);
     const from = lastM ? plusYears(lastM.kind === 'break' ? lastM.to : lastM.from, 2) : jan1(y0m + 5);
     const to = COUNTRY_OPTIONS().map(([id]) => id).find(id => id !== I.taxSystem) as CareerStep['country'];
-    return { ...CAREER_DEFAULTS, kind, name: NAMES.move, from, to: plusYears(from, 1), country: to };
+    return { ...CAREER_DEFAULTS, id: freeId('c', I.career.map(c => c.id)), kind, name: NAMES.move, from, to: plusYears(from, 1), country: to };
   }
   const y0 = ymd(dayOf(I.startDate)).y, last = I.career.at(-1);
   const terms = { growth: I.salaryGrowth, pensionOwn: I.pensionOwn, pensionEmployer: I.pensionEmployer, salary: I.salary };
@@ -387,10 +416,10 @@ export function newCareerStep(I: Inputs, kind: CareerStep['kind']): CareerStep {
   const n = I.career.filter(c => c.kind === kind).length + 1;
   if (kind === 'job') {
     const from = last ? (last.kind === 'break' ? last.to : plusYears(last.from, 3)) : jan1(y0 + 3);
-    return { ...CAREER_DEFAULTS, ...terms, kind, name: n > 1 ? `Job ${n + 1}` : 'New job', from, to: plusYears(from, 1), salaryFrom: 'continue' };
+    return { ...CAREER_DEFAULTS, id: freeId('c', I.career.map(c => c.id)), ...terms, kind, name: n > 1 ? `Job ${n + 1}` : 'New job', from, to: plusYears(from, 1), salaryFrom: 'continue' };
   }
   const from = last ? plusYears(last.kind === 'break' ? last.to : last.from, 2) : jan1(y0 + 3);
-  return { ...CAREER_DEFAULTS, ...terms, kind, name: n > 1 ? `Break ${n}` : 'Sabbatical', from, to: plusYears(from, 1), after: 'continue' };
+  return { ...CAREER_DEFAULTS, id: freeId('c', I.career.map(c => c.id)), ...terms, kind, name: n > 1 ? `Break ${n}` : 'Sabbatical', from, to: plusYears(from, 1), after: 'continue' };
 }
 
 /**

@@ -54,3 +54,4 @@ Order:
 - 08:19 Headline is now the plan's milestones (1 M€ at, financially independent at, could stop working at); the 1 M€ age is back as a KPI with its age in good and bad markets.
 - 08:50 Scenarios step 1: scenarios kept as changes to the baseline, today's facts shared, saved with the plan (browser, account, export) and covered by Undo; no UI yet.
 - 09:20 Events move on the chart: drag the handle under an event line (dates snap to the 1st of a month, ages to a birthday; a break moves whole, or by its start and end when zoomed in); Move buttons in the event panel do the same from the keyboard.
+- 09:40 Scenarios: homes and work changes get stable ids; a scenario changes them field by field (and adds or leaves out items, and planned children), so baseline edits to the fields it left alone still reach it.
