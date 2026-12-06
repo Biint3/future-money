@@ -12,6 +12,8 @@ export interface Inputs {
   /** Date of birth, ISO. Ages are birthdays: you retire, draw pensions and end the plan by them. */
   birthDate: string;
   retireAge: number; endAge: number;
+  /** Net worth goal, DKK (in today's money when shown in today's money); 0: 1 M€. `goalAge`: the age to reach it by, 0: none. */
+  goal: number; goalAge: number;
   // income & pension: the job you have today
   salary: number; salaryGrowth: number;
   pensionOwn: number; pensionEmployer: number;

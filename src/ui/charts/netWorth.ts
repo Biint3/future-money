@@ -3,7 +3,7 @@
 import { DASHES, dashSwatch, solidSwatch } from './dashes';
 import type { ECharts } from 'echarts';
 import { careerSegments, dayOf, isoOf, planEnd, residence, type Milestones, type PlanEvent, type Point, type RunResult } from '../../engine';
-import { axisFmt, esc, fmtDate, type View } from '../format';
+import { axisFmt, esc, fmtDate, goalName, type View } from '../format';
 import { Z, dataZoom, pointYear, zoomSpan } from '../zoom';
 import { countryShort } from '../taxNames';
 import { FONT, monthAgeAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
@@ -121,7 +121,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   };
   const mk: { name: string; coord: [number, number] }[] = [];
   const mark = (name: string, age: number | null) => { const c = age === null ? null : yearEnd(age); if (c) mk.push({ name, coord: c }); };
-  mark('Financial independence', ms.fiAge); mark('1 M€', ms.millionEur);
+  mark('Financial independence', ms.fiAge); mark(goalName(res.inputs, v), ms.millionEur);
   { const c = ms.debtFree === null ? null : yearEnd(ms.debtFree); if (c && c[1] > 0) mk.push({ name: 'Debt-free', coord: c }); }
   const narrow = chart.getDom().clientWidth < 520, gridRight = narrow ? 16 : cmp.length ? 170 : 128;
   // labels above their dots, those near the right end ending at the dot; once the axes are laid out (below), a label

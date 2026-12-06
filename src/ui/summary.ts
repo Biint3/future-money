@@ -1,6 +1,6 @@
 // Headline, KPI row and alerts above the charts.
 import { isoOf, planEnd, residence, type McSummary, type Milestones, type RunResult } from '../engine';
-import { esc, fmtDate, fmtDecimal, fmtPct, type View } from './format';
+import { esc, fmtDate, fmtDecimal, fmtPct, goalName, type View } from './format';
 import { crossChecks } from './schema';
 import type { Delta } from './scenarioText';
 import { countryShort } from './taxNames';
@@ -23,14 +23,19 @@ export interface McView { summary: McSummary | null; stale: boolean }
 /** The break or job change running at an age, for naming a cash gap. */
 const stepAt = (res: RunResult, age: number) => res.events.filter(e => (e.kind === 'break' || e.kind === 'pbreak' || e.kind === 'buy') && e.age <= age + 1e-9 && e.age > age - 1.5).at(-1);
 
-/** "Age 58" / "1 M€; 52 in good markets, 66 in bad" from the median path and the simulated markets. */
-export function millionKpi(ms: Milestones, s: McSummary | null, stale: boolean, real: boolean, endAge: number): [string, string, string] {
+/**
+ * "Age 58" / "1 M€; 52 in good markets, 66 in bad" from the median path and the simulated markets. `goal`: its name
+ * ("1 M€" unless set) and the age to reach it by (0: none), which adds the chance of making it in time.
+ */
+export function millionKpi(ms: Milestones, s: McSummary | null, stale: boolean, real: boolean, endAge: number, goal: { name: string; age: number } = { name: '1 M€', age: 0 }): [string, string, string] {
   const big = ms.millionEur !== null ? `Age ${ms.millionEur}` : 'Not reached';
-  const m = s && !stale ? (real ? s.million.real : s.million.nominal) : null;
+  const fresh = !!s && !stale, m = fresh ? (real ? s!.million.real : s!.million.nominal) : null;
   const when = (a: number | null) => (a === null ? `after ${endAge}` : String(a));
-  const sub = !m || m[0] === null ? 'Net worth reaches 1 M€'
-    : ms.millionEur !== null ? `Net worth reaches 1 M€; ${when(m[0])} in good markets, ${when(m[2])} in bad`
-    : `Net worth reaches 1 M€ only in good markets, by ${m[0]}`;
+  const what = `Net worth reaches ${goal.name}`;
+  let sub = !m || m[0] === null ? what
+    : ms.millionEur !== null ? `${what}; ${when(m[0])} in good markets, ${when(m[2])} in bad`
+    : `${what} only in good markets, by ${m[0]}`;
+  if (goal.age > 0) sub += fresh && s!.pGoal ? `; ${fmtPct(real ? s!.pGoal.real : s!.pGoal.nominal)} chance by ${goal.age}` : `; goal: by ${goal.age}`;
   return [big, sub, 'kpi'];
 }
 
@@ -39,9 +44,9 @@ export function millionKpi(ms: Milestones, s: McSummary | null, stale: boolean, 
  * reaching 1 M€. While the stop age is worked out (undefined), or once retired, financial independence (investments
  * alone pay the costs) stands in for it: side by side the two read as a contradiction, so the KPI below keeps it.
  */
-export function milestoneHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined): string {
+export function milestoneHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined, goal = '1 M€'): string {
   const I = res.inputs, ageNow = Math.floor(res.points[0]?.age ?? res.years[0].age);
-  const million = ms.millionEur !== null ? (ms.millionEur <= ageNow ? 'Over 1 M€ already' : `1 M€ at ${ms.millionEur}`) : `1 M€ not reached by ${I.endAge}`;
+  const million = ms.millionEur !== null ? (ms.millionEur <= ageNow ? `Over ${goal} already` : `${goal} at ${ms.millionEur}`) : `${goal} not reached by ${I.endAge}`;
   if (I.retireAge > ageNow && stop !== undefined) {
     return [stop === null ? `Money runs short before ${I.endAge}` : stop <= I.retireAge ? `Could stop working at ${stop}` : `Work until ${stop} for the money to last`, million].join(' · ');
   }
@@ -51,6 +56,8 @@ export function milestoneHeadline(res: RunResult, ms: Milestones, stop: number |
 export interface MiniFacts {
   atRetire: string; retireAge: number; retired: boolean; chance: string | null; endAge: number; ageNow: number;
   fi: number | null; million: number | null; stop: number | null | undefined; debtFree: number | null; hasDebt: boolean;
+  /** The goal's name, "1 M€" unless set. */
+  goal?: string;
 }
 export type MiniKey = 'atRetire' | 'chance' | 'million' | 'fi' | 'stop' | 'debtFree';
 /** One tile: a short label over a big figure. */
@@ -58,7 +65,8 @@ export interface MiniItem { key: MiniKey; label: string; value: string; title?: 
 export function miniItems(f: MiniFacts): MiniItem[] {
   const out: MiniItem[] = [{ key: 'atRetire', label: f.retired ? 'Net worth this year' : `Net worth at ${f.retireAge}`, value: f.atRetire }];
   if (f.chance) out.push({ key: 'chance', label: `Lasts to ${f.endAge}`, value: f.chance, title: `Chance your money lasts to ${f.endAge}, in simulated markets` });
-  out.push(f.million === null ? { key: 'million', label: '1 M€', value: `not by ${f.endAge}` } : f.million <= f.ageNow ? { key: 'million', label: '1 M€', value: 'reached' } : { key: 'million', label: '1 M€ at', value: String(f.million) });
+  const g = f.goal ?? '1 M€';
+  out.push(f.million === null ? { key: 'million', label: g, value: `not by ${f.endAge}` } : f.million <= f.ageNow ? { key: 'million', label: g, value: 'reached' } : { key: 'million', label: `${g} at`, value: String(f.million) });
   const fiTitle = 'Financial independence: investments alone pay your costs';
   out.push(f.fi === null ? { key: 'fi', label: 'FI', value: `not by ${f.endAge}`, title: fiTitle } : { key: 'fi', label: 'FI at', value: String(f.fi), title: fiTitle });
   if (!f.retired && f.stop !== undefined) {
@@ -154,9 +162,9 @@ function renderMini(f: MiniFacts, nums: MiniNums, plan: string | undefined, inpu
   }
 }
 
-export function setHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined): void {
+export function setHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined, goal?: string): void {
   // one unit per milestone, so a line never breaks inside one (on a phone: one per line)
-  byId('headline').innerHTML = milestoneHeadline(res, ms, stop).split('\u2002·\u2002').map(x => `<span class="hm">${esc(x)}</span>`).join(' ');
+  byId('headline').innerHTML = milestoneHeadline(res, ms, stop, goal).split('\u2002·\u2002').map(x => `<span class="hm">${esc(x)}</span>`).join(' ');
 }
 
 /** A KPI's comparison with the baseline, under its label. */
@@ -171,7 +179,8 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
   const retired = I.retireAge <= ageNow;
   const ret = retired ? Y[0] : Y.find(r => r.age === I.retireAge) || Y[Y.length - 1];
   const atRet = v.money(v.basis(ret, ret.netWorth));
-  setHeadline(res, ms, stop);
+  const goal = goalName(I, v);
+  setHeadline(res, ms, stop, goal);
   byId('subline').textContent = [
     retired ? `${atRet} at the end of this year` : `${atRet} when you retire at ${I.retireAge}`,
     v.basisLabel === "today's money" ? "today's money" : 'nominal',
@@ -189,12 +198,12 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
     [v.money(ms.atRetire), retired ? 'Net worth at the end of this year' : `Net worth when you retire at ${I.retireAge}`, 'kpi'],
     [s ? fmtPct(s.pLasts) : '…', `Chance your money lasts ${retired ? '' : 'from retirement '}to ${I.endAge} (${(s?.runs ?? 1000).toLocaleString('da-DK')} markets)`, cls],
     [fiTxt, fiSub, 'kpi'],
-    millionKpi(ms, s, mc.stale, v.real, I.endAge),
+    millionKpi(ms, s, mc.stale, v.real, I.endAge, { name: goal, age: I.goalAge ?? 0 }),
     [ms.debtFree ? `Age ${ms.debtFree}` : (Y.some(r => r.debt > 1) ? `After ${I.endAge}` : 'No loans'), 'Debt-free', 'kpi'],
   ];
   const hasDebt = Y.some(r => r.debt > 1), fresh = !!s && !mc.stale;
   renderMini({ atRetire: atRet, retireAge: I.retireAge, retired, chance: fresh ? fmtPct(s!.pLasts) : null, endAge: I.endAge, ageNow,
-    fi: ms.fiAge, million: ms.millionEur, stop, debtFree: ms.debtFree, hasDebt },
+    fi: ms.fiAge, million: ms.millionEur, stop, debtFree: ms.debtFree, hasDebt, goal },
   { atRetire: v.basis(ret, ret.netWorth), chance: fresh ? s!.pLasts : undefined, million: ms.millionEur, fi: ms.fiAge, stop: retired ? null : stop, debtFree: hasDebt ? ms.debtFree : null },
   plan?.id, plan?.inputs ?? '', v);
   byId('kpis').innerHTML = kp.map(([b, t, c], i) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(t)}</span>${deltaHtml(deltas?.[i])}</div>`).join('');
