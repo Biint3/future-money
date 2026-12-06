@@ -29,7 +29,7 @@ export const DK: TaxSystem = {
     const mellem = mRate * Math.max(0, mBase - R.mellemGr * f);
     const top = R.top * Math.max(0, mBase - R.topGr * f);
     const toptop = R.toptop * Math.max(0, mBase - R.toptopGr * f);
-    const nedslag = nki < 0 ? R.negKapNedslag * Math.min(-nki, R.negKapLimit) : 0;
+    const nedslag = nki < 0 ? R.negKapNedslag * Math.min(-nki, R.negKapLimit * (c.spouses ? 2 : 1)) : 0;
     const state = Math.max(0, bund + mellem + top + toptop - nedslag);
     return { total: am + kommune + state, am, kommune, state, pi };
   },

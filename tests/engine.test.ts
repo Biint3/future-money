@@ -28,6 +28,14 @@ describe('Danish income tax 2026', () => {
     const b = DK.incomeTax(ctx({ salary: 600000, nki: -50000 }));
     expect(a.total - b.total).toBeCloseTo(50000 * (0.2339 + 0.08), 0);
   });
+  it('gives spouses the extra 8% on up to 100,000 kr of their pooled negative capital income', () => {
+    const a = DK.incomeTax(ctx({ salary: 600000, nki: -50000 }));
+    const one = DK.incomeTax(ctx({ salary: 600000, nki: -150000 }));
+    const two = DK.incomeTax({ ...ctx({ salary: 600000, nki: -150000 }), spouses: true });
+    // the next 100,000 kr: kommune only alone; kommune + 8% on half of it married
+    expect(a.total - one.total).toBeCloseTo(100000 * 0.2339, 0);
+    expect(a.total - two.total).toBeCloseTo(100000 * 0.2339 + 50000 * 0.08, 0);
+  });
   it('taxes share income 27/42 around the progression limit', () => {
     expect(DK.shareIncomeTax(DK_2026.aktieGr, 1)).toBeCloseTo(DK_2026.aktieGr * 0.27, 6);
     expect(DK.shareIncomeTax(DK_2026.aktieGr + 1000, 1)).toBeCloseTo(DK_2026.aktieGr * 0.27 + 420, 6);

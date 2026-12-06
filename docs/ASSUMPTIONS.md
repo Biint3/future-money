@@ -54,6 +54,8 @@ file is the checklist for keeping them current. Last full review: **2026-12-06**
 | D13b | Worked out from the price (80% of it, as if the public valuation matched the price) unless the sales prospectus amounts are entered (`evsYear`, `grundYear`); entered amounts then move with the home's value. Public valuations are often well below the price, so the worked-out taxes run high | Choice | `simulate.ts` setCosts | 2026-12-06 | — |
 | D14 | Child benefit bands and income cut | Law | `rates-2026.ts` `childBenefit` | 2026-12-05 | Each autumn |
 | D15 | Kommuneskat default 23,39% (input) | Unverified | `defaults.ts` | 2026-12-05 | Each autumn |
+| D16 | Rentefradrag: loan interest and bidrag are negative capital income, worth the kommune (and kirke) rate plus an 8% nedslag on the first 50.000 kr a year (not indexed); married couples pool their capital income and get the 8% on up to 100.000 kr (PSL § 11). A partner's own capital income is counted as yours | Law (excerpt) + Choice | `tax/dk/index.ts` (nedslag, `spouses`) | 2026-12-06 | Each autumn |
+| D16b | The tax the interest saved (`interestRelief`) is the year's tax worked out again without the interest; it is split between homes by their interest and counted in a sold home's profit or loss | Choice | `simulate.ts`, `ui/homeResult.ts` | 2026-12-06 | — |
 
 ## Spain
 

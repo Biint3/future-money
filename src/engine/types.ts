@@ -224,6 +224,11 @@ export interface IncomeTaxContext {
   pensionGain?: number;
   /** Tax another country (Denmark) charged on `income` that is also in this country's general base: credited. */
   foreignTax?: { tax: number; income: number };
+  /**
+   * Married, with the partner's capital income counted in `nki` (Denmark: spouses pool their net capital income,
+   * so the extra relief on negative capital income covers 100,000 kr in place of 50,000, PSL § 11, stk. 2).
+   */
+  spouses?: boolean;
   kommune: number; kirke: number;
   f: number;               // threshold indexation factor vs. the rates' base year
 }
@@ -307,6 +312,8 @@ export interface HomeYear {
   salePrice: number; saleCost: number; taxableGain: number;
   /** Refinancing costs paid this year. */
   refi: number;
+  /** The income tax the interest and bidrag on this home saved this year (Denmark: rentefradrag; 0 where not deductible). */
+  interestRelief: number;
   /** Cash and investments just before the purchase, after any sale the same day. */
   liquidBefore: number;
   /** Bought or sold during this year. */
@@ -361,7 +368,9 @@ export interface YearRow {
   /** Of incomeTax: Denmark's tax on Danish pensions while you live in Spain (no treaty; Spain credits it). */
   dkSourceTax: number;
   /** Rent + all owned homes' running costs, property taxes, interest, bidrag and repayments. */
-  housing: number; interestPaid: number; principalPaid: number; rentPaid: number;
+  housing: number; interestPaid: number; principalPaid: number;
+  /** The income tax the year's loan interest saved (its share of each home is `homes[i].interestRelief`). */
+  interestRelief: number; rentPaid: number;
   /** Rent received from let homes. */
   rentalIncome: number;
   living: number; invested: number; withdrawn: number; purchaseCash: number;

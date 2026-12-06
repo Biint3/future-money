@@ -15,7 +15,7 @@ Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold
 | AM-bidrag | 8% | themis.dk |
 | Beskæftigelsesfradrag | 12.75%, max 63,300 kr | BDO; dinero.dk |
 | Jobfradrag | 4.5% above 235,200 kr, max 3,100 kr | dinero.dk; Ældre Sagen |
-| Negative capital income | municipal rate + 8% on the first 50,000 kr (≈33% / 25%) | themis.dk; dinero.dk |
+| Negative capital income | municipal rate + 8% on the first 50,000 kr (≈33% / 25%); married couples pool their net capital income, 8% on up to 100,000 kr | themis.dk; dinero.dk; personskatteloven § 11 |
 | Aktieindkomst | 27% up to 79,400 kr, 42% above | themis.dk; financer.dk |
 | Aktiesparekonto | 17% on yearly gains; cap 174,200 kr (2026) | skat.dk, "Aktiesparekonto" |
 | ASK cap 2027–2029 | 257,300 / 334,300 / 514,600 kr (2027 level); from 2028 measured on deposits | Dansk Erhverv and Nordnet, Nov 2026 agreement, **pending legislation** |
