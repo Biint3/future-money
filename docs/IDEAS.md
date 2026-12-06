@@ -85,7 +85,6 @@ source and written into `docs/RATES.md` when the idea is built.
 - **What an edit changed, in more places** (S): the strip at the top now shows each figure's change after an edit;
   the same chips could sit on the main key figures while they are on screen, with a way to compare with any earlier
   version of the plan (the undo history already has them).
-- **PDF summary** (M): one page with the key figures, the net worth chart and the assumptions.
 - **Installable app with offline use** (PWA) (M).
 - **Linked scenarios** (L): a scenario built on another that keeps following it (design notes in `docs/ROADMAP.md`).
 - **Kontoro** (`docs/KONTORO.md`): Kontoro's export button, then a Connect popup on plan.kontoro.app, then spending as a

@@ -36,6 +36,7 @@ import { renderTornado, tornadoKeys } from './charts/tornado';
 import { sensitivity } from './sensitivity';
 import { assignSlots, rerunFrom, sideBySide, type DiffRow, type SidePlan } from './compare';
 import { insightText, insights, type Insight } from './insights';
+import { summaryHtml, summaryRows } from './printSummary';
 import { waterfall } from './waterfall';
 import { earliestStop, guardrailLine } from './stopWork';
 import { chartPng, pngName } from './png';
@@ -786,6 +787,46 @@ async function saveFile(name: string, data: string | Blob, type: string, say: (m
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   say(`Saved ${name}.`);
 }
+// ---- print or save as PDF: one page with the key figures, the net worth chart and the assumptions ----
+/** The net worth chart drawn again off screen at a fixed size, in the light theme and without animation, as a picture. */
+function chartPicture(): string {
+  if (!last) return '';
+  const root = document.documentElement, was = root.dataset.theme;
+  root.dataset.theme = 'light';
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:400px';
+  document.body.appendChild(box);
+  let url = '';
+  try {
+    const ch = echarts.init(box);
+    renderNetWorth(ch, last.res, last.ms, view(), wrapperShort(S.inp), [], S.scen.list.length ? activeName() : 'This plan');
+    const opt = ch.getOption() as echarts.EChartsOption;
+    ch.clear(); ch.setOption({ ...opt, animation: false });
+    url = ch.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff', excludeComponents: ['dataZoom', 'toolbox', 'graphic'] });
+    ch.dispose();
+  } catch { url = ''; }
+  box.remove();
+  if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was;
+  return url;
+}
+function buildPrint(): void {
+  if (!last) return;
+  const v = view();
+  byId('printSum').innerHTML = summaryHtml({
+    plan: S.scen.list.length ? activeName() : 'Your plan', today: fmtDate(S.inp.startDate),
+    headline: [...byId('headline').querySelectorAll('.hm')].map(x => x.textContent).join(' · ') || byId('headline').textContent || '',
+    subline: byId('subline').textContent ?? '',
+    kpis: [...byId('kpis').children].map(k => [k.querySelector('b')?.textContent ?? '', k.querySelector('span')?.textContent ?? '']),
+    chart: chartPicture(), chartTitle: `Net worth by account, ${v.basisLabel}`, legend: netWorthKeys(wrapperShort(S.inp)),
+    events: [...byId('ev1').querySelectorAll('[data-ev]')].map(b => (b.textContent ?? '').replace('›', '').trim()),
+    rows: summaryRows(S.inp, S.cur),
+    note: "A planning model, not financial advice: it simplifies the tax rules and cannot know everything about your situation. Amounts in " + (S.cur === 'EUR' ? '€' : 'DKK') + ', ' + v.basisLabel + '. Made with plan.kontoro.app.',
+  });
+}
+let printing = false;
+addEventListener('beforeprint', () => { if (!printing) buildPrint(); });
+byId('printBtn').onclick = () => { buildPrint(); printing = true; try { print(); } finally { printing = false; } };
+
 byId('exportBtn').onclick = () => {
   const today = new Date().toISOString().slice(0, 10);
   void saveFile(backupName(today), backupText(savedPart(), today), 'application/json', ioMsg);
