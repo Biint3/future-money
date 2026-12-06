@@ -51,6 +51,7 @@ file is the checklist for keeping them current. Last full review: **2026-12-06**
 | D11 | Exit tax on shares ≥ 100.000 kr, deferred interest-free (henstand) by default | Law | `tax/dk/exitDeferral.ts` | 2026-12-05 | Yearly |
 | D12 | ASK closed on moving abroad (value moves to the investment account) | Choice (the law lets you keep it; Spain would then tax it like any account) | `simulate.ts` move | 2026-12-06 | — |
 | D13 | Ejendomsværdiskat and grundskyld after the 2024 reform; grundskyld promille is an input | Law | `tax/dk/rates-2026.ts` | 2026-12-05 | Each autumn |
+| D13b | Worked out from the price (80% of it, as if the public valuation matched the price) unless the sales prospectus amounts are entered (`evsYear`, `grundYear`); entered amounts then move with the home's value. Public valuations are often well below the price, so the worked-out taxes run high | Choice | `simulate.ts` setCosts | 2026-12-06 | — |
 | D14 | Child benefit bands and income cut | Law | `rates-2026.ts` `childBenefit` | 2026-12-05 | Each autumn |
 | D15 | Kommuneskat default 23,39% (input) | Unverified | `defaults.ts` | 2026-12-05 | Each autumn |
 

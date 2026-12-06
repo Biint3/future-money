@@ -278,6 +278,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const setCosts = (s: HomeState) => {
       const h = s.h, pt = sys(h.country).propertyTax(s.value, s.value * h.landShare, h.grundPromille, f, h.use, year);
       s.evs = pt.evs; s.grund = pt.grund;
+      // amounts from a sales prospectus (Danish public valuations), moving with the home's value from today's price
+      const k = h.price > 0 ? s.value / h.price : 1;
+      if (h.country === 'dk' && h.evsYear > 0 && h.use !== 'rental') s.evs = h.evsYear * k;
+      if (h.country === 'dk' && h.grundYear > 0) s.grund = h.grundYear * k;
       s.running = (h.ownerCosts * 12 + h.utilities * 12) * pi + s.value * h.maintenance;
       s.rent = h.use === 'rental' ? h.rentIncome * 12 * pi : 0;
     };

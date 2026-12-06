@@ -35,7 +35,8 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
     return parts.length ? parts.join('\u2002·\u2002') : 'No loans';
   }
   if (id === 'running') {
-    const pt = T.propertyTax(h.price, h.price * h.landShare, h.grundPromille, 1, h.use);
+    const calc = T.propertyTax(h.price, h.price * h.landShare, h.grundPromille, 1, h.use), dkk = h.country === 'dk';
+    const pt = { evs: dkk && h.evsYear > 0 && h.use !== 'rental' ? h.evsYear : calc.evs, grund: dkk && h.grundYear > 0 ? h.grundYear : calc.grund };
     const maint = h.price * h.maintenance / 12, monthly = h.ownerCosts + h.utilities + maint + (pt.evs + pt.grund) / 12;
     // to the euro or krone, so the parts match the fields and add up to the total
     const m = (x: number) => `${Math.round(x / unitRate(S.cur, S.inp.eurDkk)).toLocaleString('da-DK')} ${unitSymbol(S.cur)}`;

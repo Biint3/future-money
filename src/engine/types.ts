@@ -185,6 +185,11 @@ export interface Home {
   ownerCosts: number; utilities: number; maintenance: number;
   /** Land share of the value, and the municipality's grundskyld (land tax) promille. */
   landShare: number; grundPromille: number;
+  /**
+   * Denmark: the first year's ejendomsværdiskat and grundskyld as a sales prospectus gives them (DKK a year,
+   * today's prices), from the public valuations; 0 works them out from the price. They then follow the value.
+   */
+  evsYear: number; grundYear: number;
   /** Buying costs besides tinglysning (lawyer, fees), today's money. */
   otherClosing: number;
   /** Selling: on sellDate (ISO), paying sellCostPct of the value (estate agent, fees). */
