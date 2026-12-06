@@ -1,7 +1,7 @@
 // Moving a timeline event: dragged on the net worth chart or nudged from the event panel. Which input
 // an event moves, and the rules for where it can land. Pure (no DOM), unit-tested.
 import { ageOn, birthday, dayFrom, dayOf, isoOf, planEnd, ymd, type Inputs, type PlanEvent } from '../engine';
-import { stepAt } from './eventInfo';
+import { partnerStepAt, stepAt } from './eventInfo';
 import { fmtDate } from './format';
 
 /** 'at': the event's date. A break moves by its first day ('from'), its return to work ('to') or as a whole ('span'). */
@@ -18,6 +18,11 @@ export interface Moved {
   /** Just the when, for "… moved to …": "01.06.2031", "age 62 (14.03.2058)", "01.06.2030–01.01.2031". */
   where: string;
 }
+
+/** Yours or the partner's work changes, and which one an event is. */
+const stepOf = (I: Inputs, e: PlanEvent): { list: 'career' | 'partnerCareer'; k: number } =>
+  e.kind === 'pbreak' || e.kind === 'pjob' ? { list: 'partnerCareer', k: partnerStepAt(I, e) } : { list: 'career', k: stepAt(I, e) };
+const stepFor = (I: Inputs, e: PlanEvent) => { const s = stepOf(I, e); return (I[s.list] ?? [])[s.k]; };
 
 const homeOf = (I: Inputs, e: PlanEvent) => I.homes.findIndex(h => h.name === e.name);
 const childOf = (I: Inputs, e: PlanEvent) => { const i = +e.name.replace(/\D/g, '') - 1; return i >= 0 && i < I.children.length ? i : -1; };
@@ -36,8 +41,8 @@ export function moveEdges(I: Inputs, e: PlanEvent): Edge[] {
   switch (e.kind) {
     case 'buy': { const h = I.homes[homeOf(I, e)]; return h && !h.ownedNow ? ['at'] : []; }
     case 'sell': case 'refi': return homeOf(I, e) >= 0 ? ['at'] : [];
-    case 'job': case 'move': { const c = I.career[stepAt(I, e)]; return c && c.from > today ? ['at'] : []; }
-    case 'break': { const c = I.career[stepAt(I, e)]; return c && c.from > today ? ['from', 'to', 'span'] : []; }
+    case 'job': case 'move': case 'pjob': { const c = stepFor(I, e); return c && c.from > today ? ['at'] : []; }
+    case 'break': case 'pbreak': { const c = stepFor(I, e); return c && c.from > today ? ['from', 'to', 'span'] : []; }
     case 'child': { const i = childOf(I, e); return i >= 0 && I.children[i] > today ? ['at'] : []; }
     case 'together': return I.partnerFrom > today ? ['at'] : [];
     default: return AGE[e.kind] ? ['at'] : [];
@@ -46,7 +51,7 @@ export function moveEdges(I: Inputs, e: PlanEvent): Edge[] {
 
 /** The day an edge sits on now. */
 export function edgeDay(I: Inputs, e: PlanEvent, edge: Edge): number {
-  if (e.kind === 'break' && edge === 'to') { const c = I.career[stepAt(I, e)]; if (c) return dayOf(c.to); }
+  if ((e.kind === 'break' || e.kind === 'pbreak') && edge === 'to') { const c = stepFor(I, e); if (c) return dayOf(c.to); }
   return dayOf(e.date);
 }
 
@@ -68,7 +73,7 @@ export function addMonths(day: number, n: number): number {
 export function moveEvent(I: Inputs, e: PlanEvent, edge: Edge, day: number): Moved | null {
   if (!moveEdges(I, e).includes(edge) || !Number.isFinite(day)) return null;
   const start = dayOf(I.startDate), end = planEnd(I), lo = start + 1, hi = end - 1;
-  const out: Inputs = { ...I, homes: I.homes.map(h => ({ ...h })), career: I.career.map(c => ({ ...c })), children: [...I.children] };
+  const out: Inputs = { ...I, homes: I.homes.map(h => ({ ...h })), career: I.career.map(c => ({ ...c })), partnerCareer: (I.partnerCareer ?? []).map(c => ({ ...c })), children: [...I.children] };
   const age = AGE[e.kind];
   if (age) {
     const birth = dayOf(I[age.birth]);
@@ -78,7 +83,7 @@ export function moveEvent(I: Inputs, e: PlanEvent, edge: Edge, day: number): Mov
     const on = fmtDate(isoOf(birthday(birth, a)));
     return { inputs: out, day: birthday(birth, a), days: [birthday(birth, a)], text: `${age.label} at ${a} (${on})`, where: `age ${a} (${on})` };
   }
-  const k = e.kind === 'job' || e.kind === 'move' || e.kind === 'break' ? stepAt(I, e) : -1;
+  const { list, k } = stepOf(I, e), steps = out[list], who = list === 'partnerCareer' ? 'Partner: ' : '';
   switch (e.kind) {
     case 'buy': case 'sell': case 'refi': {
       const h = out.homes[homeOf(I, e)];
@@ -90,13 +95,13 @@ export function moveEvent(I: Inputs, e: PlanEvent, edge: Edge, day: number): Mov
       const verb = e.kind === 'buy' ? 'Buy' : e.kind === 'sell' ? 'Sell' : 'Refinance';
       return { inputs: out, day: d, days: [d], text: `${verb} ${h.name} on ${fmtDate(isoOf(d))}`, where: fmtDate(isoOf(d)) };
     }
-    case 'job': case 'move': {
+    case 'job': case 'move': case 'pjob': {
       const d = clamp(day, lo, hi);
-      out.career[k].from = isoOf(d);
-      return { inputs: out, day: d, days: [d], text: `${e.kind === 'move' ? `Move to ${e.name}` : `${e.name} starts`} on ${fmtDate(isoOf(d))}`, where: fmtDate(isoOf(d)) };
+      steps[k].from = isoOf(d);
+      return { inputs: out, day: d, days: [d], text: `${who}${e.kind === 'move' ? `Move to ${e.name}` : `${e.name} starts`} on ${fmtDate(isoOf(d))}`, where: fmtDate(isoOf(d)) };
     }
-    case 'break': {
-      const c = out.career[k], from = dayOf(c.from), to = dayOf(c.to);
+    case 'break': case 'pbreak': {
+      const c = steps[k], from = dayOf(c.from), to = dayOf(c.to);
       let f = from, t = to;
       if (edge === 'from') f = clamp(day, lo, to - 1);
       else if (edge === 'to') t = clamp(day, from + 1, Math.max(hi, from + 1));
@@ -110,8 +115,8 @@ export function moveEvent(I: Inputs, e: PlanEvent, edge: Edge, day: number): Mov
       }
       c.from = isoOf(f); c.to = isoOf(t);
       // the job you go back to after the break starts the day it ends
-      if (t !== to) out.career.forEach((j, i) => { if (i !== k && j.kind === 'job' && j.from === I.career[k].to) j.from = isoOf(t); });
-      return { inputs: out, day: edge === 'to' ? t : f, days: [f, t], text: `${c.name}: ${fmtDate(isoOf(f))} to ${fmtDate(isoOf(t))}`, where: `${fmtDate(isoOf(f))}–${fmtDate(isoOf(t))}` };
+      if (t !== to) steps.forEach((j, i) => { if (i !== k && j.kind === 'job' && j.from === I[list][k].to) j.from = isoOf(t); });
+      return { inputs: out, day: edge === 'to' ? t : f, days: [f, t], text: `${who}${c.name}: ${fmtDate(isoOf(f))} to ${fmtDate(isoOf(t))}`, where: `${fmtDate(isoOf(f))}–${fmtDate(isoOf(t))}` };
     }
     case 'together': {
       const d = clamp(day, lo, hi);
