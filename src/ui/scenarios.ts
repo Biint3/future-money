@@ -254,6 +254,42 @@ export function commitEdit(base: Inputs, st: ScenarioState, edited: Inputs): { b
 const withChanges = (st: ScenarioState, id: string, f: (c: Changes) => Changes): ScenarioState =>
   ({ ...st, list: st.list.map(s => (s.id === id ? { ...s, changes: f(clone(s.changes)) } : s)) });
 
+/** One change of a scenario: a plain input, an item (or one of its fields), or a planned child. */
+export type ChangeRef = { kind: 'input'; key: ScalarKey } | { kind: 'item'; list: ListKey; id: string; field?: string } | { kind: 'child'; date: string };
+
+/**
+ * Makes one change of a scenario the baseline's too ("Use in baseline"): the baseline takes the scenario's value
+ * (a field, an item it adds or leaves out, a child it adds or leaves out), so the scenario no longer changes it.
+ * Other scenarios keep their own changes and otherwise follow the new baseline, as with any edit of the baseline.
+ */
+export function adoptChange(base: Inputs, st: ScenarioState, id: string, r: ChangeRef): { base: Inputs; st: ScenarioState } | null {
+  const s = findScenario(st, id);
+  if (!s) return null;
+  const I = applyScenario(base, s), next = clone(base) as Inputs;
+  if (r.kind === 'input') {
+    if (sharedKeys(base).includes(r.key)) return null;
+    (next as unknown as Record<string, unknown>)[r.key] = clone(I[r.key]);
+  } else if (r.kind === 'item') {
+    const b = (base[r.list] ?? []) as Item[], now = ((I[r.list] ?? []) as Item[]).find(x => x.id === r.id);
+    const inBase = b.some(x => x.id === r.id);
+    let list: Item[];
+    if (r.field) {
+      if (!now || !inBase) return null;
+      list = b.map(x => (x.id === r.id ? { ...clone(x), [r.field!]: clone(field(now, r.field!)) } : clone(x)));
+    } else if (now && !inBase) list = [...clone(b), clone(now)]; // added by the scenario
+    else if (!now && inBase) list = b.filter(x => x.id !== r.id).map(clone); // left out by it
+    else return null;
+    (next as unknown as Record<string, unknown>)[r.list] = list;
+  } else {
+    const has = I.children.includes(r.date), had = base.children.includes(r.date);
+    if (has === had) return null;
+    next.children = has ? [...base.children, r.date].sort() : base.children.filter(d => d !== r.date);
+  }
+  // the scenario keeps its other changes: what it is, measured against the new baseline
+  const changes = diffInputs(next, I);
+  return { base: next, st: { ...st, list: st.list.map(x => (x.id === id ? { ...x, changes } : x)) } };
+}
+
 /** Puts one plain input of a scenario back to the baseline's. */
 export const revertInput = (st: ScenarioState, id: string, k: ScalarKey): ScenarioState =>
   withChanges(st, id, c => { delete c[k]; return c; });
