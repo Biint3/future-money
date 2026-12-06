@@ -146,7 +146,7 @@ export const GROUPS: FieldGroup[] = [
     num('alderNow', 'Of which in aldersopsparing (age savings)', 'money', 0, 1000 * M, I => (countriesLivedIn(I).has('dk') && ordinaryPart(I)) || I.alderNow > 0),
     num('invest', 'Monthly investing', 'money', 0, M),
     num('investGrowth', 'Increase in monthly investing per year', 'pct', -0.2, 0.5),
-    num('bufferMonths', 'Cash buffer (months of spending)', 'num', 0, 60),
+    { ...num('bufferMonths', 'Cash buffer (months of spending)', 'num', 0, 60), help: 'Kept in retirement too: investments are sold to refill it (free account first, then ASK).' },
     bool('sweep', 'Invest cash above the buffer'),
     { key: 'depotMode', label: I => (countriesLivedIn(I).has('dk') ? 'Free account taxed as (Denmark)' : 'Free account taxed as'), kind: 'sel', show: I => countriesLivedIn(I).has('dk') || countriesLivedIn(I).has('flat'), options: [
       ['lager', 'Yearly on gains (ETFs, lagerbeskatning)'],

@@ -614,7 +614,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const buffer = I.bufferMonths * (living + housingFixed) / 12;
         const investPlan = employed ? investR : 0;
         if (investPlan > 0) { const amt = Math.min(investPlan / 12 * fm, Math.max(0, cash - buffer)); cash -= amt; putInvest(amt); }
-        if (cash < 0) cash += takeInvest(-cash);
+        // retired, the buffer is kept: investments are sold to refill it (while working, pay refills it)
+        const keep = a >= retireDay ? buffer : 0;
+        if (cash < keep) cash += takeInvest(keep - cash);
         // cash above the buffer is invested in every year, retired too (pension payouts above spending)
         else if (I.sweep && cash > buffer * 1.5) { const amt = cash - buffer; cash -= amt; putInvest(amt); }
         if (cash < -1 && depot + ask < 1) {
