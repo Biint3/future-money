@@ -47,7 +47,7 @@ export function eventLines(res: RunResult): { lines: { xAxis: number; label: { f
   for (const [i, ks] of sorted) {
     const nums = ks.map(k => {
       const e = res.events[k]; n++;
-      key.push(`<button type="button" class="evbtn" data-ev="${k}" aria-expanded="false" aria-controls="evInfo" aria-label="What ${esc(eventText(e))} on ${fmtDate(e.date)} does"><b>${circled(n)}</b> ${esc(eventText(e))} ${fmtDate(e.date)} <span aria-hidden="true">›</span></button>`);
+      key.push(`<button type="button" class="evbtn" data-ev="${k}" aria-expanded="false" aria-controls="evInfo" aria-label="${circled(n)} ${esc(eventText(e))} ${fmtDate(e.date)}: what it does"><b>${circled(n)}</b> ${esc(eventText(e))} ${fmtDate(e.date)} <span aria-hidden="true">›</span></button>`);
       return circled(n);
     });
     // breaks are shaded bands: numbered in the key, no line of their own
