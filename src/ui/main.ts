@@ -20,6 +20,8 @@ import { renderTornado, tornadoKeys } from './charts/tornado';
 import { sensitivity } from './sensitivity';
 import { rerunFrom, scenarioDiff } from './scenario';
 import { insightText, insights, type Insight } from './insights';
+import { waterfall } from './waterfall';
+import { renderWaterfall, waterfallKeys } from './charts/waterfall';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
 import { renderCheckInForm, renderTrack, trackChange, trackClick } from './trackPanel';
@@ -28,12 +30,12 @@ import { Z, pointYear, rangeFromIndices, renderZoomBar, renderZoomNotes, saveRan
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts, c4: echarts.ECharts, c5: echarts.ECharts, c6: echarts.ECharts, c7: echarts.ECharts, c8: echarts.ECharts;
+let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts, c4: echarts.ECharts, c5: echarts.ECharts, c6: echarts.ECharts, c7: echarts.ECharts, c8: echarts.ECharts, c9: echarts.ECharts;
 function initCharts(): void {
-  c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3')); c4 = echarts.init(byId('chart4')); c5 = echarts.init(byId('chart5')); c6 = echarts.init(byId('chart6')); c7 = echarts.init(byId('chart7')); c8 = echarts.init(byId('chart8'));
+  c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3')); c4 = echarts.init(byId('chart4')); c5 = echarts.init(byId('chart5')); c6 = echarts.init(byId('chart6')); c7 = echarts.init(byId('chart7')); c8 = echarts.init(byId('chart8')); c9 = echarts.init(byId('chart9'));
   c1.on('datazoom', onChartZoom);
-  const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); c5.resize(); c6.resize(); c7.resize(); c8.resize(); });
-  ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'chart7', 'chart8'].forEach(id => ro.observe(byId(id)));
+  const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); c5.resize(); c6.resize(); c7.resize(); c8.resize(); c9.resize(); });
+  ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'chart7', 'chart8', 'chart9'].forEach(id => ro.observe(byId(id)));
 }
 
 // ---- Monte Carlo: runs in a worker after each change; the deterministic view never waits for it ----
@@ -93,6 +95,7 @@ function update(): void {
   renderTaxes(c6, res, v);
   renderHs(res, v);
   scheduleSens();
+  renderWf(res, v);
   renderHomeReadouts(res, v);
   renderCareerReadouts();
   byId('keys3').innerHTML = fanKeys();
@@ -130,6 +133,16 @@ function renderCompare(res: E.RunResult, cmp: { name: string; res: E.RunResult }
     <p class="note">The saved plan's inputs re-run from today${S.real ? ", in today's money" : ''}; median markets.</p>`;
 }
 byId('cmpSel').addEventListener('change', e => { cmpId = (e.target as HTMLSelectElement).value; update(); });
+
+// ---- how you get there: today to retirement (or to the end once retired) ----
+function renderWf(res: E.RunResult, v: ReturnType<typeof view>): void {
+  const ageNow = Math.ceil(res.years[0].age), to = S.inp.retireAge > ageNow ? S.inp.retireAge : S.inp.endAge;
+  const steps = waterfall(res, v.real, to);
+  byId('c9title').textContent = `How you get there: today to ${steps.at(-1)!.label.replace('Net worth at ', 'age ')}`;
+  byId('c9cap').textContent = `Everything that comes in and goes out until then, added up${v.real ? " in today's money (each year's amounts at that year's prices)" : ', nominal'}. Pension payouts and loan repayments only move money between your own accounts, so they are left out.`;
+  byId('keys9').innerHTML = waterfallKeys();
+  renderWaterfall(c9, steps, v);
+}
 
 // ---- what moves the needle: ~15 extra runs, after the inputs settle ----
 let sensTimer: ReturnType<typeof setTimeout> | null = null, sensKey = '', sens: ReturnType<typeof sensitivity> | null = null, ins: Insight[] = [];

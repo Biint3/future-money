@@ -36,3 +36,4 @@ Order:
 - 00:25 v3.2: 'What moves the needle' tornado chart (7 inputs nudged ±, net worth at retirement in today's money).
 - 00:27 v3.1: compare with a saved plan on the net worth chart (dashed total + difference table).
 - 00:29 v3.4: insight sentences (save more, retire earlier, home vs. FI, spend less), each from a re-run.
+- 00:31 v3.3: 'How you get there' waterfall from today's net worth to retirement (adds up exactly, tested real and nominal).
