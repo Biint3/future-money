@@ -22,7 +22,7 @@ import { renderTaxes, taxKeys, taxLine } from './charts/taxes';
 import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
 import { renderTornado, tornadoKeys } from './charts/tornado';
 import { sensitivity } from './sensitivity';
-import { rerunFrom, scenarioDiff } from './scenario';
+import { rerunFrom, scenarioDiff, type DiffRow } from './scenario';
 import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
 import { earliestStop } from './stopWork';
@@ -103,6 +103,7 @@ function update(): void {
   renderTaxes(c6, res, v);
   renderHs(res, v);
   renderEvInfo();
+  { const ok = byId('stopDone'); if (!ok.hidden && +ok.dataset.age! !== S.inp.retireAge) ok.hidden = true; }
   scheduleSens();
   renderWf(res, v);
   renderHomeReadouts(res, v);
@@ -182,47 +183,72 @@ function drawSens(): void {
 }
 
 // ---- timeline events: click one to see what it does ----
-let evOpen: string[] = []; // kind|name|date of the events shown
+let evOpen: string[] = []; // kind|name of the events shown
+let evFrom: HTMLElement | null = null; // the key button that opened the panel, for focus on close
 const evId = (e: E.PlanEvent) => `${e.kind}|${e.name}`;
 function renderEvInfo(): void {
   const box = byId('evInfo');
   const res = last?.res, evs = res ? evOpen.map(id => res.events.find(e => evId(e) === id)).filter((e): e is E.PlanEvent => !!e) : [];
+  // the key buttons say which events the panel shows
+  byId('ev1').querySelectorAll<HTMLElement>('[data-ev]').forEach(b => {
+    const e = res?.events[+b.dataset.ev!];
+    b.setAttribute('aria-expanded', String(!!e && evs.includes(e)));
+  });
   if (!res || !evs.length) { box.hidden = true; box.innerHTML = ''; return; }
   const v = view();
   const amount = (a: { dkk: number; row: E.YearRow }) => `<b>${esc(Math.abs(a.dkk) < 20_000 * v.rate ? v.exact(v.basis(a.row, a.dkk)) : v.money(v.basis(a.row, a.dkk)))}</b>`;
-  const diffCell = (r: { a: number | null; b: number | null; kind: 'money' | 'age' }) => {
+  const diffCell = (r: DiffRow) => {
     if (r.a === null || r.b === null) return r.a === r.b ? 'same' : '–';
     const x = r.a - r.b;
     if (r.kind === 'age') return x === 0 ? 'same' : `${Math.abs(x)} year${Math.abs(x) === 1 ? '' : 's'} ${x < 0 ? 'earlier' : 'later'}`;
-    return Math.abs(x) < 0.5 ? 'same' : `<span class="${x >= 0 ? 'pos' : 'neg'}">${x >= 0 ? '+' : '−'}${esc(v.money(Math.abs(x)))}</span>`;
+    return Math.abs(x) < 0.5 ? 'same' : `<span class="${x >= 0 ? 'pos' : 'loss'}"><span aria-hidden="true">${x >= 0 ? '▲' : '▼'}</span> <span class="nw">${x >= 0 ? '+' : '−'}${esc(v.money(Math.abs(x)))}</span></span>`;
   };
-  const val = (x: number | null, kind: 'money' | 'age') => (x === null ? '–' : kind === 'money' ? esc(v.money(x)) : String(x));
+  const val = (x: number | null, kind: 'money' | 'age', na = '–') => (x === null ? na : kind === 'money' ? esc(v.money(x)) : String(x));
   const lasts = (x: number | null) => (x === null ? `to ${S.inp.endAge}` : `runs out at ${x}`);
   box.innerHTML = evs.map(e => {
     const info = eventInfo(res, e, S.real), n = res.events.indexOf(e);
     const num = circled(n + 1); // the key numbers events in date order
     const facts = info.facts.map(fa => `<li>${esc(fa.text).replace(/\{(\d)\}/g, (_, i: string) => (fa.amounts[+i] ? amount(fa.amounts[+i]) : ''))}</li>`).join('');
-    const alt = info.alt ? `<p class="evcmp">Compared with ${esc(info.alt.label)}${S.real ? " (today's money)" : ''}:</p>
-      <table class="cmptab"><thead><tr><th></th><th>This plan</th><th>${esc(info.alt.label[0].toUpperCase() + info.alt.label.slice(1))}</th><th>Difference</th></tr></thead><tbody>
-      ${info.alt.diff.map(r => `<tr><td>${esc(r.label)}</td><td>${val(r.a, r.kind)}</td><td>${val(r.b, r.kind)}</td><td>${diffCell(r)}</td></tr>`).join('')}
-      <tr><td>Money lasts</td><td>${lasts(info.alt.lastsA)}</td><td>${lasts(info.alt.lastsB)}</td><td>${info.alt.lastsA === info.alt.lastsB ? 'same' : ''}</td></tr></tbody></table>` : '';
+    const cap = info.alt ? `Compared with ${esc(info.alt.label)}${S.real ? " (today's money)" : ''}` : '';
+    const alt = info.alt ? `<div class="tblwrap"><table class="cmptab evtab"><caption class="evcmp">${cap}:</caption><thead><tr><th scope="col"><span class="sr">Figure</span></th><th scope="col">This plan</th><th scope="col">${esc(info.alt.label[0].toUpperCase() + info.alt.label.slice(1))}</th><th scope="col">Difference</th></tr></thead><tbody>
+      ${info.alt.diff.map(r => `<tr><th scope="row">${esc(r.label)}</th><td>${val(r.a, r.kind, r.naA)}</td><td>${val(r.b, r.kind, r.naB)}</td><td>${diffCell(r)}</td></tr>`).join('')}
+      <tr><th scope="row">Money lasts</th><td>${lasts(info.alt.lastsA)}</td><td>${lasts(info.alt.lastsB)}</td><td>${info.alt.lastsA === info.alt.lastsB ? 'same' : ''}</td></tr></tbody></table></div>` : '';
     return `<section class="evcard" aria-label="${esc(eventText(e))}"><h3><span class="evnum">${num}</span> ${esc(eventText(e))} <span class="evwhen">${fmtDate(e.date)}, age ${Math.floor(e.age)}</span></h3><ul>${facts}</ul>${alt}</section>`;
   }).join('') + '<button type="button" class="btn small" id="evClose">Close</button>';
   box.hidden = false;
 }
-function openEvents(ks: number[]): void {
+function openEvents(ks: number[], from: HTMLElement | null = null): void {
   if (!last) return;
-  evOpen = ks.map(k => last!.res.events[k]).filter(Boolean).map(evId);
+  const ids = ks.map(k => last!.res.events[k]).filter(Boolean).map(evId);
+  // clicking the event that is already open closes it
+  if (ids.length && ids.every(id => evOpen.includes(id)) && evOpen.length === ids.length) { closeEvents(); return; }
+  evOpen = ids; evFrom = from;
   renderEvInfo();
   byId('evInfo').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
-byId('ev1').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ev]'); if (b) openEvents([+b.dataset.ev!]); });
-byId('evInfo').addEventListener('click', e => { if ((e.target as HTMLElement).id === 'evClose') { evOpen = []; renderEvInfo(); } });
+function closeEvents(): void {
+  const wasOpen = evOpen.length > 0;
+  evOpen = []; renderEvInfo();
+  if (wasOpen && evFrom?.isConnected) evFrom.focus();
+  evFrom = null;
+}
+byId('ev1').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ev]'); if (b) openEvents([+b.dataset.ev!], b); });
+byId('evInfo').addEventListener('click', e => { if ((e.target as HTMLElement).id === 'evClose') closeEvents(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !evOpen.length) return;
+  const t = e.target as HTMLElement;
+  if (t.closest('#evInfo, #ev1') || t === document.body) closeEvents();
+});
 byId('insights').addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-retire]');
   if (!b) return;
+  const was = S.inp.retireAge, age = +b.dataset.retire!;
   pushHistory('stopping work earlier');
-  S.inp = { ...S.inp, retireAge: +b.dataset.retire! }; save(); fillFields(); update();
+  S.inp = { ...S.inp, retireAge: age }; save(); fillFields(); update();
+  // say what changed where the button was, and how to go back
+  const ok = byId('stopDone');
+  ok.textContent = `Stop-working age set to ${age} (it was ${was}). Undo brings back ${was}.`;
+  ok.dataset.age = String(age); ok.hidden = false; ok.focus();
 });
 
 // ---- housing: one home at a time ----

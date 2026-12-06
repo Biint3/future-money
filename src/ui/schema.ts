@@ -302,7 +302,7 @@ export function crossChecks(I: Inputs): Issue[] {
   if (I.partner && dayOf(I.partnerBirth) > dayOf(I.startDate)) out.push({ level: 'error', keys: ['partnerBirth'], msg: "The partner's date of birth is after today." });
   if ((I.alderYearly ?? 0) > 9_900 && countriesLivedIn(I).has('dk')) out.push({ level: 'warn', keys: ['alderYearly'], msg: 'Above the 9.900 kr yearly limit for aldersopsparing (64.200 kr in the last 7 years before folkepension): only the limit is counted, the rest stays ratepension.' });
   if ((I.alderNow ?? 0) > I.pension) out.push({ level: 'error', keys: ['alderNow'], msg: 'The aldersopsparing part cannot be more than the pension savings.' });
-  if (I.retireAge > I.endAge) out.push({ level: 'warn', keys: ['retireAge'], msg: 'Retirement age is after the end of the plan, so retirement is never modelled.' });
+  if (I.retireAge > I.endAge) out.push({ level: 'error', keys: ['retireAge'], msg: `Enter an age up to ${I.endAge}, the plan's last age (or raise "Plan to age").` });
   else if (born <= today && I.retireAge <= ageOn(born, today)) out.push({ level: 'warn', keys: ['retireAge'], msg: `You are ${ageOn(born, today)} today, so a retirement age of ${I.retireAge} means you are already retired: no salary from today. Enter a later age if you still work.` });
   if (I.payoutAge > I.endAge) out.push({ level: 'warn', keys: ['payoutAge'], msg: 'Pension payouts start after the end of the plan, so the pension is never paid out.' });
   I.homes.forEach((h, i) => out.push(...homeChecks(I, h, i)));

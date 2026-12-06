@@ -12,7 +12,7 @@ describe('event consequences', () => {
   it('a purchase: what you pay that day, and the plan without the home', () => {
     const e = res.events.find(x => x.kind === 'buy')!, info = eventInfo(res, e);
     expect(info.facts[0].amounts.map(a => a.dkk)).toEqual([e.amounts!.price, e.amounts!.cashOut, e.amounts!.loans]);
-    expect(info.alt!.label).toBe(`without buying ${e.name}`);
+    expect(info.alt!.label).toBe(`not buying ${e.name}`);
     expect(info.alt!.diff[0].a).toBeCloseTo(at(I, I.retireAge), 4);
     expect(info.alt!.diff[0].b).toBeCloseTo(at({ ...I, homes: [] }, I.retireAge), 4);
   });

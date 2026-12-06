@@ -43,7 +43,7 @@ export function eventLines(res: RunResult): { lines: { xAxis: number; label: { f
   for (const [i, ks] of sorted) {
     const nums = ks.map(k => {
       const e = res.events[k]; n++;
-      key.push(`<button type="button" class="evbtn" data-ev="${k}" aria-label="What ${esc(eventText(e))} on ${fmtDate(e.date)} does"><b>${circled(n)}</b> ${esc(eventText(e))} ${fmtDate(e.date)}</button>`);
+      key.push(`<button type="button" class="evbtn" data-ev="${k}" aria-expanded="false" aria-controls="evInfo" aria-label="What ${esc(eventText(e))} on ${fmtDate(e.date)} does"><b>${circled(n)}</b> ${esc(eventText(e))} ${fmtDate(e.date)} <span aria-hidden="true">›</span></button>`);
       return circled(n);
     });
     // breaks are shaded bands: numbered in the key, no line of their own
@@ -95,6 +95,16 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const key = document.getElementById('ev1');
   if (key) { key.innerHTML = ev.key ? `<span class="evhint">Events, click one to see what it does:</span>${ev.key}` : ''; key.hidden = !ev.key; }
   lineEvents = ev.groups;
+  // on a phone, lift every other label of lines that sit close together so the numbers don't overlap
+  if (narrow) {
+    let prev = -Infinity, up = false;
+    const near = Math.max(2, P.length * 0.05);
+    for (const l of ev.lines) {
+      up = l.xAxis - prev < near ? !up : false;
+      if (up) (l.label as { distance?: number }).distance = 20;
+      prev = l.xAxis;
+    }
+  }
   const years = P.map(pointYear), span = zoomSpan(years);
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },

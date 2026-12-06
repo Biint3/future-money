@@ -41,7 +41,7 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
         const cost = hy.interest + hy.bidrag + hy.evs + hy.grund + hy.running;
         facts.push(f(`In ${y.year} it costs {0} a month in interest, fees, property taxes and upkeep, plus {1} a month of repayments that build equity.`, { dkk: cost / 12, row: y }, { dkk: hy.principal / 12, row: y }));
       }
-      if (home >= 0) alt = { label: `without buying ${e.name}`, inputs: { ...I, homes: I.homes.filter((_, j) => j !== home) } };
+      if (home >= 0) alt = { label: `not buying ${e.name}`, inputs: { ...I, homes: I.homes.filter((_, j) => j !== home) } };
       break;
     }
     case 'sell': {
@@ -86,11 +86,15 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
         const y = res.years.find(r => r.year === rv.year)!, b = res.years.find(r => r.age === I.retireAge - 1) ?? y;
         facts.push(f('You stop working with {0} in cash and investments.', { dkk: rv.liquidStart, row: b }));
         const pct = `${(rv.rate * 100).toFixed(1).replace('.', ',')}%`;
-        const src = [`{1} of investment withdrawals (${pct} of your investments)`, rv.pension > 0.5 ? '{2} of pension' : '', rv.statePension > 0.5 ? '{3} of state pension' : ''].filter(Boolean);
+        const swr = `${(I.swr * 100).toFixed(1).replace('.', ',')}%`;
+        const src = [`{1} of investment withdrawals (${pct} of your investments; your safe withdrawal rate is ${swr})`, rv.pension > 0.5 ? '{2} of pension' : '', rv.statePension > 0.5 ? '{3} of state pension' : ''].filter(Boolean);
         facts.push(f(`In ${rv.year} you spend {0} on living and housing, plus taxes. It comes from ${src.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`,
           { dkk: rv.spending, row: y }, { dkk: rv.withdrawn, row: y }, { dkk: rv.pension, row: y }, { dkk: rv.statePension, row: y }));
         const later = [I.payoutAge > I.retireAge + 1 && I.pension + I.pensionOwn + I.pensionEmployer > 0 ? `pension payouts at ${I.payoutAge}` : '', I.statePensionAge > I.retireAge + 1 && I.statePension > 0 ? `state pension at ${I.statePensionAge}` : ''].filter(Boolean);
-        if (later.length) facts.push(f(`Until then the investments carry you alone; ${later.join(' and ')} start later and lower the withdrawals.`));
+        if (later.length) {
+          const first = Math.min(...[I.payoutAge, I.statePensionAge].filter(x => x > I.retireAge + 1));
+          facts.push(f(`From ${I.retireAge} to ${first} you live on savings and investments alone; ${later.join(' and ')} then lower the withdrawals.`));
+        }
         facts.push(f(rv.runsOut === null ? `The money lasts to ${I.endAge} in median markets.` : `The money runs out at ${rv.runsOut} in median markets.`));
       }
       if (I.retireAge + 1 <= I.endAge) alt = { label: 'working one more year', inputs: { ...I, retireAge: I.retireAge + 1 } };
@@ -111,11 +115,15 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
     case 'payout': {
       const y = yearAfter(res, e.date);
       facts.push(f(`Your pension pays {0} in ${y.year}${y.penPayFree > 0.5 ? ', of which {1} tax-free (aldersopsparing)' : ''}, taxed as personal income.`, { dkk: y.penPay, row: y }, { dkk: y.penPayFree, row: y }));
+      if (y.living + y.housing > 0) facts.push(f(`That covers ${Math.round(Math.min(1, y.penPay / (y.living + y.housing)) * 100)}% of the year's living and housing costs, before tax.`));
+      facts.push(f('No comparison: the payouts follow from your pension inputs (payout age and period).'));
       break;
     }
     case 'state': {
       const y = yearAfter(res, e.date);
       facts.push(f(`State pension: {0} in ${y.year}, taxed as personal income.`, { dkk: y.statePen, row: y }));
+      if (y.living + y.housing > 0) facts.push(f(`That covers ${Math.round(Math.min(1, y.statePen / (y.living + y.housing)) * 100)}% of the year's living and housing costs, before tax.`));
+      facts.push(f('No comparison: it follows from your state pension inputs.'));
       break;
     }
   }

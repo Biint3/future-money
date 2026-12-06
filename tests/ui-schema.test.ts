@@ -56,8 +56,8 @@ describe('field schema', () => {
 describe('cross-field checks', () => {
   it('refuses a plan that ends before it starts, or a birth after today', () => {
     // born 1 January 1997, plan starts 1 January 2027: 30 today
-    expect(crossChecks({ ...D, endAge: 30 })[0]).toMatchObject({ level: 'error', keys: ['endAge', 'birthDate'] });
-    expect(crossChecks({ ...D, endAge: 31 }).filter(i => i.level === 'error')).toEqual([]);
+    expect(crossChecks({ ...D, endAge: 30, retireAge: 30 })[0]).toMatchObject({ level: 'error', keys: ['endAge', 'birthDate'] });
+    expect(crossChecks({ ...D, endAge: 31, retireAge: 31 }).filter(i => i.level === 'error')).toEqual([]);
     expect(crossChecks({ ...D, birthDate: '2027-01-02' })[0]).toMatchObject({ level: 'error', keys: ['birthDate'] });
   });
   it('warns about a purchase or sale outside the plan dates', () => {

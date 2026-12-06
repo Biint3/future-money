@@ -46,14 +46,19 @@ dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
 #f_pensionPayout{grid-column:1/-1}
 .f:has(#f_pensionPayout){grid-template-columns:minmax(0,1fr)}
 .evhint{display:block;margin-bottom:2px}
-.evbtn{font:inherit;font-size:13px;color:var(--mute);background:none;border:1px solid transparent;border-radius:6px;padding:4px 6px;margin:0 2px 2px 0;cursor:pointer;min-height:32px;text-align:left}
-.evbtn:hover{border-color:var(--rule);color:var(--ink)}
+.evbtn{font:inherit;font-size:13px;color:var(--mute);background:none;border:1px solid var(--rule);border-radius:6px;padding:4px 6px;margin:0 2px 2px 0;cursor:pointer;min-height:32px;text-align:left}
+.evbtn:hover,.evbtn[aria-expanded=true]{border-color:var(--ink);color:var(--ink)}
 @media(pointer:coarse){.evbtn{min-height:44px}}
 .evinfo{border:1px solid var(--rule);border-radius:10px;background:var(--panel);padding:12px 14px;margin:4px 0 12px}
 .evcard+.evcard{border-top:1px solid var(--rule);margin-top:10px;padding-top:10px}
 .evcard h3{font-size:16px;margin:0 0 6px}.evwhen{font-weight:400;color:var(--mute);font-size:14px}.evnum{font-weight:700}
 .evcard ul{margin:0 0 8px;padding-left:20px;font-size:15px}.evcard li{margin:3px 0}
 .evcmp{margin:6px 0 2px;font-size:14px;color:var(--mute)}
+.tblwrap{overflow-x:auto;max-width:100%}
+.evtab caption{caption-side:top;text-align:left;padding:0}
+.evtab th{background:none;position:static}.evtab tbody th{text-align:left;font-weight:400;color:var(--ink);padding:4px 10px 4px 0;border-bottom:1px solid var(--rule)}
+.stopdone{margin:6px 0 0}.stopdone:focus{outline:2px solid var(--ink);outline-offset:2px}
+@media(max-width:600px){.cmptab.evtab{font-size:13px}.cmptab.evtab th,.cmptab.evtab td{padding:4px 3px}.cmptab.evtab th,.cmptab.evtab td:last-child{white-space:normal}.evtab .nw{white-space:nowrap}.evbtn,#evClose,[data-retire]{min-height:44px}}
 </style>
 </head>
 <body>
@@ -171,7 +176,7 @@ tr.ret td{border-top:2px solid var(--ink)}
 .ckadd{margin:10px 0}.ckadd summary{cursor:pointer;font-weight:600}
 .ckgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;margin-top:8px}
 .ckgrid label{display:grid;gap:3px;font-size:13px;color:var(--mute)}.ckgrid input{text-align:right}.ckgrid input[type=date]{text-align:left}
-.pos{color:light-dark(#0b6b3a,#5fd08f)}.neg{color:var(--route)}
+.pos{color:light-dark(#0b6b3a,#5fd08f)}.neg{color:var(--route)}.loss{color:light-dark(#b3261e,#ff7a6e)}
 td .btn.small{min-height:32px;padding:4px 8px}
 .savenote{display:flex;gap:6px;align-items:flex-start;margin:6px 0 2px}#ioMsg:empty{display:none}.savenote .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--mute)}
 .savenote[data-s=synced] .dot{background:light-dark(#0b6b3a,#5fd08f)}.savenote[data-s=error] .dot{background:var(--route)}
@@ -222,8 +227,8 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <div class="zoombar" id="zoombar" role="group" aria-label="Years to show in the charts"></div>
     <div class="keys" id="keys1"></div>
     <div class="evkey" id="ev1" hidden></div>
-    <div class="evinfo" id="evInfo" aria-live="polite" hidden></div>
     <div class="fig"><div id="chart1" role="img" aria-label="Stacked area chart of net worth by account and age"></div></div>
+    <div class="evinfo" id="evInfo" aria-live="polite" hidden></div>
     <label class="cmpsel" id="cmpPick" hidden>Compare with a saved plan <select id="cmpSel"></select></label>
     <div id="cmpTable"></div>
   </div>
@@ -244,6 +249,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
   <div class="card">
     <h2>What moves the needle</h2>
     <ul class="insights" id="insights" aria-live="polite"></ul>
+    <p class="note stopdone" id="stopDone" role="status" tabindex="-1" hidden></p>
     <p class="cap" id="c8cap"></p>
     <div class="keys" id="keys8"></div>
     <div class="fig small"><div id="chart8" role="img" aria-label="Bar chart of the change in net worth at retirement when each input is nudged down or up"></div></div>
