@@ -26,7 +26,7 @@ function markChanged(id: string, label: string, was: string, data: string): void
   if (!el || !box) return;
   box.classList.add('chg');
   // a tag in the label: the row's colour is not the only sign
-  box.querySelector(':scope > label')?.insertAdjacentHTML('beforeend', `<span class="${DEC} chgtag">Changed</span>`);
+  box.querySelector(':scope > label')?.insertAdjacentHTML('beforeend', `<span class="${DEC} chgtag"><span class="vh">, </span>Changed</span>`);
   place(box, chipHtml(label, was, data));
 }
 
@@ -134,7 +134,7 @@ export function decorateForm(): void {
   lastOpened = s.id;
   document.querySelectorAll<HTMLElement>('#fields > details > summary').forEach((sum, gi) => {
     const n = counts.get(gi) ?? 0;
-    if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg">${n} changed</span>`);
+    if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg"><span class="vh">, </span>${n} changed</span>`);
     if (n && opening) sum.parentElement?.setAttribute('open', '');
   });
 }
