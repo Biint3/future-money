@@ -58,7 +58,10 @@ function breakAreas(res: RunResult): [{ xAxis: number; name: string }, { xAxis: 
 /** "today", or the last day of the month a month-end point closes. */
 const pointLabel = (p: Point, i: number) => (i === 0 ? `today, ${fmtDate(p.date)}` : fmtDate(isoOf(dayOf(p.date) - 1)));
 
-export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v: View, wrapper = 'ASK'): void {
+/** A saved plan drawn over the chart as a dashed total. */
+export interface Compare { name: string; res: RunResult }
+
+export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v: View, wrapper = 'ASK', cmp: Compare | null = null): void {
   const P = res.points, C = palette();
   const total = P.map(p => v.disp(p, p.netWorth)); const maxT = Math.max(...total);
   // milestones are ages of a year's end: mark them on that 31 December
@@ -72,6 +75,9 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   mark('Financial independence', ms.fiAge); mark('1 M€', ms.millionEur);
   { const c = ms.debtFree === null ? null : yearEnd(ms.debtFree); if (c && c[1] > 0) mk.push({ name: 'Debt-free', coord: c }); }
   const narrow = chart.getDom().clientWidth < 520;
+  // the compared plan's points by date (both start today, so the month ends match)
+  const cmpName = cmp ? `Compared: ${cmp.name}` : '';
+  const cmpAt = new Map((cmp?.res.points ?? []).map(q => [q.date, q]));
   const ev = eventLines(res);
   const key = document.getElementById('ev1');
   if (key) { key.innerHTML = ev.key; key.hidden = !ev.key; }
@@ -85,8 +91,9 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
       formatter: (ps: unknown) => {
         const items = tipItems(ps), i = items[0].dataIndex, p = P[i];
         // total first, then the accounts from the top of the stack down, then debt
-        const tot = items.find(it => it.seriesName === 'Total'), acc = items.filter(it => it.seriesName !== 'Total').reverse();
-        return `<b>Age ${Math.floor(p.age + 1e-9)} · ${pointLabel(p, i)}</b><br>` + (tot ? `${tot.marker}Total: <b>${v.money(tot.value * v.rate)}</b><br>` : '')
+        const tot = items.find(it => it.seriesName === 'Total'), other = items.find(it => it.seriesName === cmpName);
+        const acc = items.filter(it => it.seriesName !== 'Total' && it.seriesName !== cmpName).reverse();
+        return `<b>Age ${Math.floor(p.age + 1e-9)}\u2002·\u2002${pointLabel(p, i)}</b><br>` + (tot ? `${tot.marker}Total: <b>${v.money(tot.value * v.rate)}</b><br>` : '') + (other && Number.isFinite(Number(other.value)) ? `${other.marker}${esc(cmp!.name)}: <b>${v.money(other.value * v.rate)}</b><br>` : '')
           + acc.map(it => `${it.marker}${it.seriesName}: ${v.money(it.value * v.rate)}`).join('<br>') + `<br><span style="opacity:.7">Debt: ${v.money(v.disp(p, p.debt) * v.rate)}</span>`;
       },
     },
@@ -105,6 +112,10 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
         markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.ink, fontSize: 14, position: 'end', rotate: 0, distance: 4 }, data: ev.lines },
         markArea: { silent: true, itemStyle: { color: C.mute, opacity: 0.12 }, label: { color: C.mute, fontSize: 12, position: 'insideTop', distance: 6 }, data: breakAreas(res) },
       },
+      ...(cmp ? [{
+        name: cmpName, type: 'line' as const, symbol: 'none', z: 5, lineStyle: { width: 2, color: C.ink, type: [6, 4] as number[] }, itemStyle: { color: C.ink },
+        data: P.map(p => { const q = cmpAt.get(p.date); return q ? v.disp(q, q.netWorth) : '-'; }) as (number | string)[],
+      }] : []),
     ],
   };
   chart.setOption(opt, true);

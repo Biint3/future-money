@@ -18,6 +18,7 @@ import { renderTaxes, taxKeys, taxLine } from './charts/taxes';
 import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
 import { renderTornado, tornadoKeys } from './charts/tornado';
 import { sensitivity } from './sensitivity';
+import { rerunFrom, scenarioDiff } from './scenario';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
 import { renderCheckInForm, renderTrack, trackChange, trackClick } from './trackPanel';
@@ -78,9 +79,11 @@ function update(): void {
     if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
   }
   renderZoomBar(...planYears(res)); renderZoomNotes();
-  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp));
+  const cmp = compareRun();
+  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp)) + (cmp ? `<span><i style="background:repeating-linear-gradient(90deg,var(--ink) 0 5px,transparent 5px 8px);height:2px"></i>Compared: ${esc(cmp.name)} (dashed)</span>` : '');
   byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
-  renderNetWorth(c1, res, ms, v, wrapperShort(S.inp));
+  renderNetWorth(c1, res, ms, v, wrapperShort(S.inp), cmp);
+  renderCompare(res, cmp, v);
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
   renderSk(res, v);
@@ -97,6 +100,35 @@ function update(): void {
   renderTrack(c4, v);
   renderMc();
 }
+
+// ---- compare with a saved plan, re-run from today ----
+let cmpId = '', cmpCache: { key: string; res: E.RunResult } | null = null;
+function compareRun(): { name: string; res: E.RunResult } | null {
+  const P = S.track.plans;
+  byId('cmpPick').hidden = !P.length;
+  if (!P.some(p => p.id === cmpId)) cmpId = '';
+  byId('cmpSel').innerHTML = `<option value="">None</option>` + P.map(p => `<option value="${esc(p.id)}"${p.id === cmpId ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  const p = P.find(x => x.id === cmpId);
+  if (!p) return null;
+  const key = p.id + S.inp.startDate;
+  if (!cmpCache || cmpCache.key !== key) cmpCache = { key, res: rerunFrom(p.inputs, S.inp.startDate) };
+  return { name: p.name, res: cmpCache.res };
+}
+function renderCompare(res: E.RunResult, cmp: { name: string; res: E.RunResult } | null, v: ReturnType<typeof view>): void {
+  if (!cmp) { byId('cmpTable').innerHTML = ''; return; }
+  const rows = scenarioDiff(res, cmp.res, S.real);
+  const f = (x: number | null, k: 'money' | 'age') => (x === null ? '–' : k === 'money' ? esc(v.money(x)) : String(x));
+  const d = (r: (typeof rows)[number]) => {
+    if (r.a === null || r.b === null) return '–';
+    const x = r.a - r.b;
+    if (r.kind === 'age') return x === 0 ? 'same' : `${Math.abs(x)} year${Math.abs(x) === 1 ? '' : 's'} ${x < 0 ? 'earlier' : 'later'}`;
+    return `<span class="${x >= 0 ? 'pos' : 'neg'}">${x >= 0 ? '+' : '−'}${esc(v.money(Math.abs(x)))}</span>`;
+  };
+  byId('cmpTable').innerHTML = `<table class="cmptab"><thead><tr><th></th><th>This plan</th><th>${esc(cmp.name)}</th><th>Difference</th></tr></thead><tbody>${
+    rows.map(r => `<tr><td>${esc(r.label)}</td><td>${f(r.a, r.kind)}</td><td>${f(r.b, r.kind)}</td><td>${d(r)}</td></tr>`).join('')}</tbody></table>
+    <p class="note">The saved plan's inputs re-run from today${S.real ? ", in today's money" : ''}; median markets.</p>`;
+}
+byId('cmpSel').addEventListener('change', e => { cmpId = (e.target as HTMLSelectElement).value; update(); });
 
 // ---- what moves the needle: ~15 extra runs, after the inputs settle ----
 let sensTimer: ReturnType<typeof setTimeout> | null = null, sensKey = '', sens: ReturnType<typeof sensitivity> | null = null;

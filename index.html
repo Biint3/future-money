@@ -158,6 +158,7 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .skbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.skbar input{flex:1 1 220px;min-height:28px;padding:0;border:0;background:transparent;accent-color:var(--ink)}.skbar output{font-weight:700;font-variant-numeric:tabular-nums}
 .fig.sk{height:460px}@media(max-width:560px){.fig.sk{height:560px}}
 [hidden]{display:none!important}
+.cmptab{font-size:14px;border-collapse:collapse;margin:6px 0}.cmptab th,.cmptab td{padding:4px 10px;text-align:right;border-bottom:1px solid var(--rule)}.cmptab th:first-child,.cmptab td:first-child{text-align:left}
 .cmpsel{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:4px 0}.cmpsel select{width:auto}
 .trackverdict{font-size:16px;margin:6px 0 10px}
 .todaymore summary{cursor:pointer;font-size:14px;color:var(--mute);margin:4px 0}
@@ -180,6 +181,8 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <div class="keys" id="keys1"></div>
     <p class="evkey" id="ev1" hidden></p>
     <div class="fig"><div id="chart1" role="img" aria-label="Stacked area chart of net worth by account and age"></div></div>
+    <label class="cmpsel" id="cmpPick" hidden>Compare with a saved plan <select id="cmpSel"></select></label>
+    <div id="cmpTable"></div>
   </div>
   <div class="card">
     <h2 id="c3title">Range of outcomes</h2>
