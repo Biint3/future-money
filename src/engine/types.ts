@@ -286,6 +286,8 @@ export interface WealthContext {
 export interface WealthTaxResult {
   /** The wealth tax proper (Spain: Impuesto sobre el Patrimonio) and a national surtax on large fortunes. */
   wealth: number; solidarity: number;
+  /** Both before any cap by income (Spain's límite conjunto); the same as their sum when no cap applies. */
+  full?: number;
 }
 
 /** One home's year. Flows are yearly; balances are at year end. */
@@ -344,6 +346,9 @@ export interface YearRow {
   incomeTax: number; am: number; shareTax: number; askTax: number; palTax: number; propTax: number;
   /** Wealth tax where you live on 31 December (Spain: Impuesto sobre el Patrimonio and the solidarity tax), paid from cash. */
   wealthTax: number;
+  /** The wealth tax before Spain's límite conjunto cut it (income tax + wealth tax at most 60% of the year's taxable
+   * income); the same as wealthTax when the cap did not apply. */
+  wealthTaxFull?: number;
   /** Of incomeTax: Denmark's tax on Danish pensions while you live in Spain (no treaty; Spain credits it). */
   dkSourceTax: number;
   /** Rent + all owned homes' running costs, property taxes, interest, bidrag and repayments. */

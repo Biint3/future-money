@@ -28,7 +28,7 @@ import { edgeDay, moveEdges, moveEvent, movesByAge, nudgeEvent, type Edge, type 
 import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
 import { fanCaption, fanCompareNote, fanKeys, renderFan } from './charts/fan';
 import { SK, renderSankey, sankeyYears } from './charts/sankey';
-import { renderTaxes, taxKeys, taxLine } from './charts/taxes';
+import { renderTaxes, taxKeys, taxLine, wealthCapNote } from './charts/taxes';
 import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
 import { renderTornado, tornadoKeys } from './charts/tornado';
 import { sensitivity } from './sensitivity';
@@ -215,6 +215,7 @@ function update(): void {
   renderSk(res, v);
   byId('keys6').innerHTML = taxKeys(res);
   byId('c6cap').innerHTML = taxLine(S.inp, v);
+  { const n = wealthCapNote(res.years); byId('c6note').textContent = n; byId('c6note').hidden = !n; }
   renderTaxes(c6, res, v);
   renderHs(res, v);
   renderEvInfo();

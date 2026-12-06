@@ -44,3 +44,4 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 ## Working style
 - Add or update tests with every engine change; prefer checks computed by hand from the rule's definition.
 - Small commits with clear messages. Run `npm test && npm run typecheck` before pushing.
+- Shipping (the owner's standing approval, 6 Dec 2026): when a change is done, open a pull request into `main`, wait for its CI to pass, then merge it yourself; the merge deploys plan.kontoro.app. Merge `main` into the branch first, never merge with failing checks, and say in your reply what went live.

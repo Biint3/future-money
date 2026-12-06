@@ -4,6 +4,7 @@ import { TAX_SYSTEM_NAMES, birthday, careerSegments, dayOf, getTaxSystem, isoOf,
 import { esc, fmtDate, fmtDecimal, fmtMoney } from './format';
 import { CAREER_FIELD_BY_KEY, CAREER_FIELDS, careerKey, defaultStepName, newCareerStep, shown } from './schema';
 import { S, newItemId, pushHistory, save } from './state';
+import { countryShort } from './taxNames';
 import { byId, commit, fieldHtml, fillControl, readControl, setError } from './inputs';
 
 const cid = (i: number, k: string) => `c${i}_${k}`;
@@ -48,7 +49,8 @@ export function renderCareerReadouts(): void {
       const why = stepIgnored(I, c, end);
       if (why) { box.innerHTML = `<p>⚠ Not used: ${esc(why)}.</p>`; if (c.kind === 'move') return; }
     }
-    if (c.kind === 'move') { box.innerHTML = moveReadout(I, c, end); return; }
+    // a move: one line, the rest folded (left open if you opened it: the card is redrawn on every change)
+    if (c.kind === 'move') { const open = !!box.querySelector<HTMLDetailsElement>('details.mvmore')?.open; box.innerHTML = moveReadout(I, c, end, open); return; }
     const k = segs.findIndex(s => s.step === i && s.from === Math.max(start, dayOf(c.from)));
     if (k < 0) {
       box.innerHTML = `<p>⚠ Not used: ${c.kind === 'break' ? 'another break is already running on that date, so the two are merged' : 'it starts after the plan ends'}.</p>`;
@@ -133,17 +135,19 @@ export function careerClick(t: HTMLElement): boolean {
   return false;
 }
 
-/** What a move changes: whose rules apply from then on, and what happens to the tax-advantaged account. */
-function moveReadout(I: Inputs, c: CareerStep, end: number): string {
+/** What a move changes: whose rules apply from then on, and what happens to the tax-advantaged account. One line,
+ * with the rest folded under it. */
+function moveReadout(I: Inputs, c: CareerStep, end: number, open = false): string {
   const R = residence(I, end), day = dayOf(c.from);
   const k = R.findIndex(r => r.from === day);
   if (k < 0) return `<p>You already live in ${esc(TAX_SYSTEM_NAMES[c.country || I.taxSystem])} then, so nothing changes.</p>`;
   const from = getTaxSystem(I, R[k - 1].id), to = getTaxSystem(I, R[k].id);
-  const lines = [`<b>From ${fmtDate(c.from)} you live in ${esc(TAX_SYSTEM_NAMES[to.id])}</b>: its rules tax your salary, pension payouts and investments from then on. Income earned before the move is taxed where you lived then.`];
+  const short = `<b>From ${fmtDate(c.from)}: ${esc(countryShort(to.id))}'s tax rules.</b>${from.wrapper ? ` Your ${esc(from.wrapper)} moves to the free account.` : ''}`;
+  const lines = [`You live in ${esc(TAX_SYSTEM_NAMES[to.id])} from then on: its rules tax your salary, pension payouts and investments. Income earned before the move is taxed where you lived then.`];
   if (from.wrapper) lines.push(`Your ${esc(from.wrapper)} is closed when you leave and its value moves to the free investment account${to.wrapper ? `; new savings can go into ${esc(to.wrapper)}` : ''}.`);
   else if (to.wrapper) lines.push(`New savings can go into ${esc(to.wrapper)}.`);
   lines.push('Homes keep the rules of the country they are in; amounts stay in your display currency.');
-  return lines.map(l => `<p>${l}</p>`).join('');
+  return `<details class="mvmore"${open ? ' open' : ''}><summary><span>${short}</span></summary>${lines.map(l => `<p>${l}</p>`).join('')}</details>`;
 }
 
 /** Rewrites a select's option texts (same order), keeping its value. */

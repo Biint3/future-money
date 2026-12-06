@@ -33,7 +33,7 @@ export function esWealthTax(o: {
   region: EsRegion; financial: number; pension: number; homes: { value: number; cost: number; main: boolean; debt: number }[];
   /** The income tax bases and their tax for the límite conjunto (gains on assets held over a year left out). */
   capBase: number; capTax: number;
-}): { wealth: number; solidarity: number; base: number } {
+}): { wealth: number; solidarity: number; base: number; full: number } {
   const W = R.wealth;
   // homes at the highest of valor catastral and acquisition cost; the main home exempt up to 300.000 €, and its
   // loan deductible only in the share of the home that is not exempt
@@ -54,7 +54,9 @@ export function esWealthTax(o: {
   // the solidarity tax on large fortunes: its own scale, the same cap (counting the wealth tax), less the wealth tax paid
   const S = R.solidarity, q = progressive(Math.max(0, net - S.minimo), S.scale);
   const qCapped = Math.min(q, Math.max(W.minPay * q, room - wealth));
-  return { wealth, solidarity: Math.max(0, qCapped - wealth), base: net };
+  // without the cap, for saying how much it took off
+  const fullWealth = ip * (1 - W.bonus[o.region]);
+  return { wealth, solidarity: Math.max(0, qCapped - wealth), base: net, full: fullWealth + Math.max(0, q - fullWealth) };
 }
 
 /**
@@ -134,7 +136,7 @@ export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: bool
         homes: w.homes.map(h => ({ value: e(h.value), cost: e(h.cost), main: h.main, debt: e(h.debt) })),
         capBase: e(w.income.base), capTax: e(w.income.tax),
       });
-      return { wealth: r.wealth * s, solidarity: r.solidarity * s };
+      return { wealth: r.wealth * s, solidarity: r.solidarity * s, full: r.full * s };
     },
   };
 }
