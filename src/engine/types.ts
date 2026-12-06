@@ -356,7 +356,7 @@ export interface Point {
 
 export interface PlanEvent {
   date: string; age: number;
-  kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi' | 'payout' | 'state' | 'child' | 'partner';
+  kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi' | 'payout' | 'state' | 'esPension' | 'child' | 'partner';
   name: string;
   /**
    * What happened that day, DKK nominal. buy: price, cashOut (deposit and costs), loans. sell: net (after

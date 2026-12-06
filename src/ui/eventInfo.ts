@@ -148,9 +148,17 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
     }
     case 'state': {
       const y = yearAfter(res, e.date);
-      facts.push(f(`State pension: {0} in ${y.year}, taxed as personal income.`, { dkk: y.statePen, row: y }));
+      if (a.share !== undefined && a.share < 1) facts.push(f(`Folkepension (Danish state pension) in part: ${Math.round(a.share * 100)}%, for ${Math.round((a.months ?? 0) / 12)} years lived in Denmark of the ${Math.round(0.9 * (a.period ?? 0) / 12)} that give the full amount (9/10 of the years from 15 to pension age).`));
+      facts.push(f(`State pension: {0} in ${y.year}, taxed as personal income${y.country !== 'dk' && I.taxSystem === 'dk' ? ` in ${countryShort(y.country)}, and by Denmark at source` : ''}.`, { dkk: y.statePen, row: y }));
       if (y.living + y.housing > 0) facts.push(f(`That covers ${Math.round(Math.min(1, y.statePen / (y.living + y.housing)) * 100)}% of the year's living and housing costs, before tax.`));
       facts.push(f('No comparison: it follows from your state pension inputs.'));
+      break;
+    }
+    case 'esPension': {
+      const y = yearAfter(res, e.date);
+      facts.push(f(`Spain's contributory pension (pensión de jubilación): {0} a month, 14 times a year, from ${Math.round((a.months ?? 0) / 12)} years of contributions in Spain${(a.abroad ?? 0) > 0 ? `, paid pro rata: years in Denmark count for the percentage (EU rules), and Spain pays its share` : ''}.`, { dkk: a.monthly ?? 0, row: y }));
+      facts.push(f(`Your state pensions in ${y.year}: {0}, taxed where you live.`, { dkk: y.statePen, row: y }));
+      facts.push(f('No comparison: it follows from your work in Spain in the plan.'));
       break;
     }
   }

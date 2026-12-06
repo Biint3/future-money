@@ -74,7 +74,11 @@ export const GROUPS: FieldGroup[] = [
     ], help: I => (I.pensionScheme === '53a' ? PENSION_53A_HELP : 'Ordinary: contributions lower your income tax now; returns pay 15,3% PAL-skat (pension return tax); payouts are taxed. § 53 A: no deduction, payouts tax-free.') },
     { key: 'pensionPayout', label: 'Pension paid out as (Denmark; above 68.700 kr a year goes to livrente either way)', kind: 'sel', show: I => countriesLivedIn(I).has('dk') && ordinaryPart(I), options: [['rate', 'Ratepension (instalments over the payout period)'], ['life', 'Livrente (life annuity, for life)']] },
     num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
-    num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
+    { ...num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
+      help: I => [
+        I.taxSystem === 'dk' ? 'The full amount: in 2026 the grundbeløb (basic amount) is 7.544 kr a month; the pensionstillæg (supplement) on top depends on your other income. The plan pays the share your years in Denmark earn.' : '',
+        I.taxSystem !== 'es' && countriesLivedIn(I).has('es') ? "Work in Spain in the plan earns a Spanish pension on top, which the plan works out." : '',
+      ].filter(Boolean).join(' ') },
     num('statePensionAge', 'State pension age', 'int', 60, 80),
     { ...num('yearsAbroad', 'Years lived outside Denmark since your 15th birthday (until today)', 'num', 0, 80, I => I.taxSystem === 'dk'), help: 'Folkepension is earned by years lived in Denmark: in full with 9/10 of the years from 15 to pension age, else in proportion. Years abroad in the plan count too.' },
   ] },

@@ -65,6 +65,13 @@ export const ES_2026 = {
    * RDL 8/2023): base after a 700.000 € mínimo, 0% to 3 M€, then 1,7 / 2,1 / 3,5%; the wealth tax paid is deducted.
    */
   solidarity: { minimo: 700000, scale: [[3000000, 0], [5347998.03, 0.017], [10695996.06, 0.021], [Infinity, 0.035]] },
+  /**
+   * Pensión de jubilación (LGSS arts. 205–210 and DT 40ª after RDL 2/2023; Orden PJC cotización 2026): the
+   * minimum base of the Régimen General (for gaps) [UNVERIFIED: 2026 from the SMI], the maximum base (rises with
+   * prices + 1,2 pt a year to 2050), the maximum pension a month (prices + 0,115 pt a year to 2050), paid 14
+   * times a year; age 67, or 65 with 38 years and 6 months.
+   */
+  pension: { minBase: 1424.40, maxBase: 5101.20, maxBaseExtra: 0.012, maxPension: 3359.60, maxPensionExtra: 0.00115, extraUntil: 2050, payments: 14, age: 67, earlyAge: 65, earlyMonths: 462 },
   /** IBI ≈ 0.6% of the valor catastral, which is about half of market value [UNVERIFIED ratio]. */
   ibiOfMarket: 0.003,
   /** ITP (transfer tax on resale homes, buyer) by region; other: middle of the 6–13% range. */

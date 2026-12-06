@@ -59,3 +59,33 @@ describe('a Danish pension abroad', () => {
   });
 });
 
+
+describe('state pensions by where you lived and worked', () => {
+  it("folkepension: months lived in Denmark from 15 over 9/10 of the months to pension age", () => {
+    // born 1987, 40 at the start (300 months in Denmark since 15), Spain from 50 (120 more), pension at 70:
+    // 420 / (0,9 × 660) = 70,7% → 71%
+    const I = base({ statePension: 10_000, statePensionAge: 70, career: [move('2037-01-01')] });
+    expect(year(I, 2058).statePen).toBeCloseTo(120_000 * 0.71, 4);
+    const ev = run(I).events.find(e => e.kind === 'state')!;
+    expect(ev.amounts?.share).toBe(0.71);
+    // five years abroad before today: 360 / 594 → 61%
+    expect(year({ ...I, yearsAbroad: 5 }, 2058).statePen).toBeCloseTo(120_000 * 0.61, 4);
+    // staying in Denmark: the full amount
+    expect(year({ ...I, career: [] }, 2058).statePen).toBeCloseTo(120_000, 4);
+  });
+
+  it("Spain's pension: ten years worked there, Danish years counted and paid pro rata", () => {
+    // 300.000 kr a year (25.000 a month, between Spain's minimum and maximum bases) from the move at 50 to 60.
+    // Months in Denmark: 300 from 15 to 40, 120 in the plan; with Spain's 120 that is 540 ≥ 462, so the claim is at 65 (1 January 2052, k = 12: the best 324 of the last 348 months over 378).
+    // Window 2023–2051: 168 Danish months (nearest Spanish base, 25.000), 120 Spanish, then 60 months retired:
+    // 48 at the minimum base, 12 at half. Best 324: 288 × 25.000 + 36 × minimum. 540 months: 100%.
+    const I = base({ salary: 300_000, salaryGrowth: 0, retireAge: 60, statePension: 0, career: [move('2037-01-01')] });
+    const minB = 1424.40 * I.eurDkk;
+    const br = (288 * 25_000 + 36 * minB) / 378;
+    const monthly = br * 120 / 540;
+    const ev = run(I).events.find(e => e.kind === 'esPension')!;
+    expect(ev.date).toBe('2052-01-01');
+    expect(ev.amounts?.monthly).toBeCloseTo(monthly, 4);
+    expect(year(I, 2053).statePen).toBeCloseTo(monthly * 14, 4);
+  });
+});

@@ -4,6 +4,8 @@ import { DEFAULTS, HOME_DEFAULTS } from './defaults';
 import { getTaxSystem } from './tax';
 import { DK_2026 } from './tax/dk/rates-2026';
 import { dkNonResidentPensionTax } from './tax/dk';
+import { ES_2026 } from './tax/es/rates-2026';
+import { esPensionMonthly, folkepensionShare } from './statePension';
 import { careerSegments, residence } from './career';
 import { NO_DEFERRAL, deferOnLeaving, defers, repayOnSale, type ExitDeferral } from './tax/dk/exitDeferral';
 
@@ -191,11 +193,26 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   let ri = 0; // index into res of where you live now
   let R = T;  // that country's rules
   let si = 0, segYear = -1, segSalary = 0;
+  // public pensions earned by where you live and work (statePension.ts). Months count as y × 12 + m − 1.
+  const mIdx = (day: number) => { const d = ymd(day); return d.y * 12 + d.m - 1; };
+  const mDay = (k: number) => dayFrom(Math.floor(k / 12), (k % 12) + 1, 1);
+  const startM = mIdx(start), m15 = mIdx(birthday(birth, 15)), mState = mIdx(stateDay);
+  // Denmark's folkepension: today's country is Denmark; months lived there from 15 (less the years abroad entered),
+  // then the plan's months there before pension age
+  const dkOrigin = T.id === 'dk', abroadBefore = Math.round(Math.max(0, I.yearsAbroad ?? 0) * 12);
+  const dkBefore = dkOrigin ? Math.max(0, Math.min(startM, mState) - m15 - abroadBefore) : 0;
+  let dkPlan = 0, folke = NaN;
+  // Spain's contributory pension, for work in Spain when the amount entered is not Spain's own
+  const esOn = T.id !== 'es' && res.some(r => r.id === 'es'), EP = ES_2026.pension;
+  const esBases = new Map<number, number>(), dkMonths = new Set<number>();
+  let esMonths = 0, esDone = !esOn, esPenY = 0, esClaimDay = NaN, esMonthly = 0;
+  const esExtra = (day: number, x: number) => Math.pow(1 + x, Math.max(0, Math.min(ymd(day).y, EP.extraUntil) - 2026));
+  const esClaim65 = birthday(birth, EP.earlyAge), esClaim67 = birthday(birth, EP.age);
   // days on which something changes, inside the plan
   // children: birth to 18, with the child benefit's age bands (3, 7, 15) as events
   const kids = (I.children ?? []).map(dayOf).filter(Number.isFinite);
   const kidDays = kids.flatMap(k => [k, birthday(k, 3), birthday(k, 7), birthday(k, 15), birthday(k, 18)]);
-  const eventDays = [...new Set([retireDay, payoutDay, stateDay, pRetireDay, pPayoutDay, pStateDay, ...kidDays, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
+  const eventDays = [...new Set([retireDay, payoutDay, stateDay, ...(esOn ? [esClaim65, esClaim67] : []), pRetireDay, pPayoutDay, pStateDay, ...kidDays, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
     .filter(d => Number.isFinite(d) && d > start && d < end).sort((a, b) => a - b);
   const years: YearRow[] = [], points: Point[] = [], events: PlanEvent[] = [];
   let ei = 0; // next entry of eventDays
@@ -220,7 +237,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   if (retireDay > start && retireDay < end) events.push({ date: isoOf(retireDay), age: I.retireAge, kind: 'retire', name: 'Retire' });
   const inPlan = (d: number) => Number.isFinite(d) && d > start && d < end;
   if (inPlan(payoutDay) && (I.pension > 0 || I.pensionOwn + I.pensionEmployer > 0)) events.push({ date: isoOf(payoutDay), age: I.payoutAge, kind: 'payout', name: 'Pension payouts start' });
-  if (inPlan(stateDay) && I.statePension > 0) events.push({ date: isoOf(stateDay), age: I.statePensionAge, kind: 'state', name: 'State pension starts' });
+  const stateEvent: PlanEvent | null = inPlan(stateDay) && I.statePension > 0 ? { date: isoOf(stateDay), age: I.statePensionAge, kind: 'state', name: 'State pension starts' } : null;
+  if (stateEvent) events.push(stateEvent);
   kids.forEach((k, i) => { if (inPlan(k)) events.push({ date: isoOf(k), age: ageOn(birth, k), kind: 'child', name: `Child ${i + 1}` }); });
   if (P && inPlan(pRetireDay)) events.push({ date: isoOf(pRetireDay), age: ageOn(birth, pRetireDay), kind: 'partner', name: 'Partner stops working' });
   for (let k = 1; k < segs.length; k++) {
@@ -423,7 +441,40 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           const deductible = own + emp - alder;
           toLife = I.pensionPayout === 'life' ? deductible : Math.max(0, deductible - DK_2026.rateCap * f);
         }
-        const statePen = a >= stateDay ? statePenR : 0;
+        // public pensions: the folkepension by months lived in Denmark, fixed at pension age; Spain's at its claim
+        if (a < stateDay && R.id === 'dk') dkPlan += fm;
+        if (a >= stateDay && Number.isNaN(folke)) {
+          folke = dkOrigin ? folkepensionShare(dkBefore + dkPlan, mState - m15, isoOf(stateDay)) : 1;
+          if (stateEvent && dkOrigin) stateEvent.amounts = { share: folke, months: Math.round(dkBefore + dkPlan), period: mState - m15 };
+        }
+        const mi = mIdx(a);
+        if (R.id === 'dk' && dkOrigin) dkMonths.add(mi);
+        if (!esDone && esOn && R.id === 'es' && employed && a < esClaim67) {
+          const base = Math.min(Math.max(salary / 12, EP.minBase * I.eurDkk * priceAt(a)), EP.maxBase * I.eurDkk * priceAt(a) * esExtra(a, EP.maxBaseExtra));
+          esBases.set(mi, (esBases.get(mi) ?? 0) + base * fm); esMonths += fm;
+        }
+        if (!esDone && a >= esClaim65) {
+          // months insured in Denmark (lived there from 15) count for the years, the percentage and the pro rata
+          const dkM = dkOrigin ? Math.max(0, Math.min(startM, mi) - m15 - abroadBefore) + [...dkMonths].filter(k => k < mi && !esBases.has(k)).length : 0;
+          const n = Math.round(esMonths);
+          if (a >= esClaim67 || n + dkM >= EP.earlyMonths) {
+            esDone = true;
+            const fx = I.eurDkk;
+            esMonthly = esPensionMonthly({
+              claim: mi, bases: esBases, esMonths: n, abroadMonths: dkM,
+              abroad: k => dkMonths.has(k) || (dkOrigin && k < startM && k >= m15 + abroadBefore),
+              price: k => priceAt(mDay(k)), minBase: k => EP.minBase * fx * priceAt(mDay(k)),
+              maxPension: EP.maxPension * fx * priceAt(a) * esExtra(a, EP.maxPensionExtra),
+            }, ymd(a).y);
+            if (esMonthly > 0) {
+              esClaimDay = a; esPenY = esMonthly * EP.payments / priceAt(a);
+              events.push({ date: isoOf(a), age: ageAt(a), kind: 'esPension', name: "Spain's pension starts", amounts: { monthly: esMonthly, months: n, abroad: dkM } });
+            }
+          }
+        }
+        // the Spanish pension rises with prices from its claim
+        const folkePen = a >= stateDay ? statePenR * folke : 0, esPen = a >= esClaimDay ? esPenY * pi : 0;
+        const statePen = folkePen + esPen;
         const penPay = a >= payoutDay ? penPayR + penLifeR : 0, penFree = a >= payoutDay ? penFreeR : 0;
         // aldersopsparing and § 53 A pay out tax-free in Denmark only; living abroad, the country you live in
         // taxes them as pension income (the app does not model Danish withholding or treaties: docs/RATES.md)
@@ -466,7 +517,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const q = fm / 12;
         cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penTaxable * q; cb.penGain += penGain * q;
         // Danish pensions Denmark also taxes while you live in Spain (no treaty): ratepension, livrente, folkepension
-        if (R.id === 'es' && T.id === 'dk') cb.dkSrc += (penPay + statePen) * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
+        if (R.id === 'es' && T.id === 'dk') cb.dkSrc += (penPay + folkePen) * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
         cb.pSal += pSal * q; cb.pOwn += pOwn * q; cb.pEmp += pEmp * q; cb.pPay += pPay * q; cb.pState += pState * q;
         pSalT += pSal * q; pOwnT += pOwn * q; pEmpT += pEmp * q; pPayT += pPay * q; pStateT += pState * q; pDepT += pDep * q;
         salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFreeHere * q; statePenT += statePen * q;
