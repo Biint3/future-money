@@ -12,7 +12,12 @@ Set up 6 December 2026 with the first deploy to Cloudflare.
   `scripts/seo.mjs` writes `dist/sitemap.xml` with the build date after each build.
 - **Without JavaScript** a `<noscript>` line says what the planner does (search engines render the page, but
   previews and some AI crawlers don't).
-- **Links with Kontoro**: the footer links kontoro.app; Kontoro's landing page footer and its `llms.txt` link here.
+- **Links with Kontoro**: Kontoro's landing page footer and its `llms.txt` link here. The planner sends people to try
+  Kontoro from four places, every link tagged `?from=planner` so Kontoro's owner stats (Usage › Visits) count them as
+  "Net worth planner" (the page sends no referrer, so the tag is the only way to tell): a callout under "Where you stand
+  today" (Try Kontoro's demo: `kontoro.app/?demo=alex&lang=en&from=planner`, and About Kontoro: `kontoro.app/?from=planner`),
+  a line in Plan vs. reality (check-ins from Kontoro's export), a line under Import a file, and the footer. Kontoro carries
+  the tag from its home page to the demo and the sign-up.
 - The share picture is drawn from an HTML card (sea band, account layers, magenta route); change the words in it if
   the title changes.
 

@@ -236,6 +236,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
 .linkbtn{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
 .rk{white-space:normal!important;min-width:9em;width:38%}
 .fhelp{margin-bottom:6px}
+.kcta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--sea);font-size:15px}.kcta p{margin:0;flex:1 1 22em}.kcta a{color:inherit}.kcta .btn{text-decoration:none;white-space:nowrap}.kline{font-size:14px;color:var(--mute);margin:6px 0 0}.kline a{color:inherit;text-decoration:underline}
 .pageerr{position:fixed;left:16px;right:16px;bottom:16px;margin-inline:auto;width:auto;z-index:50;max-width:640px;background:var(--panel);color:var(--ink);border:2px solid var(--route);border-radius:8px;padding:12px 14px;font-size:14px;box-shadow:0 4px 18px rgb(0 0 0 / .18)}.pageerr #pageErrMsg{color:var(--mute);font-size:13px;overflow-wrap:anywhere}.pageerr .btn{margin-left:6px}
 </style>
 <nav class="phonebar" aria-label="Jump to"><div><b id="pbFig"></b><span id="pbSub"></span></div><div class="btns" style="margin:0"><a class="btn small" href="#legend">Edit inputs</a><a class="btn small" href="#results">Results</a></div></nav>
@@ -247,6 +248,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
   <div class="btns"><button class="btn" id="undo" disabled>Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
   <p class="note savenote" id="saveNote" data-s="local" aria-live="polite"><span class="dot"></span><span id="saveText">Saved in this browser</span></p>
   <div class="btns"><button type="button" class="btn small" id="exportBtn" title="A file with your inputs, check-ins and saved plans, to keep or open elsewhere">Export to a file</button><button type="button" class="btn small" id="importBtn" title="Open a file exported from this app, a balances file from Kontoro, or a spreadsheet (.xlsx) to prefill the inputs from">Import a file</button><input type="file" id="importFile" accept=".json,application/json,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
+  <p class="kline">Import a file also reads a balances file from Kontoro. New to it? <a href="https://kontoro.app/?demo=alex&amp;lang=en&amp;from=planner" target="_blank" rel="noopener">Try the demo, no account needed<span class="sr"> (opens in a new tab)</span></a>.</p>
   <p class="note" id="ioMsg" aria-live="polite"></p>
 </aside>
 <dialog id="kontoroDlg" class="dlg" aria-labelledby="kontoroTitle">
@@ -345,6 +347,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <h2>Where you stand today</h2>
     <p class="cap">The balances in the form, added up before any projection. Homes at today's value.</p>
     <div id="todayBody"></div>
+    <div class="kcta" id="kontoroCta"><p><b>Keep these balances up to date without typing them.</b> Kontoro, a free money app, adds up every account and currency you have and exports them here in one file.</p><a href="https://kontoro.app/?demo=alex&amp;lang=en&amp;from=planner" target="_blank" rel="noopener" class="btn small">Try Kontoro’s demo<span class="sr"> (opens in a new tab)</span></a><a href="https://kontoro.app/?from=planner" target="_blank" rel="noopener">About Kontoro<span class="sr"> (opens in a new tab)</span></a></div>
   </div>
   <div class="card">
     <div class="cardhead"><h2 id="c1title">Net worth by account</h2><button type="button" class="btn small widebtn" id="wideBtn" aria-pressed="false">Wide charts</button></div>
@@ -414,6 +417,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
   <div class="card" id="trackCard">
     <h2>Plan vs. reality</h2>
     <p class="cap">Record your real balances now and then, and save a plan to check later how it turned out. Amounts here are nominal: the money of each date.</p>
+    <p class="kline">Check-ins without typing: in <a href="https://kontoro.app/?from=planner" target="_blank" rel="noopener">Kontoro<span class="sr"> (opens in a new tab)</span></a>, <i>Settings › Your data › Export for the net worth planner</i> saves your balances at every month end; open that file with <i>Import a file</i>.</p>
     <div class="btns">
       <button type="button" class="btn" id="ckToday" aria-expanded="false" aria-controls="ckNow">Update my balances</button>
       <span class="plansave"><input id="planName" maxlength="80" placeholder="Name, e.g. Buy 2028" aria-label="Name for the saved plan"><button type="button" class="btn" id="planSave">Save this plan</button></span>
@@ -441,7 +445,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
   <p><b>A planning model, not financial advice.</b> It simplifies the tax rules (see <button type="button" class="linkbtn" id="footRules">Rules used</button>) and cannot know everything about your situation. <span id="rulesAsOf"></span> Check with <span id="checkWith">skat.dk</span> or an adviser before you act on a figure.</p>
   <p><b>Your data.</b> Your inputs are kept in this browser; the page sends them nowhere and loads nothing from other sites. Opened in Claude while signed in, it also keeps a private copy in your Claude account that only you can see. <i>Export to a file</i> saves a copy; <i>Reset to defaults</i>, or clearing this site's data, deletes the copy in this browser.</p>
   <p class="meta"><a href="https://github.com/biint3/future-money" target="_blank" rel="noopener">Source code<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/issues" target="_blank" rel="noopener">Report a problem<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party notices<span class="sr"> (opens in a new tab)</span></a><span id="buildInfo"></span></p>
-  <p>Track what you spend and your balances today with <a href="https://kontoro.app/">Kontoro</a>, a free money app; its <i>Export for the net worth planner</i> brings your balances here.</p>
+  <p>Track what you spend and your balances today with <a href="https://kontoro.app/?from=planner">Kontoro</a>, a free money app; its <i>Export for the net worth planner</i> brings your balances here.</p>
   <p>Charts: Apache ECharts (Apache-2.0) · Font: Overpass (SIL OFL 1.1)</p>
 </div></footer>
 <div class="pageerr" id="pageErr" hidden><b>Something went wrong on this page.</b> Reloading usually helps. If it keeps happening, please <a href="https://github.com/biint3/future-money/issues/new" target="_blank" rel="noopener">report it on GitHub<span class="sr"> (opens in a new tab)</span></a> with what you did just before. <span id="pageErrMsg"></span><div class="btns" style="margin:8px 0 0"><button type="button" class="btn small" id="pageErrReload">Reload page</button><button type="button" class="btn small" id="pageErrX">Close</button></div></div>
