@@ -128,6 +128,9 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
 
 const signed = (v: View, x: number) => (v.money(Math.abs(x)).match(/[1-9]/) ? `${x >= 0 ? '+' : '−'}${v.money(Math.abs(x))}` : v.money(0));
 
+/** Check-ins shown in full; earlier ones are folded by year. */
+const RECENT = 5;
+
 /** The plan the table compares with; null = the verdict's plan. */
 let cmpId: string | null = null;
 /** The "Compare with" select changed. Returns true when the card needs redrawing. */
@@ -146,12 +149,23 @@ export function renderTrack(chart: ECharts, v: View): void {
   // table: one row per check-in against one chosen plan, projected and difference in their own columns
   const tvPlan = trackVerdict(S.track)?.plan;
   const cmp = PL.find(p => p.id === cmpId) ?? PL.find(p => p.name === tvPlan) ?? PL.at(-1);
-  const rows = [...CK].reverse().map(c => {
+  const row = (c: (typeof CK)[number]) => {
     const nw = checkInNetWorth(c);
     const pv = cmp ? planValueAt(cmp, c.date) : null, d = pv === null ? 0 : nw - pv;
     const cells = !cmp ? '' : pv === null ? '<td>–</td><td>–</td>' : `<td>${v.money(pv)}</td><td class="${!/[1-9]/.test(v.money(Math.abs(d))) ? '' : d >= 0 ? 'pos' : 'neg'}">${signed(v, d)}</td>`;
     return `<tr><td>${fmtDate(c.date)}${c.note ? `<br><span class="note">${esc(c.note)}</span>` : ''}</td><td><b>${v.money(nw)}</b></td>${cells}<td><button type="button" class="btn small" data-tr="delck" data-id="${esc(c.id)}" aria-label="Delete the check-in of ${fmtDate(c.date)}">Delete</button></td></tr>`;
-  }).join('');
+  };
+  const head = `<thead><tr><th>Check-in</th><th>Net worth</th>${cmp ? `<th>${PL.length > 1 ? 'Projected' : `"${esc(cmp.name)}" projected`}</th><th>Difference</th>` : ''}<th><span class="vh">Delete</span></th></tr></thead>`;
+  const table = (list: typeof CK) => `<div class="scroll"><table>${head}<tbody>${list.map(row).join('')}</tbody></table></div>`;
+  // the latest few in full; earlier ones (a Kontoro import brings years of month-ends) folded by year
+  const newest = [...CK].reverse(), recent = newest.slice(0, RECENT), older = newest.slice(RECENT);
+  const years = [...new Set(older.map(c => c.date.slice(0, 4)))];
+  const wasOpen = new Set([...byId('trackTable').querySelectorAll<HTMLDetailsElement>('details[data-ck][open]')].map(d => d.dataset.ck!));
+  const yearGroup = (y: string) => {
+    const list = older.filter(c => c.date.startsWith(y)), n = list.length;
+    return `<details class="ckyear" data-ck="${y}"${wasOpen.has(y) ? ' open' : ''}><summary><b>${y}</b> <span class="note">${n} check-in${n === 1 ? '' : 's'}, ${v.money(checkInNetWorth(list[0]))} on ${fmtDate(list[0].date)}</span></summary>${table(list)}</details>`;
+  };
+  const earlier = older.length ? `<details class="ckmore" data-ck="all"${wasOpen.has('all') ? ' open' : ''}><summary>Earlier check-ins (${older.length})</summary>${years.map(yearGroup).join('')}</details>` : '';
   // the end value in the chosen basis: deflated by the plan's own inflation when in today's money
   const endValue = (p: (typeof PL)[number]) => {
     const x = p.nw.at(-1)!, yrs = yearsBetween(dayOf(p.start), planPointDay(p, p.nw.length - 1));
@@ -167,7 +181,7 @@ export function renderTrack(chart: ECharts, v: View): void {
     : CK.length && PL.length ? '<p class="note">No saved plan covers your latest check-in yet: save a plan, then record check-ins after it.</p>' : '';
   byId('trackTable').innerHTML = verdict + (empty
     ? '<p class="note">Nothing recorded yet. Every month or two, update the balances in the form and press "Update my balances"; save the plan you follow so you can see later how reality compares.</p>'
-    : `${CK.length ? `${PL.length > 1 ? `<label class="cmpsel">Compare with <select id="trCmp">${PL.map(p => `<option value="${esc(p.id)}"${p === cmp ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}<div class="scroll"><table><thead><tr><th>Check-in</th><th>Net worth</th>${cmp ? `<th>${PL.length > 1 ? 'Projected' : `"${esc(cmp.name)}" projected`}</th><th>Difference</th>` : ''}<th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+    : `${CK.length ? `${PL.length > 1 ? `<label class="cmpsel">Compare with <select id="trCmp">${PL.map(p => `<option value="${esc(p.id)}"${p === cmp ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}${table(recent)}${earlier}` : ''}
        ${PL.length ? `<p class="note">Saved plans (${PL.length} of ${MAX_PLANS}). Try as a scenario keeps your plan and compares its choices with today's balances; Make it my baseline replaces your plan with it, balances as they were then (Undo brings yours back).</p><ul class="check">${plans}</ul>` : ''}`);
   if (empty) return;
 
