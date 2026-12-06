@@ -28,7 +28,8 @@ export const circled = (n: number) => (n >= 1 && n <= 20 ? String.fromCharCode(0
 /** What an event is called in the key under the chart. */
 export const eventText = (e: PlanEvent) =>
   e.kind === 'retire' ? 'Retire' : e.kind === 'buy' ? `Buy ${e.name}` : e.kind === 'sell' ? `Sell ${e.name}` : e.kind === 'refi' ? `Refinance ${e.name}`
-    : e.kind === 'move' ? `Move to ${e.name}` : e.kind === 'job' ? `${e.name} starts` : e.name;
+    : e.kind === 'move' ? `Move to ${e.name}` : e.kind === 'job' ? `${e.name} starts`
+    : e.kind === 'pjob' ? `Partner: ${e.name} starts` : e.kind === 'pbreak' ? `Partner's break: ${e.name}` : e.name;
 
 /**
  * Thin grey lines for retirement, purchases, sales, job changes and moves, numbered ①②… in date order

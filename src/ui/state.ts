@@ -129,10 +129,10 @@ export function loadIntoBaseline(I: Inputs): void {
   S.base = S.inp = I;
 }
 
-/** An id for a new home ('h') or work change ('c') used by no plan: the baseline's or any scenario's own items. */
-export function newItemId(prefix: 'h' | 'c'): string {
-  const list = prefix === 'h' ? 'homes' : 'career';
-  const items: { id?: string }[] = [...S.base[list], ...S.inp[list], ...S.scen.list.flatMap(s => (s.changes[list]?.add ?? []) as { id?: string }[])];
+/** An id for a new home ('h'), work change ('c') or partner's work change ('p') used by no plan: the baseline's or any scenario's own items. */
+export function newItemId(prefix: 'h' | 'c' | 'p'): string {
+  const list = prefix === 'h' ? 'homes' : prefix === 'c' ? 'career' : 'partnerCareer';
+  const items: { id?: string }[] = [...(S.base[list] ?? []), ...(S.inp[list] ?? []), ...S.scen.list.flatMap(s => (s.changes[list]?.add ?? []) as { id?: string }[])];
   const used = items.map(x => x.id);
   return freeId(prefix, used);
 }

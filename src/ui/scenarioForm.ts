@@ -79,6 +79,7 @@ function prune(box: Element, keep: Element | null): void {
 const LIST = {
   homes: { prefix: 'h', fields: HOME_FIELD_BY_KEY as Map<string, Field<unknown>>, box: 'homes', noun: 'home' },
   career: { prefix: 'c', fields: CAREER_FIELD_BY_KEY as Map<string, Field<unknown>>, box: 'career', noun: 'work change' },
+  partnerCareer: { prefix: 'pc', fields: CAREER_FIELD_BY_KEY as Map<string, Field<unknown>>, box: 'pcareer', noun: "partner's work change" },
 } as const;
 
 let lastOpened: string | null = null;
@@ -109,8 +110,8 @@ export function decorateForm(): void {
   GROUPS.forEach((g, gi) => counts.set(gi, g.fields.filter(f => changed.has(f.key)).length));
   const add = (pred: (gi: number) => boolean, n: number) => GROUPS.forEach((g, gi) => { if (pred(gi)) counts.set(gi, counts.get(gi)! + n); });
 
-  for (const list of ['homes', 'career'] as ListKey[]) {
-    const L = LIST[list], items = I[list] as (Home | CareerStep)[];
+  for (const list of ['homes', 'career', 'partnerCareer'] as ListKey[]) {
+    const L = LIST[list], items = (I[list] ?? []) as (Home | CareerStep)[];
     let n = 0;
     items.forEach((x, i) => {
       const c = itemChanges(B, s, list, x.id), id = (k: string) => `${L.prefix}${i}_${k}`;
@@ -122,7 +123,7 @@ export function decorateForm(): void {
         return;
       }
       n += c.fields.length;
-      const b = (B[list] as (Home | CareerStep)[]).find(y => y.id === x.id) as unknown as Record<string, unknown>;
+      const b = ((B[list] ?? []) as (Home | CareerStep)[]).find(y => y.id === x.id) as unknown as Record<string, unknown>;
       for (const k of c.fields) {
         const f = L.fields.get(k);
         if (f) markChanged(id(k), `${x.name}, ${labelOf(f, x).toLowerCase()}`, valueText(f, b[k], cur, r), `data-ri="${list}:${x.id}:${k}"`);
@@ -137,7 +138,7 @@ export function decorateForm(): void {
     const gone = removedItems(B, s, list) as (Home | CareerStep)[];
     n += gone.length;
     if (gone.length) byId(L.box)?.insertAdjacentHTML('beforeend', gone.map(x => `<div class="${DEC} stub"><span><b>${esc(x.name)}</b>: removed in this scenario</span><button type="button" class="btn small" data-ri="${list}:${x.id}">Bring it back</button></div>`).join(''));
-    add(gi => (list === 'homes' ? !!GROUPS[gi].homes : !!GROUPS[gi].career), n);
+    add(gi => (list === 'homes' ? !!GROUPS[gi].homes : list === 'career' ? !!GROUPS[gi].career : !!GROUPS[gi].partnerCareer), n);
   }
 
   // children: those born by today are the same in every scenario

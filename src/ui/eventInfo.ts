@@ -1,6 +1,6 @@
 // What a timeline event does: facts about the day itself and, where it makes sense, the plan re-run
 // without it. Pure (no DOM), unit-tested; main.ts renders the result.
-import { careerSegments, dayOf, planEnd, run, type Inputs, type PlanEvent, type RunResult, type YearRow } from '../engine';
+import { careerSegments, dayOf, partnerWork, planEnd, run, type Inputs, type PlanEvent, type RunResult, type YearRow } from '../engine';
 import { scenarioDiff, type DiffRow } from './compare';
 import { retirementView } from './stopWork';
 import { countryShort } from './taxNames';
@@ -30,6 +30,12 @@ export function stepAt(I: Inputs, e: PlanEvent): number {
     && Math.max(dayOf(I.startDate), dayOf(c.from)) === d && (e.kind === 'move' || c.name === e.name));
 }
 
+/** The partner's break or job change behind a pbreak or pjob event. */
+export function partnerStepAt(I: Inputs, e: PlanEvent): number {
+  const d = dayOf(e.date);
+  return (I.partnerCareer ?? []).findIndex(c => c.kind === (e.kind === 'pbreak' ? 'break' : 'job') && Math.max(dayOf(I.startDate), dayOf(c.from)) === d && c.name === e.name);
+}
+
 /** The form control behind an event, for "Edit this": a home's date, a career card, an age field. */
 export function editTarget(I: Inputs, e: PlanEvent): string | null {
   const home = I.homes.findIndex(h => h.name === e.name);
@@ -39,6 +45,7 @@ export function editTarget(I: Inputs, e: PlanEvent): string | null {
     case 'refi': return home >= 0 ? `h${home}_refiDate` : null;
     case 'job': case 'break': case 'move': { const k = stepAt(I, e); return k >= 0 ? `c${k}_card` : null; }
     case 'retire': return 'f_retireAge';
+    case 'pjob': case 'pbreak': { const k = partnerStepAt(I, e); return k >= 0 ? `pc${k}_card` : null; }
     case 'partner': return 'f_partnerRetireAge';
     case 'together': return 'f_partnerFrom';
     case 'payout': return 'f_payoutAge';
@@ -129,6 +136,19 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
         facts.push(f(rv.runsOut === null ? `The money lasts to ${I.endAge} in median markets.` : `The money runs out at ${rv.runsOut} in median markets.`));
       }
       if (I.retireAge + 1 <= I.endAge) alt = { label: 'working one more year', inputs: { ...I, retireAge: I.retireAge + 1 } };
+      break;
+    }
+    case 'pjob': {
+      const b = yearBefore(res, e.date), y = yearAfter(res, e.date);
+      if (b && y) facts.push(f(`Your partner's salary {0} in ${b.year}, {1} in ${y.year} (yearly, before tax).`, { dkk: b.partnerSalary, row: b }, { dkk: y.partnerSalary, row: y }));
+      const k = partnerStepAt(I, e);
+      if (k >= 0) alt = { label: `without your partner's ${e.name.toLowerCase()}`, inputs: { ...I, partnerCareer: I.partnerCareer.filter((_, j) => j !== k) } };
+      break;
+    }
+    case 'pbreak': {
+      const k = partnerStepAt(I, e), sg = k >= 0 ? careerSegments(partnerWork(I), planEnd(I)).find(s => s.step === k && !s.paid) : undefined;
+      if (sg) facts.push(f(`Your partner has no salary for about ${Math.round((sg.to - sg.from) / 30.44)} months; their costs go on and their pension contributions pause.`));
+      if (k >= 0) alt = { label: `without your partner's ${e.name.toLowerCase()}`, inputs: { ...I, partnerCareer: I.partnerCareer.filter((_, j) => j !== k) } };
       break;
     }
     case 'partner': {

@@ -1,7 +1,7 @@
 // Field schema for the input form: labels, units, groups and validation bounds.
 // Pure (no DOM) so the bounds and cross-field checks are unit-tested.
 // Bounds are in engine units: DKK for money, decimals for percentages.
-import { CAREER_DEFAULTS, DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, birthday, dayOf, isIsoDate, isoOf, migrateInputs, planEnd, stepIgnored, ymd, type CareerStep, type Home, type Inputs, type TaxSystemId } from '../engine';
+import { CAREER_DEFAULTS, DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, birthday, dayOf, isIsoDate, isoOf, migrateInputs, partnerWork, planEnd, stepIgnored, ymd, type CareerStep, type Home, type Inputs, type TaxSystemId } from '../engine';
 import { fmtDate, fmtDecimal } from './format';
 
 type KeysOfType<T, V> = { [K in keyof T]-?: T[K] extends V ? K : never }[keyof T];
@@ -26,6 +26,7 @@ export interface FieldGroup {
   title: string; open: boolean; fields: Field[];
   /** render the homes list after the fields */ homes?: boolean;
   /** render the breaks and job changes after the fields */ career?: boolean;
+  /** render the partner's breaks and job changes after the fields */ partnerCareer?: boolean;
   /** render the children's dates of birth after the fields */ children?: boolean;
   /** a line of text under the title */ note?: (I: Inputs) => string;
 }
@@ -126,8 +127,8 @@ export const GROUPS: FieldGroup[] = [
     num('statePensionAge', 'State pension age', 'int', 60, 80),
     { ...num('yearsAbroad', 'Years lived outside Denmark since your 15th birthday (until today)', 'num', 0, 80, I => I.taxSystem === 'dk'), help: 'Folkepension is earned by years lived in Denmark: in full with 9/10 of the years from 15 to pension age, else in proportion. Years abroad in the plan count too.' },
   ] },
-  { title: 'Partner', open: false, note: I => !I.partner ? 'Living with a partner, now or from a date: their income, costs and pension join the plan.'
-    : `${livingTogetherNow(I) ? 'You live together' : `From ${fmtDate(I.partnerFrom)} you live together`}: your partner's salary, pension and taxes join the plan, and so do their own living costs below. Rent, homes, children and savings are the household's, shared by the two of you. Their job runs from today until their retirement age.`, fields: [
+  { title: 'Partner', open: false, partnerCareer: true, note: I => !I.partner ? 'Living with a partner, now or from a date: their income, costs and pension join the plan.'
+    : `${livingTogetherNow(I) ? 'You live together' : `From ${fmtDate(I.partnerFrom)} you live together`}: your partner's salary, pension and taxes join the plan, and so do their own living costs below. Rent, homes, children and savings are the household's, shared by the two of you. Their job runs from today until their retirement age, with any breaks and job changes you add below.`, fields: [
     bool('partner', 'I live with a partner, or will'),
     { key: 'partnerFrom', label: 'Living together from (a date before today: you already do)', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: I => I.partner,
       help: I => livingTogetherNow(I) ? '' : 'Until then the plan is yours alone: your costs and your rent. From that day your partner\'s income, costs and savings join, and the rent becomes the one you pay together (under Housing).' },
@@ -332,6 +333,7 @@ export const CAREER_FIELDS: Field<CareerStep>[] = [
 ];
 export const CAREER_FIELD_BY_KEY = new Map<string, Field<CareerStep>>(CAREER_FIELDS.map(f => [f.key, f]));
 export const careerKey = (i: number, k: keyof CareerStep) => `career.${i}.${k}`;
+export const partnerCareerKey = (i: number, k: keyof CareerStep) => `partnerCareer.${i}.${k}`;
 
 export const HOME_FIELDS: Field<Home>[] = HOME_SECTIONS.flatMap(s => s.fields);
 export const HOME_FIELD_BY_KEY = new Map<string, Field<Home>>(HOME_FIELDS.map(f => [f.key, f]));
@@ -402,6 +404,14 @@ export function crossChecks(I: Inputs): Issue[] {
     if (why) out.push({ level: 'warn', keys: [careerKey(i, c.kind === 'break' && why.includes('ends') ? 'to' : 'from')], msg: `${c.name}: not used, ${why}.` });
     else if (dayOf(c.from) >= retire) out.push({ level: 'warn', keys: [careerKey(i, 'from')], msg: `${c.name}: starts after you retire (${fmtDate(isoOf(retire))}), so it changes nothing.` });
   });
+  if (I.partner && I.partnerCareer?.length) {
+    const PW = partnerWork(I), pRetire = birthday(dayOf(I.partnerBirth), I.partnerRetireAge);
+    PW.career.forEach((c, i) => {
+      const why = stepIgnored(PW, c, end);
+      if (why) out.push({ level: 'warn', keys: [partnerCareerKey(i, c.kind === 'break' && why.includes('ends') ? 'to' : 'from')], msg: `Partner's ${c.name}: not used, ${why}.` });
+      else if (dayOf(c.from) >= pRetire) out.push({ level: 'warn', keys: [partnerCareerKey(i, 'from')], msg: `Partner's ${c.name}: starts after they retire (${fmtDate(isoOf(pRetire))}), so it changes nothing.` });
+    });
+  }
   return out;
 }
 
@@ -466,6 +476,8 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
   out.homes = withIds(Array.isArray(src.homes) ? src.homes.map((h, i) => sanitizeHome(h, `Home ${i + 1}`)) : defaults.homes.map(h => ({ ...h })), 'h');
   out.children = Array.isArray(src.children) ? src.children.filter(isIsoDate).slice(0, 12) : [...defaults.children];
   out.career = withIds(Array.isArray(src.career) ? src.career.slice(0, 20).map(c => sanitizeCareerStep(c)) : defaults.career.map(c => ({ ...c })), 'c');
+  // the partner has breaks and job changes only (no moves: the household lives where you do), and no country of their own
+  out.partnerCareer = withIds(Array.isArray(src.partnerCareer) ? src.partnerCareer.slice(0, 20).map(c => sanitizeCareerStep(c)).filter(c => c.kind !== 'move').map(c => ({ ...c, country: '' as const })) : (defaults.partnerCareer ?? []).map(c => ({ ...c })), 'p');
   if (typeof src.taxSystem === 'string' && src.taxSystem in TAX_SYSTEM_NAMES) out.taxSystem = src.taxSystem as Inputs['taxSystem'];
   // homes saved before homes had a country are in the country you lived in
   if (Array.isArray(src.homes)) src.homes.forEach((h, i) => { if (!(h && typeof h === 'object' && 'country' in h)) out.homes[i].country = out.taxSystem; });

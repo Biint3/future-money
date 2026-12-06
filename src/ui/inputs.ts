@@ -5,7 +5,7 @@ import { FIELD_BY_KEY, GROUPS, countrySummary, crossChecks, fieldError, helpOf, 
 import { TAX_SYSTEM_NAMES, type TaxSystemId } from '../engine';
 import { S, pushHistory, save } from './state';
 import { renderHomes, homeChanged } from './homes';
-import { careerChanged, renderCareer } from './career';
+import { PARTNER, careerChanged, renderCareer } from './career';
 import { childChanged, renderChildren } from './children';
 
 /** Spending fields shown under the children list. */
@@ -108,7 +108,7 @@ function groupFields(fields: Field[]): string {
 }
 
 export function renderFields(): void {
-  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.children ? '<div class="hread" id="spendSum"></div>' : ''}${groupFields(g.children ? g.fields.filter(f => !KID_KEYS.has(f.key)) : g.fields)}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.children ? `<h3 class="sub3">Children</h3><div id="kids"></div>${groupFields(g.fields.filter(f => KID_KEYS.has(f.key)))}<button type="button" class="btn" id="addKid">+ Add a child</button>` : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
+  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.children ? '<div class="hread" id="spendSum"></div>' : ''}${groupFields(g.children ? g.fields.filter(f => !KID_KEYS.has(f.key)) : g.fields)}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.partnerCareer ? '<div id="pcareerWrap"><h3 class="sub3">Partner\'s breaks and job changes</h3><div id="pcareer"></div><div class="btns"><button type="button" class="btn" id="addPBreak">+ Add a break</button><button type="button" class="btn" id="addPJob">+ Add a job change</button></div></div>' : ''}${g.children ? `<h3 class="sub3">Children</h3><div id="kids"></div>${groupFields(g.fields.filter(f => KID_KEYS.has(f.key)))}<button type="button" class="btn" id="addKid">+ Add a child</button>` : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
   fillFields();
 }
 
@@ -132,6 +132,8 @@ export function refreshShown(): void {
     const box = byId('f_' + f.key)?.closest<HTMLElement>('.f, .chk');
     if (box) box.hidden = !shown(f, S.inp);
   }
+  const pw = document.getElementById('pcareerWrap');
+  if (pw) pw.hidden = !S.inp.partner;
   // a country's card shows while any of its settings applies, with a one-line summary
   document.querySelectorAll<HTMLDetailsElement>('details.ccard').forEach(d => {
     const id = d.id.slice(3) as TaxSystemId;
@@ -166,6 +168,8 @@ export function readField(el: HTMLInputElement | HTMLSelectElement): boolean {
   if (m) return homeChanged(+m[1], m[2] as keyof Home, el);
   const c = /^c(\d+)_(\w+)$/.exec(el.id);
   if (c) return careerChanged(+c[1], c[2] as keyof CareerStep, el);
+  const pc = /^pc(\d+)_(\w+)$/.exec(el.id);
+  if (pc) return careerChanged(+pc[1], pc[2] as keyof CareerStep, el, PARTNER);
   const k = /^k(\d+)$/.exec(el.id);
   if (k) return childChanged(+k[1], el as HTMLInputElement);
   const key = el.id.slice(2), f = FIELD_BY_KEY.get(key);

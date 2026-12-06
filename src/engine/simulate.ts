@@ -6,7 +6,7 @@ import { DK_2026 } from './tax/dk/rates-2026';
 import { dkNonResidentPensionTax } from './tax/dk';
 import { ES_2026 } from './tax/es/rates-2026';
 import { esPensionDetail, folkepensionShare } from './statePension';
-import { careerSegments, residence } from './career';
+import { careerSegments, partnerWork, residence } from './career';
 import { NO_DEFERRAL, deferOnLeaving, defers, repayOnSale, type ExitDeferral } from './tax/dk/exitDeferral';
 
 export function annuity(principal: number, rateY: number, months: number): number {
@@ -205,10 +205,13 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   });
   // work: today's job, then breaks and job changes (deterministic)
   const segs = careerSegments(I, end);
+  // the partner's work: today's job, then their breaks and job changes, up to their retirement
+  const pWork = P ? partnerWork(I) : null;
+  const pSegs = pWork ? careerSegments(pWork, end) : [];
   const res = residence(I, end);
   let ri = 0; // index into res of where you live now
   let R = T;  // that country's rules
-  let si = 0, segYear = -1, segSalary = 0;
+  let si = 0, segYear = -1, segSalary = 0, psi = 0, pSegYear = -1, pSegSalary = 0;
   // public pensions earned by where you live and work (statePension.ts). Months count as y × 12 + m − 1.
   const mIdx = (day: number) => { const d = ymd(day); return d.y * 12 + d.m - 1; };
   const mDay = (k: number) => dayFrom(Math.floor(k / 12), (k % 12) + 1, 1);
@@ -230,7 +233,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const kidDays = kids.flatMap(k => [k, birthday(k, 3), birthday(k, 7), birthday(k, 15), birthday(k, 18)]);
   // the § 53 A pension taken out on a chosen date (today at the earliest)
   const take53Day = I.take53 === 'date' && s53 ? Math.max(start, dayOf(I.take53Date)) : NaN;
-  const eventDays = [...new Set([retireDay, togetherDay, payoutDay, stateDay, take53Day, ...(esOn ? [esClaim65, esClaim67] : []), pRetireDay, pPayoutDay, pStateDay, ...kidDays, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
+  const eventDays = [...new Set([retireDay, togetherDay, payoutDay, stateDay, take53Day, ...(esOn ? [esClaim65, esClaim67] : []), pRetireDay, pPayoutDay, pStateDay, ...kidDays, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...pSegs.map(s => s.from), ...res.map(r => r.from)])]
     .filter(d => Number.isFinite(d) && d > start && d < end).sort((a, b) => a - b);
   const years: YearRow[] = [], points: Point[] = [], events: PlanEvent[] = [];
   let ei = 0; // next entry of eventDays
@@ -265,6 +268,12 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     if (sg.from >= retireDay || sg.from >= end || !c) continue;
     if (!sg.paid) events.push({ date: isoOf(sg.from), age: ageOn(birth, sg.from), kind: 'break', name: c.name });
     else if (c.kind === 'job' && sg.step !== prev.step) events.push({ date: isoOf(sg.from), age: ageOn(birth, sg.from), kind: 'job', name: c.name });
+  }
+  for (let k = 1; k < pSegs.length; k++) {
+    const sg = pSegs[k], prev = pSegs[k - 1], c = pWork!.career[sg.step];
+    if (sg.from >= pRetireDay || sg.from >= end || !c) continue;
+    if (!sg.paid) events.push({ date: isoOf(sg.from), age: ageOn(birth, sg.from), kind: 'pbreak', name: c.name });
+    else if (c.kind === 'job' && sg.step !== prev.step) events.push({ date: isoOf(sg.from), age: ageOn(birth, sg.from), kind: 'pjob', name: c.name });
   }
 
   // guardrails: the share of planned retirement living costs, against the investments the plan expects
@@ -320,7 +329,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     let pPayR = 0;
     const setPayoutP = (day: number) => { if (P && day >= pPayoutDay && pen2 > 0) pPayR = pen2 / Math.max(1, yearsBetween(day, pPayoutEnd)); };
     setPayoutP(yearStart);
-    const pSalaryR = P ? I.partnerSalary * Math.pow(1 + I.partnerGrowth, g) : 0, pStateR = P ? I.partnerStatePension * 12 * pi : 0;
+    const pStateR = P ? I.partnerStatePension * 12 * pi : 0;
 
     // totals for the year
     let exitTaxYear = 0;
@@ -599,9 +608,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const est = estimate(R, cashSalary, own + emp, own, year, penTaxable, statePen, lastNki + saleGain, rentalSurplus, f, alder + to53);
         // the partner: their job and pension run from today; their income is the household's (and taxed in the
         // plan) once you live together. Before, their pension grows on its own.
-        const pSalAll = P && a < pRetireDay ? pSalaryR : 0, pPayAll = P && a >= pPayoutDay ? pPayR : 0;
-        const pDep = pSalAll * (I.partnerPensionOwn + I.partnerPensionEmployer) * R.pensionDepositFactor();
-        const pSal = tog ? pSalAll : 0, pOwn = pSal * I.partnerPensionOwn, pEmp = pSal * I.partnerPensionEmployer;
+        // their salary follows their own work segments (breaks unpaid, job changes with their own pay and pension)
+        if (P) while (psi < pSegs.length - 1 && pSegs[psi].to <= a) { psi++; pSegYear = -1; }
+        const psg = P ? pSegs[psi] : null, pEmployed = !!psg && psg.paid && a < pRetireDay;
+        if (pEmployed && pSegYear !== year) { pSegYear = year; pSegSalary = psg!.B * Math.pow(1 + psg!.g, yearsBetween(psg!.anchor, Math.max(psg!.anchor, yearStart))); }
+        const pSalAll = pEmployed ? pSegSalary : 0, pPayAll = P && a >= pPayoutDay ? pPayR : 0;
+        const pOwnR = psg ? psg.own : 0, pEmpR = psg ? psg.emp : 0;
+        const pDep = pSalAll * (pOwnR + pEmpR) * R.pensionDepositFactor();
+        const pSal = tog ? pSalAll : 0, pOwn = pSal * pOwnR, pEmp = pSal * pEmpR;
         const pPay = tog ? pPayAll : 0, pState = tog && a >= pStateDay ? pStateR : 0;
         const pEst = tog ? estimateP(R, pSal - pOwn, pOwn + pEmp, pOwn, year, pPay, pState, 0, 0, f, 0) : 0;
 

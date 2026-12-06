@@ -128,6 +128,7 @@ file is the checklist for keeping them current. Last full review: **2026-12-06**
 | P9 | United States, married: filing jointly (joint brackets, standard deduction, gains bands, NIIT and additional Medicare from 250.000 $, Social Security from 32.000 $); a home sale's exclusion 250.000 $ per owner. The senior deduction (2025–2028) not modelled | Law (Rev. Proc. 2025-32); gains bands [UNVERIFIED] | `makeUS` (`calc`) | 2026-12-06 | Each autumn |
 | P10 | Unmarried partners are two singles everywhere (Spain: no joint return for parejas de hecho; Switzerland: Grundtarif each; US: single each) | Law | — | 2026-12-06 | — |
 | P11 | State pensions are entered: a couple's folkepension pensionstillæg (4.467 kr each, tested on the couple's income), Switzerland's 150% cap for a married couple's AHV and Spain's higher minimum with a dependent spouse are noted in the form, not computed | Choice | `schema.ts` (help) | 2026-12-06 | Yearly |
+| P12 | The partner's breaks and job changes work as yours: a break has no salary and no pension contributions, their costs go on; a job change sets a new salary path, raise and pension rates; all stop at their retirement age. They have no moves: the household lives where you do, and a job's country is ignored | Choice | `career.ts` (`partnerWork`), `simulate.ts` | 2026-12-06 | — |
 
 ## Markets and modelling
 

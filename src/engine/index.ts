@@ -4,7 +4,7 @@ export { dayOf, dayFrom, isoOf, isIsoDate, ymd, birthday, ageOn, yearsBetween, t
 export { milestones, type Milestones } from './milestones';
 export { sheetReplica } from './replica';
 export { DEFAULTS, EXAMPLE_DEFAULTS, HOME_DEFAULTS, CAREER_DEFAULTS } from './defaults';
-export { careerSegments, pathSalary, residence, stepIgnored, type Segment } from './career';
+export { careerSegments, partnerWork, pathSalary, residence, stepIgnored, type Segment } from './career';
 export { getTaxSystem, TAX_SYSTEM_NAMES, RULES_YEAR } from './tax';
 export { DK_2026 } from './tax/dk/rates-2026';
 export { fiAgeOf } from './milestones';
