@@ -3,7 +3,7 @@
 // plan you are editing: the strip at the top of the form and its list of changes.
 import { esc } from './format';
 import { byId } from './inputs';
-import { S, activeName, inScenario, pushHistory, reapply, save, switchPlan } from './state';
+import { S, activeName, planNameOf, inScenario, pushHistory, reapply, save, switchPlan } from './state';
 import {
   BASE, BASE_NAME, MAX_SCENARIOS, NAME_MAX, addScenario, changeCount, copyName, deleteScenario, findScenario,
   marketChanges, renameScenario, revertChild, revertInput, revertItem,
@@ -26,24 +26,28 @@ function say(text: string, undo = false): void {
   clearTimeout(sayTimer);
   if (text) {
     const tidy = () => { if (byId('sbMsg').contains(document.activeElement)) sayTimer = setTimeout(tidy, 4000); else byId('sbMsg').innerHTML = ''; };
-    sayTimer = setTimeout(tidy, 12000);
+    sayTimer = setTimeout(tidy, 9000);
   }
-  byId('sbMsg').innerHTML = text ? `${esc(text)}${undo ? ' <button type="button" class="btn small" data-sb="undo">Undo</button>' : ''}` : '';
+  // emptied first, so the same message twice in a row is announced again
+  const el = byId('sbMsg');
+  el.innerHTML = '';
+  if (text) requestAnimationFrame(() => { el.innerHTML = `${esc(text)}${undo ? ' <button type="button" class="btn small" data-sb="undo">Undo</button>' : ''}`; });
 }
+export { say as sayInBar };
 
-const nameForm = (label: string, value: string, ok: string) => `<form class="sbname" id="sbForm"><label class="sr" for="sbName">${label}</label><input id="sbName" maxlength="${NAME_MAX}" placeholder="Name, e.g. Retire at 60" value="${esc(value)}" autocomplete="off"><button type="submit" class="btn small sbok">${ok}</button><button type="button" class="btn small" data-sb="cancel">Cancel</button></form>`;
+const nameForm = (label: string, value: string, ok: string) => `<form class="sbname" id="sbForm"><label class="sr" for="sbName">${label}</label><input id="sbName" maxlength="${NAME_MAX}" placeholder="Name, e.g. Retire at 60" value="${esc(value)}" autocomplete="off" title="Up to ${NAME_MAX} characters"><button type="submit" class="btn small sbok">${ok}</button><button type="button" class="btn small" data-sb="cancel">Cancel</button></form>`;
 
 function chip(id: string): string {
   const s = findScenario(S.scen, id), on = S.scen.active === id;
   const n = s ? changeCount(S.base, s) : 0, mk = s ? marketChanges(S.base, s).length > 0 : false;
   const name = s ? s.name : BASE_NAME;
-  return `<button type="button" role="radio" class="sbchip" data-plan="${esc(id)}" aria-checked="${on}" tabindex="${on ? 0 : -1}" title="${esc(name)}${s ? `, ${changesText(n)}` : ''}"><span class="sbn">${esc(name)}</span>${s ? `<span class="sbc">· ${changesText(n)}</span>` : ''}${mk ? '<span class="sbw" aria-hidden="true">⚠</span><span class="sr">, changes market assumptions</span>' : ''}</button>`;
+  return `<button type="button" role="radio" class="sbchip" data-plan="${esc(id)}" aria-checked="${on}" tabindex="${on ? 0 : -1}" title="${esc(name)}${s ? `, ${n ? changesText(n) : 'no changes yet'}` : ''}"><span class="sbn">${esc(name)}</span>${s && n ? `<span class="sbc">·&nbsp;${changesText(n)}</span>` : ''}${mk ? '<span class="sbw" aria-hidden="true">⚠</span><span class="sr">, changes market assumptions</span>' : ''}</button>`;
 }
 
 export function renderScenarioBar(): void {
   const bar = byId('scenBar'), row = byId('sbRow'), has = S.scen.list.length > 0, full = S.scen.list.length >= MAX_SCENARIOS;
   bar.dataset.on = has ? '1' : '0';
-  const add = mode === 'new' ? nameForm('Name of the new scenario', '', 'Create')
+  const add = mode === 'new' ? nameForm('Name of the new scenario (it starts from the baseline)', '', 'Create') + (has ? '<span class="note sbhint">Starts from the baseline. To start from this one, use ⋯ Duplicate.</span>' : '')
     : `<button type="button" class="btn small sbnew" id="sbNew" aria-label="New scenario"${full ? ' aria-disabled="true"' : ''}><span aria-hidden="true">+</span><span class="sbnt"> New scenario</span></button>`;
   if (!has) {
     row.innerHTML = `${add}${mode === 'new' ? '' : '<span class="note sbhint">Try a what-if without changing your plan.</span>'}`;
@@ -68,6 +72,7 @@ export function renderStrip(): void {
   document.title = s ? `${s.name}: Net Worth Projection` : 'Net Worth Projection';
   byId('eyebrow').textContent = s ? `Scenario: ${s.name}` : S.scen.list.length ? BASE_NAME : '';
   byId('eyebrow').hidden = !S.scen.list.length;
+  byId('eyebrow').classList.toggle('scen', !!s);
   byId('reset').textContent = s ? "Clear this scenario's changes" : 'Reset to defaults';
   if (!S.scen.list.length) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
@@ -97,7 +102,7 @@ function measure(): void {
 function create(name: string, from = BASE, dup = false): void {
   const fresh = addScenario(S.scen, freeId('s', S.scen.list.map(s => s.id)), name, from);
   if (!fresh) { say(`You have ${MAX_SCENARIOS} scenarios, the most kept. Delete one to add another.`); return; }
-  pushHistory(dup ? 'the duplicate' : 'the new scenario');
+  pushHistory(dup ? `duplicating "${planNameOf(from)}"` : 'adding a scenario', false);
   S.scen = fresh; reapply(); save();
   mode = 'idle'; menuOpen = false;
   say(dup ? `Duplicated as "${activeName()}"; you are editing the copy.` : `Created "${activeName()}". Edits now change this scenario only.`);
@@ -105,11 +110,12 @@ function create(name: string, from = BASE, dup = false): void {
   focusChip();
 }
 
-const focusChip = () => (document.querySelector<HTMLElement>('#sbRow .sbchip[aria-checked=true]') ?? byId('sbSelect'))?.focus();
+/** Focus on the plan control that is showing: the active chip, or the select on narrow screens. */
+const focusChip = () => [document.querySelector<HTMLElement>('#sbRow .sbchip[aria-checked=true]'), byId('sbSelect'), byId('sbNew')].find(e => e && e.offsetParent !== null)?.focus();
 
 function action(a: string): void {
   const s = findScenario(S.scen, S.scen.active);
-  if (a === 'undo') { byId('undo').click(); say(''); return; }
+  if (a === 'undo') { byId('undo').click(); say(''); focusChip(); return; }
   if (a === 'cancel') { mode = 'idle'; renderScenarioBar(); (byId('sbNew') ?? byId('sbMore'))?.focus(); return; }
   if (!s) return;
   menuOpen = false;
@@ -122,10 +128,10 @@ function action(a: string): void {
     S.scen = { ...S.scen, list: S.scen.list.map(x => (x.id === s.id ? { ...x, changes: {} } : x)) };
     reapply(); save();
     say(`Cleared the ${changesText(n)} in "${s.name}". Undo brings them back.`, true);
-    changed(); return;
+    changed(); byId('sbMore')?.focus(); return;
   }
   if (a === 'del') {
-    pushHistory(`deleting "${s.name}"`);
+    pushHistory(`deleting "${s.name}"`, false);
     S.scen = deleteScenario(S.scen, s.id); reapply(); save();
     say(`Deleted "${s.name}"${n ? ` and its ${changesText(n)}` : ''}.`, true);
     changed(); focusChip();
@@ -160,7 +166,7 @@ export function initScenarioBar(onChange: () => void): void {
     const name = byId<HTMLInputElement>('sbName').value;
     if (mode === 'new') { create(name); return; }
     const s = findScenario(S.scen, S.scen.active);
-    if (s && name.trim() && name.trim() !== s.name) { pushHistory('the rename'); S.scen = renameScenario(S.scen, s.id, name); save(); say(`Renamed to "${activeName()}".`); }
+    if (s && name.trim() && name.trim() !== s.name) { pushHistory(`renaming "${s.name}"`, false); S.scen = renameScenario(S.scen, s.id, name); save(); say(`Renamed to "${activeName()}".`); }
     mode = 'idle'; renderScenarioBar(); changed(); byId('sbMore')?.focus();
   });
   bar.addEventListener('change', e => { if ((e.target as HTMLElement).id === 'sbSelect') showPlan((e.target as HTMLSelectElement).value); });
@@ -170,6 +176,12 @@ export function initScenarioBar(onChange: () => void): void {
       if (mode !== 'idle') { e.preventDefault(); action('cancel'); return; }
       if (menuOpen) { e.preventDefault(); menuOpen = false; renderScenarioBar(); byId('sbMore')?.focus(); return; }
     }
+    if (t.closest('#sbMenu') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      const items = [...byId('sbMenu').querySelectorAll<HTMLElement>('button')], k = items.indexOf(t);
+      e.preventDefault();
+      items[(k + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+      return;
+    }
     if (!t.classList.contains('sbchip')) return;
     const chips = [...bar.querySelectorAll<HTMLElement>('.sbchip')], i = chips.indexOf(t);
     const j = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? (i + 1) % chips.length
@@ -178,6 +190,11 @@ export function initScenarioBar(onChange: () => void): void {
     if (j < 0) return;
     e.preventDefault();
     showPlan(chips[j].dataset.plan!);
+  });
+  // leaving the actions menu with Tab closes it
+  bar.addEventListener('focusout', e => {
+    const to = (e as FocusEvent).relatedTarget as HTMLElement | null;
+    if (menuOpen && (e.target as HTMLElement).closest('.sbmore') && to && !to.closest('.sbmore')) { menuOpen = false; byId('sbMore')?.setAttribute('aria-expanded', 'false'); byId('sbMenu').hidden = true; }
   });
   // a click outside the actions menu closes it
   document.addEventListener('click', e => {

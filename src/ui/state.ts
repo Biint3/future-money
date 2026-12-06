@@ -78,6 +78,8 @@ export const inScenario = (): boolean => S.scen.active !== BASE && !!findScenari
 
 /** The plan being edited and shown, named: "Baseline" or the scenario's name. */
 export const activeName = (): string => planName(S.scen, S.scen.active);
+/** A plan's name by id. */
+export const planNameOf = (id: string): string => planName(S.scen, id);
 
 /**
  * Takes S.inp as the active plan's inputs: the baseline itself, or the active scenario's changes
@@ -135,8 +137,8 @@ export function newItemId(prefix: 'h' | 'c'): string {
 }
 
 /** Call before changing S.inp, S.base or S.scen so the change can be undone; `what` names it for the Undo button. */
-export function pushHistory(what = 'the last change'): void {
-  const where = inScenario() ? ` in "${activeName()}"` : '';
+export function pushHistory(what = 'the last change', here = true): void {
+  const where = here && inScenario() ? ` in "${activeName()}"` : '';
   hist.push({ snap: JSON.stringify({ inp: S.base, scen: S.scen }), what: what + where });
   if (hist.length > HISTORY_MAX) hist.shift();
 }

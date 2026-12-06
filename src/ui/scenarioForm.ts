@@ -9,7 +9,7 @@ import { S, inScenario } from './state';
 import { BASE, TODAY_HOME_KEYS, changedKeys, childChanges, findScenario, itemChanges, removedItems, sharedKeys, type ListKey } from './scenarios';
 import { CAREER_FIELD_BY_KEY, FIELD_BY_KEY, GROUPS, HOME_FIELD_BY_KEY, labelOf, type Field } from './schema';
 import { valueText } from './scenarioText';
-import { revert as revertChange, showPlan } from './scenarioBar';
+import { revert as revertChange, sayInBar, showPlan } from './scenarioBar';
 const DEC = 'sbdec';
 
 /** Inserts a decoration into a field's box: after its error box, before its help line. */
@@ -28,20 +28,28 @@ function markChanged(id: string, label: string, was: string, data: string): void
   place(box, chipHtml(label, was, data));
 }
 
-/** Read-only: a value that is the baseline's in every scenario. */
-function lock(id: string, why?: string): void {
+/**
+ * Read-only: a value that is the baseline's in every scenario. Text boxes are readonly; selects and
+ * tick boxes are aria-disabled (still focusable, with the note read out) and their changes refused.
+ * `note`: the id of the note that explains it.
+ */
+function lock(id: string, note?: string, why?: string): void {
   const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null, box = el?.closest('.f, .chk');
   if (!el || !box) return;
   box.classList.add('lock');
   el.dataset.locked = '1';
-  if (el instanceof HTMLSelectElement || (el as HTMLInputElement).type === 'checkbox') el.disabled = true; else (el as HTMLInputElement).readOnly = true;
+  if (el instanceof HTMLSelectElement || (el as HTMLInputElement).type === 'checkbox') el.setAttribute('aria-disabled', 'true'); else (el as HTMLInputElement).readOnly = true;
   if (why) place(box, why);
+  if (note) { el.dataset.desc = el.getAttribute('aria-describedby') ?? ''; el.setAttribute('aria-describedby', `${el.dataset.desc} ${note}`.trim()); }
 }
 
 function clear(): void {
   document.querySelectorAll(`#fields .${DEC}`).forEach(e => e.remove());
   document.querySelectorAll('#fields .chg, #fields .lock').forEach(e => e.classList.remove('chg', 'lock'));
-  document.querySelectorAll<HTMLInputElement>('#fields [data-locked]').forEach(e => { e.readOnly = false; e.disabled = false; e.removeAttribute('title'); delete e.dataset.locked; });
+  document.querySelectorAll<HTMLInputElement>('#fields [data-locked]').forEach(e => {
+    e.readOnly = false; e.removeAttribute('aria-disabled'); e.removeAttribute('title'); delete e.dataset.locked;
+    if (e.dataset.desc !== undefined) { if (e.dataset.desc) e.setAttribute('aria-describedby', e.dataset.desc); else e.removeAttribute('aria-describedby'); delete e.dataset.desc; }
+  });
   document.querySelectorAll<HTMLElement>('#fields [data-sbhide]').forEach(e => { e.hidden = false; delete e.dataset.sbhide; });
 }
 
@@ -63,12 +71,13 @@ export function decorateForm(): void {
     markChanged('f_' + k, labelOf(f, I), valueText(f, B[k as keyof typeof B], cur, r), `data-rk="${k}"`);
   }
   // today's figures: read-only, explained once per group (on its first such field)
-  const noted = new Set<Element>();
+  const noted = new Map<Element, string>();
   for (const k of sharedKeys(B)) {
     const g = document.getElementById('f_' + k)?.closest('#fields > details');
-    const first = !!g && !noted.has(g);
-    if (g) noted.add(g);
-    lock('f_' + k, first ? `<p class="${DEC} locknote">From the baseline: today's figures${k === 'birthDate' || k === 'partnerBirth' ? ' and dates of birth' : ''} are the same in every scenario. <button type="button" class="linkb" data-golock="f_${k}">Edit them there</button></p>` : undefined);
+    if (!g) continue;
+    const first = !noted.has(g);
+    if (first) noted.set(g, `lk_${k}`);
+    lock('f_' + k, noted.get(g), first ? `<p class="${DEC} locknote" id="lk_${k}">From the baseline: today's figures${k === 'birthDate' || k === 'partnerBirth' ? ' and dates of birth' : ''} are the same in every scenario. <button type="button" class="linkb" data-golock="f_${k}">Edit in the baseline</button></p>` : undefined);
     document.getElementById('f_' + k)?.setAttribute('title', 'The same in every scenario: edit it in the baseline');
   }
 
@@ -95,9 +104,10 @@ export function decorateForm(): void {
         if (f) markChanged(id(k), `${x.name}, ${labelOf(f, x).toLowerCase()}`, valueText(f, b[k], cur, r), `data-ri="${list}:${x.id}:${k}"`);
       }
       if (list === 'homes' && (x as Home).ownedNow) {
-        for (const k of [...TODAY_HOME_KEYS, 'ownedNow']) lock(id(k));
+        const nid = `lkh_${i}`;
+        card.querySelector('.hhead')?.insertAdjacentHTML('afterend', `<p class="${DEC} locknote" id="${nid}">Value and loans today come from the baseline. To sell it in this scenario, set a sale date.</p>`);
+        for (const k of [...TODAY_HOME_KEYS, 'ownedNow']) lock(id(k), nid);
         hide(card.querySelector('[data-act=remove]'));
-        card.querySelector('.hhead')?.insertAdjacentHTML('afterend', `<p class="${DEC} locknote">Value and loans today come from the baseline. To sell it in this scenario, set a sale date.</p>`);
       }
     });
     const gone = removedItems(B, s, list) as (Home | CareerStep)[];
@@ -109,7 +119,7 @@ export function decorateForm(): void {
   // children: those born by today are the same in every scenario
   const kids = childChanges(B, s);
   I.children.forEach((d, i) => {
-    if (d <= I.startDate) { lock(`k${i}`); hide(document.querySelector(`[data-kid-rm="${i}"]`)); }
+    if (d <= I.startDate) { lock(`k${i}`, undefined, `<p class="${DEC} locknote">Born by today: the same in every scenario.</p>`); hide(document.querySelector(`[data-kid-rm="${i}"]`)); }
     else if (kids.add.includes(d)) document.getElementById(`k${i}`)?.closest('.f')?.insertAdjacentHTML('beforeend', `<p class="${DEC} addbadge">Added in this scenario</p>`);
   });
   if (kids.remove.length) byId('kids')?.insertAdjacentHTML('beforeend', kids.remove.map(d => `<div class="${DEC} stub"><span>Child born <b>${esc(valueText({ kind: 'date' } as Field<unknown>, d, cur, r))}</b>: removed in this scenario</span><button type="button" class="btn small" data-rc="${d}">Bring it back</button></div>`).join(''));
@@ -117,7 +127,7 @@ export function decorateForm(): void {
 
   document.querySelectorAll<HTMLElement>('#fields > details > summary').forEach((sum, gi) => {
     const n = counts.get(gi) ?? 0;
-    if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg"> · ${n} changed</span>`);
+    if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg">·&nbsp;${n} changed</span>`);
   });
 }
 
@@ -127,6 +137,7 @@ export function scenarioFormClick(t: HTMLElement): boolean {
   if (go) {
     const id = go.dataset.golock!;
     showPlan(BASE);
+    sayInBar("Now editing the baseline: today's figures are shared by every scenario.");
     const el = document.getElementById(id);
     el?.closest('details')?.setAttribute('open', '');
     el?.focus();
@@ -154,4 +165,9 @@ export function scenarioFormClick(t: HTMLElement): boolean {
     return true;
   }
   return false;
+}
+
+/** A change or click on a locked control (aria-disabled select or tick box): refused. Returns true when refused. */
+export function lockedControl(t: HTMLElement): boolean {
+  return t instanceof HTMLElement && t.dataset.locked === '1' && t.getAttribute('aria-disabled') === 'true';
 }

@@ -63,9 +63,16 @@ describe('key figures against the baseline', () => {
     return { d: kpiDeltas({ res: rs, ms: milestones(rs, real) }, { res: rb, ms: milestones(rb, real) }, real, money), rb, rs };
   };
 
-  it('the same plan is the same on every figure but the chance, which has no comparison', () => {
+  it('the same plan: net worth says so; the same ages say nothing; the chance only once both are simulated', () => {
     const { d } = both(base(), base());
-    expect(d.map(x => x?.text ?? null)).toEqual(['Same as baseline', null, 'Same as baseline', 'Same as baseline', 'Same as baseline']);
+    expect(d.map(x => x?.text ?? null)).toEqual(['Same as baseline', null, null, null, null]);
+  });
+
+  it('the chance in whole percentage points, as shown', () => {
+    const rb = run(base()), ms = milestones(rb, true), one = (c: number, b: number) => kpiDeltas({ res: rb, ms }, { res: rb, ms }, true, money, { cur: c, base: b })[1];
+    expect(one(0.02, 0.93)).toEqual({ text: '▼ 91 points lower than the baseline', better: false });
+    expect(one(0.88, 0.866)).toEqual({ text: '▲ 1 point higher than the baseline', better: true });
+    expect(one(0.871, 0.866)).toEqual({ text: 'Same as baseline', better: null }); // both show 87%
   });
 
   it('net worth is compared at this plan’s retirement age, in the basis shown', () => {

@@ -37,6 +37,12 @@ export class McRunner {
     this.timer = setTimeout(() => this.start(id, snapshot), this.debounceMs);
   }
 
+  /** Drops any pending or running run: its results are ignored (a cached result is shown instead). */
+  cancel(): void {
+    clearTimeout(this.timer);
+    ++this.seq;
+  }
+
   private start(id: number, inputs: Inputs): void {
     this.lastInputs = inputs;
     if (this.workerOk) {

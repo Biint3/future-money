@@ -54,7 +54,7 @@ export function setHeadline(res: RunResult, ms: Milestones, stop: number | null 
 }
 
 /** A KPI's comparison with the baseline, under its label. */
-const deltaHtml = (d: Delta | null | undefined) => (!d ? '' : `<span class="kd${d.better === true ? ' pos' : d.better === false ? ' loss' : ''}">${esc(d.text)}${d.better === null ? '' : `<span class="sr"> (${d.better ? 'better' : 'worse'})</span>`}</span>`);
+const deltaHtml = (d: Delta | null | undefined) => (!d ? '' : `<span class="kd${d.better === true ? ' pos' : d.better === false ? ' loss' : ''}">${esc(d.text).replace(/^([▲▼]) /, '<span aria-hidden="true">$1 </span>')}${d.better === null ? '' : `<span class="sr"> (${d.better ? 'better' : 'worse'})</span>`}</span>`);
 
 /** `deltas`: in a scenario, each KPI against the baseline (scenarioText.kpiDeltas). */
 export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McView, stop?: number | null, deltas?: (Delta | null)[]): void {

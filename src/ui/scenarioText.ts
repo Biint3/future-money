@@ -69,7 +69,7 @@ const years = (n: number) => `${n} year${n === 1 ? '' : 's'}`;
 
 /** An age milestone (sooner is better; null: not reached in the plan). */
 function ageDelta(a: number | null, b: number | null, never = 'not reached'): Delta | null {
-  if (a === b) return { text: 'Same as baseline', better: null };
+  if (a === b) return null;
   if (a !== null && b !== null) return a < b
     ? { text: `▲ ${years(b - a)} earlier than baseline`, better: true }
     : { text: `▼ ${years(a - b)} later than baseline`, better: false };
@@ -78,19 +78,24 @@ function ageDelta(a: number | null, b: number | null, never = 'not reached'): De
 
 /**
  * The KPI row's comparison with the baseline, one per KPI in order (net worth at retirement, chance
- * the money lasts, financial independence, 1 M€, debt-free); null where none is shown. Net worth is
- * compared at this plan's retirement age, so a scenario that retires earlier is compared at that age.
+ * the money lasts, financial independence, 1 M€, debt-free); null where nothing is shown: an age that
+ * is the same, or the chance while either plan's markets are not simulated yet (`chance` null). Net
+ * worth is compared at this plan's retirement age, so a scenario that retires earlier is compared at that age.
  */
 export function kpiDeltas(
   cur: { res: RunResult; ms: Milestones }, base: { res: RunResult; ms: Milestones }, real: boolean, money: (dkk: number) => string,
+  chance: { cur: number; base: number } | null = null,
 ): (Delta | null)[] {
   const age = cur.res.inputs.retireAge;
   const d = cur.ms.atRetire - netWorthAt(base.res, age, real), shown = money(Math.abs(d));
   const nw: Delta = /^0\b/.test(shown) ? { text: 'Same as baseline', better: null }
     : d > 0 ? { text: `▲ ${shown} more than the baseline at ${age}`, better: true } : { text: `▼ ${shown} less than the baseline at ${age}`, better: false };
   const hadDebt = (r: RunResult) => r.years.some(y => y.debt > 1);
-  const debt = cur.ms.debtFree === base.ms.debtFree && hadDebt(cur.res) === hadDebt(base.res) ? { text: 'Same as baseline', better: null }
-    : cur.ms.debtFree !== null && base.ms.debtFree !== null ? ageDelta(cur.ms.debtFree, base.ms.debtFree) : null;
-  return [nw, null, ageDelta(cur.ms.fiAge, base.ms.fiAge), ageDelta(cur.ms.millionEur, base.ms.millionEur), debt];
+  const debt = cur.ms.debtFree !== null && base.ms.debtFree !== null && hadDebt(cur.res) && hadDebt(base.res) ? ageDelta(cur.ms.debtFree, base.ms.debtFree) : null;
+  // the chance in whole percentage points, as the KPI shows it
+  const pts = chance ? Math.round(chance.cur * 100) - Math.round(chance.base * 100) : 0;
+  const ch: Delta | null = !chance ? null : pts === 0 ? { text: 'Same as baseline', better: null }
+    : { text: `${pts > 0 ? '▲' : '▼'} ${Math.abs(pts)} point${Math.abs(pts) === 1 ? '' : 's'} ${pts > 0 ? 'higher' : 'lower'} than the baseline`, better: pts > 0 };
+  return [nw, ch, ageDelta(cur.ms.fiAge, base.ms.fiAge), ageDelta(cur.ms.millionEur, base.ms.millionEur), debt];
 }
 

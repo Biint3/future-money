@@ -6,8 +6,8 @@ import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
 import { childClick } from './children';
-import { initScenarioBar, renderScenarioBar } from './scenarioBar';
-import { decorateForm, scenarioFormClick } from './scenarioForm';
+import { initScenarioBar, renderScenarioBar, sayInBar } from './scenarioBar';
+import { decorateForm, lockedControl, scenarioFormClick } from './scenarioForm';
 import { kpiDeltas } from './scenarioText';
 import { changeCount, findScenario } from './scenarios';
 import { S, activeName, canUndo, editBaseline, inScenario, inputsFrom, loadIntoBaseline, reapply, resetInputs, save, saveListeners, savedPart, undo, undoWhat, view, pushHistory } from './state';
@@ -87,18 +87,27 @@ const runner = new McRunner({
   progress: (done, runs) => status(`Simulating ${runs.toLocaleString('da-DK')} markets… ${Math.round(done / runs * 100)}%`),
   done: (summary, ms, where) => {
     mc = summary; mcKey = pendingKey;
+    mcCache.delete(mcKey); mcCache.set(mcKey, { summary, alt: null });
+    if (mcCache.size > MC_CACHE) mcCache.delete(mcCache.keys().next().value!);
     status(''); void ms; void where; mcAlt = null;
     renderMc();
   },
-  alt: p => { mcAlt = p; renderMc(); },
+  alt: p => { mcAlt = p; const c = mcCache.get(mcKey); if (c) c.alt = p; renderMc(); },
 });
 let mcAlt: number | null = null; // the chance the money lasts with the other spending rule
+/** Simulated markets of recent inputs (by their JSON), so switching between plans shows them at once. */
+const mcCache = new Map<string, { summary: E.McSummary; alt: number | null }>();
+const MC_CACHE = 12;
+/** The same text for the same inputs whatever the order of their keys (undo and loading reorder them). */
+const keyOf = (x: unknown): string => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v));
 
 function renderMc(): void {
   if (!last) return;
   const v = view(), stale = mcKey !== pendingKey;
   const mcv: McView = { summary: mc, stale };
-  renderSummary(last.res, last.ms, v, mcv, stopFor(), baseLast ? kpiDeltas(last, baseLast, S.real, d => v.money(d)) : undefined);
+  const baseMc = baseLast ? mcCache.get(keyOf(S.base)) : undefined;
+  const chance = baseMc && mc && !stale ? { cur: mc.pLasts, base: baseMc.summary.pLasts } : null;
+  renderSummary(last.res, last.ms, v, mcv, stopFor(), baseLast ? kpiDeltas(last, baseLast, S.real, d => v.money(d), chance) : undefined);
   // phone bar: the verdict's figure once the markets are in, else net worth at retirement
   const k = byId('kpis').querySelectorAll('.kpi'), pick = mc && !stale ? k[1] : k[0];
   byId('pbFig').textContent = pick?.querySelector('b')?.textContent ?? '';
@@ -122,14 +131,16 @@ function update(): void {
   baseLast = inScenario() && changeCount(S.base, findScenario(S.scen, S.scen.active)!) > 0 ? (r => ({ res: r, ms: E.milestones(r, S.real) }))(E.run(S.base)) : null;
   renderScenarioBar();
   decorateForm();
-  taxSel.disabled = inScenario();
-  taxSel.title = inScenario() ? 'The country you live in today is the same in every scenario: change it in the baseline, or add a move abroad.' : '';
-  const key = JSON.stringify(S.inp);
+  if (inScenario()) { taxSel.setAttribute('aria-disabled', 'true'); taxSel.setAttribute('aria-describedby', 'ctryNote'); } else { taxSel.removeAttribute('aria-disabled'); taxSel.removeAttribute('aria-describedby'); }
+  byId('ctryNote').hidden = !inScenario();
+  const key = keyOf(S.inp);
   // the "Moved" note stays until the inputs change some other way
   if (movedKey && key !== movedKey) { movedKey = ''; byId('evMoved').hidden = true; }
   if (key !== pendingKey) {
     pendingKey = key;
-    if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
+    const hit = mcCache.get(key);
+    if (hit) { runner.cancel(); mc = hit.summary; mcKey = key; mcAlt = hit.alt; status(''); }
+    else if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
   }
   renderZoomBar(...planYears(res)); renderZoomNotes();
   const saved = compareRun(), cmp = eventCompare(res) ?? saved;
@@ -295,7 +306,7 @@ function applyMove(e: E.PlanEvent, m: Moved): void {
   const note = byId('evMoved');
   note.innerHTML = `${esc(eventText(e))} moved to ${esc(m.where)}. <button type="button" class="btn small" data-evundo>Undo</button>`;
   note.hidden = false;
-  movedKey = JSON.stringify(S.inp);
+  movedKey = keyOf(S.inp);
 }
 let movedKey = '';
 byId('evMoved').addEventListener('click', e => {
@@ -460,7 +471,9 @@ function onChartZoom(): void {
 const taxSel = byId<HTMLSelectElement>('taxSystem');
 taxSel.innerHTML = COUNTRY_OPTIONS().map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
 taxSel.value = S.inp.taxSystem;
-taxSel.addEventListener('change', () => { pushHistory('the change of country'); S.inp.taxSystem = taxSel.value as E.TaxSystemId; save(); update(); });
+taxSel.addEventListener('change', () => {
+  if (inScenario()) { taxSel.value = S.inp.taxSystem; sayInBar('The country you live in today is the same in every scenario. Change it in the baseline, or add a move abroad to this scenario.'); return; }
+  pushHistory('the change of country'); S.inp.taxSystem = taxSel.value as E.TaxSystemId; save(); update(); });
 initScenarioBar(() => { taxSel.value = S.inp.taxSystem; fillFields(); update(); });
 
 const setSeg = () => {
@@ -473,9 +486,10 @@ byId('basisReal').onclick = () => { S.real = true; setSeg(); save(); update(); }
 byId('basisNom').onclick = () => { S.real = false; setSeg(); save(); update(); };
 byId('fields').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement | null;
+  if (t && lockedControl(t)) { fillFields(); update(); return; }
   if (t?.id && /^(f_|h\d+_|c\d+_|k\d+$)/.test(t.id) && readField(t)) update();
 });
-byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (scenarioFormClick(t)) return; if (homeClick(t) || careerClick(t) || childClick(t)) update(); });
+byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (lockedControl(t) && (t as HTMLInputElement).type === 'checkbox') { e.preventDefault(); return; } if (scenarioFormClick(t)) return; if (homeClick(t) || careerClick(t) || childClick(t)) update(); });
 byId('fields').addEventListener('toggle', e => homeToggle(e.target as HTMLElement), true);
 byId('undo').onclick = () => { if (undo()) { taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); } };
 byId('reset').onclick = () => { resetInputs(); taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); };
