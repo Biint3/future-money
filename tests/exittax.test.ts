@@ -27,9 +27,9 @@ describe('exit tax on moving abroad', () => {
     expect(move(base(90_000)).amounts!.exitTax).toBe(0);
   });
 
-  it('taxes only the gain, once: the free account keeps its value, its basis steps up', () => {
+  it('taxes only the gain, once: the investment account keeps its value, its basis steps up', () => {
     const a = run(base(1_000_000)), stay = run(base(1_000_000, { career: [] }));
-    // same market path: the free account is worth the same either way
+    // same market path: the investment account is worth the same either way
     expect(a.years[0].depot).toBeCloseTo(stay.years[0].depot, 4);
     // no second tax on the same gain at year end abroad (nothing is sold)
     expect(a.years[0].shareTax).toBeCloseTo(a.years[0].exitTax, 4);

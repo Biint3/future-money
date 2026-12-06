@@ -86,7 +86,7 @@ export const GROUPS: FieldGroup[] = [
       ['move', 'All before moving abroad'],
       ['date', 'All on a date'],
     ], help: I => I.take53 === 'payout' ? 'Over the payout period from the payout age. Tax-free in Denmark; living abroad, that country taxes the payouts (Spain: as income). Or take it all out at once, before moving abroad or on a date.'
-      : `All at once, invested in your free account at its value, so later gains count from there and are taxed like any investment where you live. ${I.take53 === 'move'
+      : `All at once, invested in your investment account at its value, so later gains count from there and are taxed like any investment where you live. ${I.take53 === 'move'
         ? 'Taken out while you still live in Denmark: tax-free there, and before Spain could tax it. Nothing happens if the plan never moves abroad.'
         : 'Tax-free while you live in Denmark; on a date when you live abroad, that country taxes it as a payout.'} Check that your contract allows a full payout, and its fees. Spain has no pension plan that takes a lump sum (contributions are capped at 1.500 € a year).` },
     { key: 'take53Date', label: 'Take the § 53 A pension out on', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: I => I.pensionScheme === '53a' && I.take53 === 'date' },
@@ -131,7 +131,7 @@ export const GROUPS: FieldGroup[] = [
     { key: 'spendRule', label: 'In retirement, when markets fall', kind: 'sel', options: [
       ['fixed', 'Keep spending as planned'],
       ['guardrails', 'Cut back in bad years (guardrails)'],
-    ], help: 'Guardrails: each 1 January in retirement, if your investments (ASK and free account) are more than 20% below the expected path, living and yearly costs drop 10% that year, down to the floor below. They go back up once investments are within 10% again.' },
+    ], help: 'Guardrails: each 1 January in retirement, if your investments (ASK and investment account) are more than 20% below the expected path, living and yearly costs drop 10% that year, down to the floor below. They go back up once investments are within 10% again.' },
     { ...num('spendFloor', 'Never cut below (share of planned retirement living costs)', 'pct', 0.3, 1, I => I.spendRule === 'guardrails'), help: '80% means at most a 20% cut. Housing costs and taxes are never cut.' },
     num('childCost', 'Extra costs per child per month, until 18', 'money', 0, M, I => (I.children ?? []).length > 0),
     { key: 'childBenefit', label: 'Børne- og ungeydelse (child benefit) you receive', kind: 'sel', show: I => (I.children ?? []).length > 0 && countriesLivedIn(I).has('dk'), options: [['full', 'All of it'], ['half', 'Half (shared with the other parent)'], ['none', 'None']] },
@@ -140,15 +140,15 @@ export const GROUPS: FieldGroup[] = [
     num('cash', 'Cash today', 'money', 0, 1000 * M),
     { ...num('ask', I => `${wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account'} today`, 'money', 0, 1000 * M, I => !!wrapperLabel(I.taxSystem) || I.ask > 0),
       help: I => (I.taxSystem === 'dk' ? ASK_CAP_PENDING : '') },
-    num('depot', 'Free investment account (frie midler) today', 'money', 0, 1000 * M),
+    { ...num('depot', 'Investment account today', 'money', 0, 1000 * M), help: I => `Shares and funds outside ${wrapperLabel(I.taxSystem) ? `the ${wrapperShort(I)} and ` : ''}the pension${countriesLivedIn(I).has('dk') ? ' (in Denmark: an almindeligt depot, frie midler)' : ''}.` },
     num('pension', 'Pension savings today', 'money', 0, 1000 * M),
     num('ordinaryNow', 'Of which in an ordinary scheme (from before § 53 A)', 'money', 0, 1000 * M, I => I.pensionScheme === '53a'),
     num('alderNow', 'Of which in aldersopsparing (age savings)', 'money', 0, 1000 * M, I => (countriesLivedIn(I).has('dk') && ordinaryPart(I)) || I.alderNow > 0),
     num('invest', 'Monthly investing', 'money', 0, M),
     num('investGrowth', 'Increase in monthly investing per year', 'pct', -0.2, 0.5),
-    { ...num('bufferMonths', 'Cash buffer (months of spending)', 'num', 0, 60), help: 'Kept in retirement too: investments are sold to refill it (free account first, then ASK).' },
+    { ...num('bufferMonths', 'Cash buffer (months of spending)', 'num', 0, 60), help: 'Kept in retirement too: investments are sold to refill it (investment account first, then ASK).' },
     bool('sweep', 'Invest cash above the buffer'),
-    { key: 'depotMode', label: I => (countriesLivedIn(I).has('dk') ? 'Free account taxed as (Denmark)' : 'Free account taxed as'), kind: 'sel', show: I => countriesLivedIn(I).has('dk') || countriesLivedIn(I).has('flat'), options: [
+    { key: 'depotMode', label: I => (countriesLivedIn(I).has('dk') ? 'Investment account taxed as (Denmark)' : 'Investment account taxed as'), kind: 'sel', show: I => countriesLivedIn(I).has('dk') || countriesLivedIn(I).has('flat'), options: [
       ['lager', 'Yearly on gains (ETFs, lagerbeskatning)'],
       ['realisation', 'When sold (shares, realisation)'],
     ] },

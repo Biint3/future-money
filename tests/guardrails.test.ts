@@ -1,5 +1,5 @@
 // Guardrails on retirement spending, measured against the plan: at each 1 January in retirement the ASK
-// and free account are compared with what the median path expects that day. Below 80% living costs are
+// and investment account are compared with what the median path expects that day. Below 80% living costs are
 // cut by 10% (not below the floor); at 90% or more they go back up by 10% (not above the plan).
 // Expected values computed by hand.
 import { describe, expect, it } from 'vitest';

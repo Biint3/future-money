@@ -42,7 +42,7 @@ export interface Inputs {
   living: number; yearly: number; retireSpend: number;
   /**
    * How retirement spending follows the markets. 'fixed': spend the plan and sell what is needed.
-   * 'guardrails' (plan-relative): at each 1 January in retirement, when the ASK and free account are
+   * 'guardrails' (plan-relative): at each 1 January in retirement, when the ASK and investment account are
    * more than 20% below what the plan expects on the median path, retirement living costs are cut by
    * 10%, not below `spendFloor` of the plan; once they are back within 10%, spending goes up by 10% a
    * year, up to the plan. On the median path itself nothing changes.
@@ -102,7 +102,7 @@ export interface Inputs {
   /** Yearly rise of Spain's income and wealth tax thresholds (Spain does not index them by law; default 0). */
   esIndex: number;
   /** How a § 53 A pension pays out: over the payout period, all at once the day before first moving away from
-   * Denmark, or all at once on `take53Date`. Taken out, it is invested in the free account. */
+   * Denmark, or all at once on `take53Date`. Taken out, it is invested in the investment account. */
   take53: 'payout' | 'move' | 'date';
   /** Pension contributions while working abroad: paid as salary (no plan there), into a company plan there (`local`),
    * or into today's country's scheme (still employed from home). */
@@ -250,10 +250,10 @@ export interface TaxSystem {
   shareIncomeTax(gain: number, f: number, other?: SavingsRoom, year?: number): number;
   /**
    * The country's tax-advantaged equity account (ASK in Denmark), or null if none. It is a national
-   * product: when you move away it is closed and its value moves to the free account.
+   * product: when you move away it is closed and its value moves to the investment account.
    */
   wrapper: string | null;
-  /** How the free investment account is taxed: yearly on gains (lager), when sold, or the user's choice. */
+  /** How the investment account is taxed: yearly on gains (lager), when sold, or the user's choice. */
   freeAccountMode: 'choice' | 'lager' | 'realisation';
   /** Tax on the wrapper's net gains of a year. */
   wrapperTax(gain: number): number;
@@ -273,7 +273,7 @@ export interface TaxSystem {
 /** What a wealth tax is levied on, at 31 December, in DKK. */
 export interface WealthContext {
   year: number; f: number;
-  /** Cash and investments (wrapper and free account). */
+  /** Cash and investments (wrapper and investment account). */
   financial: number;
   /** Pension savings (their value). */
   pension: number;

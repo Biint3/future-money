@@ -1,6 +1,6 @@
 # future-money
 
-A net worth projection for life in Denmark: salary, pension, spending, investing (ASK and free account), a home purchase and retirement, simulated month by month under 2026 Danish tax rules, shown in € or DKK, in today's money or nominal.
+A net worth projection for life in Denmark: salary, pension, spending, investing (ASK and investment account), a home purchase and retirement, simulated month by month under 2026 Danish tax rules, shown in € or DKK, in today's money or nominal.
 
 ```bash
 npm install

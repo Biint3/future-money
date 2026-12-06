@@ -1,7 +1,7 @@
 // Living in more than one country. Rules from src/engine/simulate.ts: income is taxed by the country
 // you lived in when you earned it (each part as if it ran all year, cut to its months); investments
 // by the country you live in at the year's end; homes by the country they are in. Leaving a country
-// closes its tax-advantaged account into the free account.
+// closes its tax-advantaged account into the investment account.
 import { describe, expect, it } from 'vitest';
 import { CAREER_DEFAULTS, DEFAULTS, HOME_DEFAULTS, dayOf, getTaxSystem, planEnd, residence, run, type CareerStep, type Inputs } from '../src/engine';
 
@@ -57,13 +57,13 @@ describe('taxes after a move', () => {
 });
 
 describe('accounts and homes after a move', () => {
-  it('leaving Denmark closes the ASK into the free account, after its tax on the year\'s gain', () => {
+  it('leaving Denmark closes the ASK into the investment account, after its tax on the year\'s gain', () => {
     const I = base([{ from: '2030-01-01', country: 'flat' }], { ask: 100_000, eqReturn: 0.07, eqVol: 0 });
     const r = run(I);
     const y29 = r.years.find(x => x.year === 2029)!, y30 = r.years.find(x => x.year === 2030)!;
     expect(y29.ask).toBeGreaterThan(100_000);
     expect(y30.ask).toBe(0);
-    // moved on 1 January: no gain yet that year, so no ASK tax; then a year of growth in the free account
+    // moved on 1 January: no gain yet that year, so no ASK tax; then a year of growth in the investment account
     expect(y30.askTax).toBeCloseTo(0, 6);
     expect(y30.depot).toBeGreaterThan(y29.ask);
   });

@@ -15,10 +15,10 @@ let undoTrack: Track | null = null;
 const deleted = (what: string) => { byId('trackMsg').innerHTML = `Deleted ${esc(what)}. <button type="button" class="btn small" data-tr="undodel">Undo</button>`; };
 
 const CK_FIELDS: [keyof CheckIn, string][] = [
-  ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Free account'], ['pension', 'Pension'], ['home', 'Homes (value)'], ['debt', 'Loans'],
+  ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Investment account'], ['pension', 'Pension'], ['home', 'Homes (value)'], ['debt', 'Loans'],
 ];
 
-const NOW_FIELDS: ['cash' | 'ask' | 'depot' | 'pension', string][] = [['cash', 'Cash'], ['ask', 'Tax-advantaged account (ASK)'], ['depot', 'Free investment account'], ['pension', 'Pension']];
+const NOW_FIELDS: ['cash' | 'ask' | 'depot' | 'pension', string][] = [['cash', 'Cash'], ['ask', 'Tax-advantaged account (ASK)'], ['depot', 'Investment account'], ['pension', 'Pension']];
 
 /** "Update my balances": today's balances, prefilled from the form. Homes come from their cards. */
 function renderNowForm(): void {

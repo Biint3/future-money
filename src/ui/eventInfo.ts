@@ -77,8 +77,8 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
     }
     case 'move': {
       facts.push(f(`From ${e.from ?? 'here'} to ${e.name}: income, investments and homes are taxed by ${e.name}'s rules from this day.`));
-      if ((a.took53 ?? 0) > 0.5) facts.push(f('Your § 53 A pension, {0}, is paid out the day before you leave, tax-free in Denmark, and invested in the free account. Its gains count from this value; it no longer pays out from your payout age.', { dkk: a.took53!, row }));
-      if ((a.askTax ?? 0) > 0.5) facts.push(f('The tax-advantaged account is closed into the free account; tax on its gain this year: {0}.', { dkk: a.askTax!, row }));
+      if ((a.took53 ?? 0) > 0.5) facts.push(f('Your § 53 A pension, {0}, is paid out the day before you leave, tax-free in Denmark, and invested in the investment account. Its gains count from this value; it no longer pays out from your payout age.', { dkk: a.took53!, row }));
+      if ((a.askTax ?? 0) > 0.5) facts.push(f('The tax-advantaged account is closed into the investment account; tax on its gain this year: {0}.', { dkk: a.askTax!, row }));
       if ((a.deferred ?? 0) > 0.5) {
         // the deferral (henstand): repaid from the year of the move on, as the shares are sold
         // the balance is a fixed sum in kroner (no interest, no indexing): its parts as shares of it
@@ -86,10 +86,10 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
         const pct = (x: number) => `${Math.round(x / a.deferred! * 100)}%`;
         const repaid = after.reduce((t, r) => t + r.exitTax, 0), owed = last.exitDeferred, lapsed = Math.max(0, a.deferred! - repaid - owed);
         facts.push(f('Exit tax: you leave with {0} in shares, so their unrealised gain is taxed as if sold: {1}, deferred (henstand). No interest; you repay it as you sell those shares, less any fall in their price since, and what is left lapses once all are sold. Apply with form 04.065 by 1 July of the next year, and file it every year after; moving outside the EU and the Nordic countries needs security for it.', { dkk: a.shares ?? 0, row }, { dkk: a.deferred!, row }));
-        facts.push(f(`In this plan, by ${I.endAge}: ${pct(repaid)} of it repaid as the free account is sold${lapsed > 0.5 ? `, ${pct(lapsed)} lapsed (prices fell, or all those shares were sold)` : ''}, ${pct(owed)} still owed (not counted in net worth). Dividends, which also call for repayments, are not modelled.`));
+        facts.push(f(`In this plan, by ${I.endAge}: ${pct(repaid)} of it repaid as the investment account is sold${lapsed > 0.5 ? `, ${pct(lapsed)} lapsed (prices fell, or all those shares were sold)` : ''}, ${pct(owed)} still owed (not counted in net worth). Dividends, which also call for repayments, are not modelled.`));
       } else if ((a.exitTax ?? 0) > 0.5) facts.push(f('Exit tax: you leave with {0} in shares, so their unrealised gain is taxed as if sold: {1}, paid now. You could defer it instead (henstand, under Savings & investing), interest-free.', { dkk: a.shares ?? 0, row }, { dkk: a.exitTax!, row }));
       else if ((a.limit ?? 0) > 0 && (a.shares ?? 0) < a.limit!) facts.push(f('No exit tax: you leave with {0} in shares, under the {1} limit.', { dkk: a.shares ?? 0, row }, { dkk: a.limit!, row }));
-      else if ((a.limit ?? 0) > 0) facts.push(f(`No exit tax on your {0} in shares: they have no untaxed gain${I.depotMode === 'lager' ? ' (the free account is taxed on its gains every year)' : ''}.`, { dkk: a.shares ?? 0, row }));
+      else if ((a.limit ?? 0) > 0) facts.push(f(`No exit tax on your {0} in shares: they have no untaxed gain${I.depotMode === 'lager' ? ' (the investment account is taxed on its gains every year)' : ''}.`, { dkk: a.shares ?? 0, row }));
       const b = yearBefore(res, e.date), y = yearAfter(res, e.date);
       if (b && b.gross > 0 && y.gross > 0) facts.push(f(`Income tax: ${Math.round(b.incomeTax / b.gross * 100)}% of gross income in ${b.year}, ${Math.round(y.incomeTax / y.gross * 100)}% in ${y.year}.`));
       const k = stepAt(I, e);
@@ -150,7 +150,7 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
       break;
     }
     case 'take53': {
-      facts.push(f(`Your § 53 A pension, {0}, is taken out at once and invested in the free account. ${a.abroad ? 'You live abroad that day, so that country taxes it as a payout.' : 'Tax-free: you live in Denmark that day.'} Its later gains count from this value, and it no longer pays out from your payout age.`, { dkk: a.took ?? 0, row }));
+      facts.push(f(`Your § 53 A pension, {0}, is taken out at once and invested in the investment account. ${a.abroad ? 'You live abroad that day, so that country taxes it as a payout.' : 'Tax-free: you live in Denmark that day.'} Its later gains count from this value, and it no longer pays out from your payout age.`, { dkk: a.took ?? 0, row }));
       facts.push(f('No comparison: change the date or the choice under Pension.'));
       break;
     }

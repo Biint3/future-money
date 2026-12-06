@@ -55,7 +55,7 @@ export function correlatedShocks(randn: () => number, rhoPen: number, rhoHome = 
 export interface RunOptions {
   seed?: number;
   /**
-   * Guardrails: cash-free investments (ASK + free account) the plan expects at each year's 1 January,
+   * Guardrails: cash-free investments (ASK + investment account) the plan expects at each year's 1 January,
    * by year index. Defaults to the median path's (computed once per inputs object) in a seeded run.
    */
   guardRef?: number[];
@@ -328,11 +328,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       const a = Math.min(amt, askRoom); askRoom -= a; ask += a; y0.askDep += a; askDepCum += a;
       depot += amt - a; depotBasis += amt - a; depotCost += amt - a; y0.depotDep += amt - a; investedYear += amt;
     };
-    const takeInvest = (need: number) => { // sell free account first, then ASK
+    const takeInvest = (need: number) => { // sell investment account first, then ASK
       let got = 0;
       if (depot > 0) {
         const s = Math.min(need, depot);
-        // gains are tracked either way; they are taxed when sold only where the free account is taxed so
+        // gains are tracked either way; they are taxed when sold only where the investment account is taxed so
         realisedGain += s * (1 - depotBasis / depot); depotBasis -= s * depotBasis / depot; depotCost -= s * depotCost / depot;
         // selling shares you left Denmark with repays the deferred exit tax on them
         if (exitD.balance > 0) { const r = repayOnSale(exitD, s, depot); exitD = r.next; cash -= r.repay; exitTaxYear += r.repay; }
@@ -343,7 +343,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     };
 
     // Events on a day: sales first (their cash can fund a purchase the same day), then purchases.
-    // the § 53 A pension taken out at once and invested in the free account at its value (its cost for a country
+    // the § 53 A pension taken out at once and invested in the investment account at its value (its cost for a country
     // that taxes gains when sold). Tax-free while living in Denmark; living abroad, that country taxes it like a
     // payout (Spain: in full as income, or only its growth as an option)
     const take53Out = (): number => {
@@ -359,7 +359,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       return took;
     };
     const onDay = (day: number) => {
-      // moving country: the old country's tax-advantaged account is closed into the free account
+      // moving country: the old country's tax-advantaged account is closed into the investment account
       if (ri + 1 < res.length && res[ri + 1].from === day) {
         const to = sys(res[ri + 1].id);
         const from = R.name.replace(/ \(.*\)$/, '');
@@ -384,7 +384,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         // a country that taxes gains when sold counts them from what you paid, not from Denmark's taxed values
         if (to.freeAccountMode === 'realisation') depotBasis = Math.min(depot, depotCost);
         // as an option, the § 53 A pension is paid out the day before leaving, while still living in Denmark
-        // (tax-free there; Spain does not tax it, as you were not yet resident), and invested in the free account:
+        // (tax-free there; Spain does not tax it, as you were not yet resident), and invested in the investment account:
         // its value is what it cost, so later gains count from there
         const took = I.take53 === 'move' && R.id === 'dk' && to.id !== 'dk' && T.id === 'dk' ? take53Out() : 0;
         ri++; R = to; cb = bucket(R.id); askRoom = room();

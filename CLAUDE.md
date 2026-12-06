@@ -38,7 +38,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 - Formatting: European/metric. Thousands separator `.` for DKK inputs, `M €` / `M kr` for compact figures. No imperial units anywhere.
 - Danish terms in the UI get an English gloss on first use, e.g. "fællesudgifter (association charges)".
 - **Privacy: this repo is public.** Never commit real personal figures (salary, balances, addresses). Personal defaults go in `src/defaults.local.json` (gitignored); the browser keeps user inputs in localStorage, and in Claude a private per-account copy (never in the repo).
-- Charts: one y-axis per chart (no dual axes), validated colour order cash → ASK → free account → pension → home equity, direct end labels plus a legend, tooltip on hover. Light and dark themes both work.
+- Charts: one y-axis per chart (no dual axes), validated colour order cash → ASK → investment account → pension → home equity, direct end labels plus a legend, tooltip on hover. Light and dark themes both work.
 - Keep the engine fast: Monte Carlo targets 1,000 runs in well under a second; run it in a Web Worker.
 
 ## Working style

@@ -47,7 +47,7 @@ describe('a Danish pension abroad', () => {
   });
 
   it('Spain counts gains from what you paid, not from the values Denmark taxed (no step-up on arrival)', () => {
-    // 10 M kr free account at 10 % a year, lager-taxed in Denmark in 2027, then sold to live on in Spain from 2028.
+    // 10 M kr investment account at 10 % a year, lager-taxed in Denmark in 2027, then sold to live on in Spain from 2028.
     // Denmark taxed 2027's growth; Spain taxes it again when sold: 2028's sales carry a gain from the first sale on.
     const I = base({ career: [move('2028-01-01')], pension: 0, eqReturn: 0.1, depot: 10_000_000, depotMode: 'lager', living: 60_000, rent: 0, bufferMonths: 0, exitDefer: false, esRegion: 'other' });
     const r = run(I).years;
@@ -91,14 +91,14 @@ describe('state pensions by where you lived and worked', () => {
 });
 
 describe('taking the § 53 A pension out before moving', () => {
-  it('pays it out tax-free on leaving, into the free account at its value; no payouts later', () => {
+  it('pays it out tax-free on leaving, into the investment account at its value; no payouts later', () => {
     // 1 M kr under § 53 A at 5%: 1.050.000 kr on 1 January 2028, the day of the move (2027's return taxed as capital income)
     const I = base({ pensionScheme: '53a', career: [move('2028-01-01')], take53: 'move', depot: 2_000_000, eqReturn: 0 });
     const r = run(I), ev = r.events.find(e => e.kind === 'move')!;
     expect(ev.amounts?.took53).toBeCloseTo(1_050_000, 2);
     const y = r.years.find(x => x.year === 2028)!;
     expect(y.pension).toBeCloseTo(0, 6);
-    // the free account at the start of 2028 plus the pension, less what was sold that year (no returns)
+    // the investment account at the start of 2028 plus the pension, less what was sold that year (no returns)
     const before = r.years.find(x => x.year === 2027)!.depot;
     expect(y.depot + y.withdrawn).toBeCloseTo(before + 1_050_000, 0);
     expect(r.years.find(x => x.year === 2055)!.penPay).toBe(0);
@@ -110,7 +110,7 @@ describe('taking the § 53 A pension out before moving', () => {
 });
 
 describe('taking the § 53 A pension out on a date', () => {
-  it('in Denmark: tax-free, into the free account', () => {
+  it('in Denmark: tax-free, into the investment account', () => {
     // 1 M kr at 5%: 1.050.000 kr on 1 January 2028
     const I = base({ pensionScheme: '53a', take53: 'date', take53Date: '2028-01-01', depot: 2_000_000, eqReturn: 0 });
     const r = run(I), e = r.events.find(x => x.kind === 'take53')!;

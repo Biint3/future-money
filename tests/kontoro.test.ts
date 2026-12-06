@@ -56,7 +56,7 @@ describe('Kontoro snapshot', () => {
     expect(b.pension).toBe(0);
   });
 
-  it('one broker account split between ASK and the free account, today and in the past', () => {
+  it('one broker account split between ASK and the investment account, today and in the past', () => {
     // the brokerage (74.600 kr) with 18.650 kr in ASK: a quarter
     const share = askShare(18_650, 74_600), m = { acc_brokerage: 'split' } as const;
     expect(share).toBe(0.25);
@@ -65,7 +65,7 @@ describe('Kontoro snapshot', () => {
     expect(b.depot).toBe(74_600 - 18_650);
     // 31.10: 9.000 € = 67.140 kr, a quarter of it in ASK
     expect(pastBalances(snap(), m, fx, { acc_brokerage: share })[0].b).toMatchObject({ ask: 16_785, depot: 50_355 });
-    // no share chosen: all of it in the free account
+    // no share chosen: all of it in the investment account
     expect(totals(snap(), m, fx).b).toMatchObject({ ask: 120_000, depot: 74_600 });
   });
 

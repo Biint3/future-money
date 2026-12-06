@@ -1,7 +1,7 @@
 # Roadmap
 
 ## v1: done (this commit)
-- Monthly engine: salary, own and employer pension, spending, cash buffer, investing into ASK (aktiesparekonto, share savings account) up to its cap and then a free investment account, retirement phase with withdrawals, pension payouts, state pension.
+- Monthly engine: salary, own and employer pension, spending, cash buffer, investing into ASK (aktiesparekonto, share savings account) up to its cap and then an investment account, retirement phase with withdrawals, pension payouts, state pension.
 - Danish 2026 tax module (bund/mellem/top/top-top, AM-bidrag, employment deductions, negative capital income relief, aktieindkomst 27/42, ASK 17% with cap schedule, PAL 15.3%, ejendomsværdiskat, grundskyld, tinglysning) and a flat-rate template system.
 - Housing: purchase year, down payment, realkredit (mortgage credit) loan with bidragssats (lender margin) and interest-only years, bank loan, price growth, owner costs, property taxes, interest deduction via capital income.
 - UI: € / DKK, today's money vs. nominal, stacked net worth by account with milestones (financial independence, 1 M€, debt-free, retirement, purchase), income-use bars, year-by-year table, model check, rules list, undo/reset, inputs saved in the browser.

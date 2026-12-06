@@ -66,7 +66,7 @@ describe('the deferral in a plan', () => {
   });
 
   it('living off the account repays it all as the shares are sold (prices only rose), and nothing is left owed', () => {
-    // no cash or salary: retired at once, so the free account pays the living costs until it runs out
+    // no cash or salary: retired at once, so the investment account pays the living costs until it runs out
     const res = run(base({ cash: 0, retireAge: 37, salary: 0, statePension: 0, pension: 0, living: 60_000 }));
     const deferred = res.events.find(x => x.kind === 'move')!.amounts!.deferred;
     expect(deferred).toBeGreaterThan(0);

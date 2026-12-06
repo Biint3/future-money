@@ -15,16 +15,16 @@ what links them is one file format, the **balances snapshot**, that Kontoro writ
 
 Opened with *Import a file* (a `.json` whose `format` is `kontoro-snapshot`), it shows *Update from Kontoro*:
 
-1. Each account with its balance and where it goes: Cash, ASK, Free account, Pension, Home value, Loan or Leave
+1. Each account with its balance and where it goes: Cash, ASK, Investment account, Pension, Home value, Loan or Leave
    out. The first time, a guess from its name, group and kind (`guessBucket`: "ASK" → ASK, "PFA"/"pension" →
-   Pension, "realkredit"/"loan" → Loan, the Investment group → Free account, a card → Cash, archived, "owed" and
+   Pension, "realkredit"/"loan" → Loan, the Investment group → Investment account, a card → Cash, archived, "owed" and
    "spread" accounts → Leave out); after that, the person's choice, remembered on the device by account id.
-   *ASK + free account* splits one broker account that holds both (Saxo, Nordnet): the person enters today's
-   amount in ASK (at first the plan's ASK balance, at most the account's), the rest goes to the free account.
+   *ASK + investment account* splits one broker account that holds both (Saxo, Nordnet): the person enters today's
+   amount in ASK (at first the plan's ASK balance, at most the account's), the rest goes to the investment account.
    The share in ASK is remembered by account id, and earlier balances are split in the same proportion.
 2. Amounts in DKK: Kontoro's `dkk` value when given, else the plan's exchange rates for EUR, USD and CHF; an
    account in another currency without `dkk` is left out, and said so.
-3. *Update my balances* puts Cash, ASK, Free account and Pension into the form (the baseline's, shared by every
+3. *Update my balances* puts Cash, ASK, Investment account and Pension into the form (the baseline's, shared by every
    scenario; a bucket adding up below zero counts as 0) and records a check-in on `asOf`. Home value and loans
    only go into check-ins: from Kontoro when an account goes there, else from the home cards.
 4. With `history`, each earlier date becomes a check-in too (Plan vs. reality), an account counting with its

@@ -29,16 +29,16 @@ export interface Snapshot { version: number; exported: string; asOf: string; acc
 
 /**
  * Where an account's balance goes. 'debt' and 'home' only go to check-ins (homes have their own cards). 'split':
- * one broker account holding both an ASK and a free account (Saxo, Nordnet): a share to ASK, the rest free.
+ * one broker account holding both an ASK and an investment account (Saxo, Nordnet): a share to ASK, the rest in the investment account.
  */
 export type Bucket = 'cash' | 'ask' | 'depot' | 'split' | 'pension' | 'home' | 'debt' | 'ignore';
 export const BUCKETS: readonly (readonly [Bucket, string])[] = [
-  ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Free account'], ['split', 'ASK + free account'], ['pension', 'Pension'],
+  ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Investment account'], ['split', 'ASK + investment account'], ['pension', 'Pension'],
   ['home', 'Home value'], ['debt', 'Loan'], ['ignore', 'Leave out'],
 ];
 export type Mapping = Record<string, Bucket>;
-/** For accounts split between ASK and the free account: the share in ASK (0 to 1), by account id. Past
- * balances are split in the same proportion as today's. Without one, all of it is the free account's. */
+/** For accounts split between ASK and the investment account: the share in ASK (0 to 1), by account id. Past
+ * balances are split in the same proportion as today's. Without one, all of it is the investment account's. */
 export type Splits = Record<string, number>;
 
 /** The share in ASK from today's amount in it, both in DKK (at most the whole account; nothing of an empty one). */
@@ -154,7 +154,7 @@ export function pastBalances(s: Snapshot, m: Mapping, fx: Fx, sp: Splits = {}): 
   });
 }
 
-/** Today's balances for the form (they can't be negative there): cash, ASK, free account, pension. */
+/** Today's balances for the form (they can't be negative there): cash, ASK, investment account, pension. */
 export function formBalances(b: Balances): { cash: number; ask: number; depot: number; pension: number; negative: ('cash' | 'ask' | 'depot' | 'pension')[] } {
   const keys = ['cash', 'ask', 'depot', 'pension'] as const;
   const negative = keys.filter(k => b[k] < 0);

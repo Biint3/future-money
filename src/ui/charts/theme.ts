@@ -17,7 +17,7 @@ export function palette(): Palette {
   return {
     ink: resolve('var(--ink)'), mute: resolve('var(--mute)'), rule: resolve('var(--rule)'), bg: resolve('var(--bg)'),
     panel: resolve('var(--panel)'), route: resolve('var(--route)'),
-    // validated series order: cash → ASK → free account → pension → home equity
+    // validated series order: cash → ASK → investment account → pension → home equity
     s: [1, 2, 3, 4, 5].map(i => resolve(`var(--s${i})`)),
     // the income-use chart's own ramp, so account colours keep one meaning
     u: [1, 2, 3, 4, 5, 6].map(i => resolve(`var(--u${i})`)),

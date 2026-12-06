@@ -10,7 +10,7 @@ import { FONT, monthAgeAxis, moneyAxis, palette, tipItems, tooltipBase, type Opt
 type Acc = (p: Point) => number;
 /** The stacked accounts; the tax-advantaged one is named after the country's account (ASK, Roth IRA). */
 export const accounts = (wrapper = 'ASK'): [string, Acc][] => [
-  ['Cash', p => p.cash], [wrapper, p => p.ask], ['Free account', p => p.depot], ['Pension', p => p.pension], ['Home equity', p => p.home - p.debt],
+  ['Cash', p => p.cash], [wrapper, p => p.ask], ['Investment account', p => p.depot], ['Pension', p => p.pension], ['Home equity', p => p.home - p.debt],
 ];
 
 /** `total`: what the total line is called (the plan's name when other plans are compared). */
