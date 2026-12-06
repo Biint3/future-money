@@ -72,6 +72,15 @@ export const GROUPS: FieldGroup[] = [
       ['ordinary', 'Ordinary'],
       ['53a', '§ 53 A'],
     ], help: I => (I.pensionScheme === '53a' ? PENSION_53A_HELP : 'Ordinary: contributions lower your income tax now; returns pay 15,3% PAL-skat (pension return tax); payouts are taxed. § 53 A: no deduction, payouts tax-free.') },
+    { key: 'take53', label: 'How your § 53 A pension pays out', kind: 'sel', show: I => I.pensionScheme === '53a' && countriesLivedIn(I).has('dk'), options: [
+      ['payout', 'In instalments'],
+      ['move', 'All before moving abroad'],
+      ['date', 'All on a date'],
+    ], help: I => I.take53 === 'payout' ? 'Over the payout period from the payout age. Tax-free in Denmark; living abroad, that country taxes the payouts (Spain: as income). Or take it all out at once, before moving abroad or on a date.'
+      : `All at once, invested in your free account at its value, so later gains count from there and are taxed like any investment where you live. ${I.take53 === 'move'
+        ? 'Taken out while you still live in Denmark: tax-free there, and before Spain could tax it. Nothing happens if the plan never moves abroad.'
+        : 'Tax-free while you live in Denmark; on a date when you live abroad, that country taxes it as a payout.'} Check that your contract allows a full payout, and its fees. Spain has no pension plan that takes a lump sum (contributions are capped at 1.500 € a year).` },
+    { key: 'take53Date', label: 'Take the § 53 A pension out on', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: I => I.pensionScheme === '53a' && I.take53 === 'date' },
     { key: 'pensionPayout', label: 'Pension paid out as (Denmark; above 68.700 kr a year goes to livrente either way)', kind: 'sel', show: I => countriesLivedIn(I).has('dk') && ordinaryPart(I), options: [['rate', 'Ratepension (instalments over the payout period)'], ['life', 'Livrente (life annuity, for life)']] },
     num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
     { ...num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
@@ -151,8 +160,6 @@ export const GROUPS: FieldGroup[] = [
     { ...inUse('es', { key: 'esFreePayout', label: 'Aldersopsparing and § 53 A payouts in Spain', kind: 'sel', options: [['all', 'Taxed in full as income (cautious)'], ['gain', 'Only their growth, as savings income']] }, true), show: I => countriesLivedIn(I).has('es') && I.taxSystem === 'dk' && (I.pensionScheme === '53a' || I.alderNow > 0 || (I.alderYearly ?? 0) > 0), help: 'Tax-free in Denmark; Spain has no ruling on them. Its rulings on other Nordic pensions tax the whole payout as income.' },
     { ...inUse('es', num('esIndex', "Spain: yearly rise of its tax brackets and allowances", 'pct', -0.05, 0.2), true),
       help: "Spain does not index its income or wealth tax thresholds by law: they last rose in 2015 (income tax) and 2011 (wealth tax). 0% keeps them at 2026 levels, so inflation pushes you into higher brackets. Social security limits rise every year by law whatever you enter." },
-    { ...bool('take53OnMove', 'Moving away from Denmark: take your § 53 A pension out first and invest it'), show: I => I.taxSystem === 'dk' && I.pensionScheme === '53a' && [...countriesLivedIn(I)].some(c => c !== 'dk'),
-      help: 'Paid out the day before you move, while you still live in Denmark: tax-free there, and before Spain could tax it. It then sits in your free account, taxed like any investment where you live. Check your contract allows a full payout and its fees; Spain has no pension plan that takes a lump sum (contributions are capped at 1.500 € a year).' },
     { ...bool('palExemptAbroad', 'Living abroad: exempt from PAL-skat on your Danish pension (apply with form 07.058)'), show: I => I.taxSystem === 'dk' && countriesLivedIn(I).size > 1 && [...countriesLivedIn(I)].some(c => c !== 'dk') },
     inUse('us', num('usStateTax', 'State income tax (flat, on taxable income)', 'pct', 0, 0.15), true),
     inUse('us', num('usPropertyTax', 'Property tax per year (of value)', 'pct', 0, 0.05)),

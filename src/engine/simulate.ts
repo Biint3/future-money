@@ -212,7 +212,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   // children: birth to 18, with the child benefit's age bands (3, 7, 15) as events
   const kids = (I.children ?? []).map(dayOf).filter(Number.isFinite);
   const kidDays = kids.flatMap(k => [k, birthday(k, 3), birthday(k, 7), birthday(k, 15), birthday(k, 18)]);
-  const eventDays = [...new Set([retireDay, payoutDay, stateDay, ...(esOn ? [esClaim65, esClaim67] : []), pRetireDay, pPayoutDay, pStateDay, ...kidDays, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
+  // the § 53 A pension taken out on a chosen date (today at the earliest)
+  const take53Day = I.take53 === 'date' && s53 ? Math.max(start, dayOf(I.take53Date)) : NaN;
+  const eventDays = [...new Set([retireDay, payoutDay, stateDay, take53Day, ...(esOn ? [esClaim65, esClaim67] : []), pRetireDay, pPayoutDay, pStateDay, ...kidDays, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
     .filter(d => Number.isFinite(d) && d > start && d < end).sort((a, b) => a - b);
   const years: YearRow[] = [], points: Point[] = [], events: PlanEvent[] = [];
   let ei = 0; // next entry of eventDays
@@ -335,6 +337,21 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     };
 
     // Events on a day: sales first (their cash can fund a purchase the same day), then purchases.
+    // the § 53 A pension taken out at once and invested in the free account at its value (its cost for a country
+    // that taxes gains when sold). Tax-free while living in Denmark; living abroad, that country taxes it like a
+    // payout (Spain: in full as income, or only its growth as an option)
+    const take53Out = (): number => {
+      if (!s53 || pS <= 0) return 0;
+      const took = Math.min(pS, pen);
+      if (R.id !== 'dk' && T.id === 'dk') {
+        if (R.id === 'es' && I.esFreePayout === 'gain') cb.penGain += took * Math.max(0, 1 - cS / pS);
+        else cb.penPay += took;
+      }
+      pen -= took; pS = 0; cS = 0; loss53 = 0; took53T += took;
+      depot += took; depotBasis += took; depotCost += took; y0.depotDep += took;
+      penFreeR = Math.max(0, penFreeR - pen53R); pen53R = 0;
+      return took;
+    };
     const onDay = (day: number) => {
       // moving country: the old country's tax-advantaged account is closed into the free account
       if (ri + 1 < res.length && res[ri + 1].from === day) {
@@ -363,13 +380,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         // as an option, the § 53 A pension is paid out the day before leaving, while still living in Denmark
         // (tax-free there; Spain does not tax it, as you were not yet resident), and invested in the free account:
         // its value is what it cost, so later gains count from there
-        let took = 0;
-        if (I.take53OnMove && s53 && pS > 0 && R.id === 'dk' && to.id !== 'dk' && T.id === 'dk') {
-          took = Math.min(pS, pen);
-          pen -= took; pS = 0; cS = 0; loss53 = 0; took53T += took;
-          depot += took; depotBasis += took; depotCost += took; y0.depotDep += took;
-          penFreeR = Math.max(0, penFreeR - pen53R); pen53R = 0;
-        }
+        const took = I.take53 === 'move' && R.id === 'dk' && to.id !== 'dk' && T.id === 'dk' ? take53Out() : 0;
         ri++; R = to; cb = bucket(R.id); askRoom = room();
         events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name.replace(/ \(.*\)$/, ''), from, amounts: { askTax: closeTax, exitTax, deferred, shares, gain: exitGain, limit, took53: took } });
       }
@@ -414,6 +425,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         }
         s.mortPay = annuity(s.mort, s.rate, Math.max(1, s.mLeft - s.ioLeft));
       });
+      if (day === take53Day) {
+        const abroad = R.id !== 'dk', took = take53Out();
+        if (took > 0) events.push({ date: isoOf(day), age: ageAt(day), kind: 'take53', name: '§ 53 A pension taken out', amounts: { took, abroad: abroad ? 1 : 0 } });
+      }
       if (day === payoutDay) setPayout(day);
       if (day === pPayoutDay) setPayoutP(day);
     };

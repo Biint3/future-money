@@ -41,6 +41,7 @@ export function editTarget(I: Inputs, e: PlanEvent): string | null {
     case 'retire': return 'f_retireAge';
     case 'partner': return 'f_partnerRetireAge';
     case 'payout': return 'f_payoutAge';
+    case 'take53': return 'f_take53Date';
     case 'state': return 'f_statePensionAge';
     case 'child': { const i = +e.name.replace(/\D/g, '') - 1; return i >= 0 && i < I.children.length ? `k${i}` : null; }
   }
@@ -146,6 +147,11 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
       facts.push(f(`Your pension pays {0} in ${y.year}${y.penPayFree > 0.5 ? `, of which {1} tax-free in Denmark (${y.pension53 > 0.5 ? '§ 53 A' : 'aldersopsparing'})` : ''}${y.country !== 'dk' ? `, taxed as pension income in ${countryShort(y.country)}` : y.penPayFree > 0.5 ? ', the rest taxed as personal income' : ', taxed as personal income'}.`, { dkk: y.penPay, row: y }, { dkk: y.penPayFree, row: y }));
       if (y.living + y.housing > 0) facts.push(f(`That covers ${Math.round(Math.min(1, y.penPay / (y.living + y.housing)) * 100)}% of the year's living and housing costs, before tax.`));
       facts.push(f('No comparison: the payouts follow from your pension inputs (payout age and period).'));
+      break;
+    }
+    case 'take53': {
+      facts.push(f(`Your § 53 A pension, {0}, is taken out at once and invested in the free account. ${a.abroad ? 'You live abroad that day, so that country taxes it as a payout.' : 'Tax-free: you live in Denmark that day.'} Its later gains count from this value, and it no longer pays out from your payout age.`, { dkk: a.took ?? 0, row }));
+      facts.push(f('No comparison: change the date or the choice under Pension.'));
       break;
     }
     case 'state': {

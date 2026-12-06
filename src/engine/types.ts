@@ -101,8 +101,10 @@ export interface Inputs {
   palExemptAbroad: boolean;
   /** Yearly rise of Spain's income and wealth tax thresholds (Spain does not index them by law; default 0). */
   esIndex: number;
-  /** Take the § 53 A pension out, tax-free, on the day you first move away from Denmark, into the free account. */
-  take53OnMove: boolean;
+  /** How a § 53 A pension pays out: over the payout period, all at once the day before first moving away from
+   * Denmark, or all at once on `take53Date`. Taken out, it is invested in the free account. */
+  take53: 'payout' | 'move' | 'date';
+  take53Date: string;
   /** Years lived outside Denmark between your 15th birthday and today (folkepension is earned by years in Denmark). */
   yearsAbroad: number;
   // housing
@@ -362,7 +364,7 @@ export interface Point {
 
 export interface PlanEvent {
   date: string; age: number;
-  kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi' | 'payout' | 'state' | 'esPension' | 'child' | 'partner';
+  kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi' | 'payout' | 'take53' | 'state' | 'esPension' | 'child' | 'partner';
   name: string;
   /**
    * What happened that day, DKK nominal. buy: price, cashOut (deposit and costs), loans. sell: net (after
