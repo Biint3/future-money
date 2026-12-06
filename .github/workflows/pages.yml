@@ -1,0 +1,43 @@
+# Publishes the page as a static site on GitHub Pages. Run by hand (Actions → Deploy → Run workflow) only:
+# nothing is published by a push. Before the first run, set Settings → Pages → Source to "GitHub Actions".
+# For a custom domain such as money.kontoro.app, give it as the input and point a CNAME record at
+# <owner>.github.io (docs/PUBLIC.md, "Hosting on kontoro.app").
+name: Deploy
+on:
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: Custom domain (optional), e.g. money.kontoro.app
+        required: false
+        default: ''
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      # one self-contained file: no request to any other site
+      - run: npm run build:single
+      - run: npm run check:public
+      - name: Custom domain
+        if: ${{ inputs.domain != '' }}
+        env: { DOMAIN: '${{ inputs.domain }}' }
+        run: printf '%s\n' "$DOMAIN" > dist/CNAME
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

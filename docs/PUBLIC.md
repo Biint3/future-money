@@ -50,6 +50,27 @@ Trade-offs: anyone can use it with no account and no data leaving the device; ea
 
 Same source, two builds: the GitHub Pages site as the public face, the artifact for the owner (and optionally invited people) with sync. The code already handles both at runtime, so this costs only the deployment workflow and remembering to move the artifact's shared version forward.
 
+### (d) Hosting on kontoro.app
+
+The app is one static file (`npm run build:single` → `dist/index.html`, about 1,5 MB, 0,55 MB gzipped) with no server
+part and no request to any other site, so any host can serve it. kontoro.app could not be reached from the build
+environment, so which of these fits depends on how that site is hosted:
+
+- **A subdomain, e.g. `money.kontoro.app`** (recommended: its own origin, so its browser storage is separate from the
+  rest of the site). Run the *Deploy* workflow (`.github/workflows/pages.yml`) with the domain as its input, set
+  Settings → Pages → Source to "GitHub Actions" and add a DNS record `money CNAME biint3.github.io`. HTTPS is issued
+  by GitHub. The same works on Netlify, Cloudflare Pages or Vercel by pointing them at the repository with the build
+  command `npm run build:single` and output folder `dist`.
+- **A path, e.g. `kontoro.app/money/`**: copy `dist/index.html` into that folder of the site (it uses only relative
+  paths), by hand or from the site's own deploy. Inputs are kept in `localStorage`, which is shared by the whole
+  origin: keys start with `nw-proj`, so they don't clash with other pages, but any script on kontoro.app could read
+  them.
+- Either way: serve it over HTTPS, and consider the headers `Content-Security-Policy: default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'`
+  (the page needs inline scripts and styles, a data: font and a blob: worker) and `Referrer-Policy: no-referrer`.
+
+Outside Claude the "private copy in your Claude account" is off; inputs stay in the browser, and Export/Import
+moves them between devices.
+
 ## 2. Privacy and safety
 
 ### `defaults.local.json` is baked into builds (blocker)
@@ -106,15 +127,15 @@ Proposed guards (any one closes the hole, the first two together are best):
 
 ### Must do before going public
 
-1. **Guard personal defaults** (S): `import.meta.env.DEV` condition in `defaults.ts`, a `check:public` post-build script, CI step that fails if `src/defaults.local.json` exists. Re-check the artifact version that will be shared.
-2. **Disclaimer and assumptions note** on the page (S): not advice, simplified, rules as of 2026, pending legislation named.
-3. **Fix the ASK cap wording** in the Rules panel and flag "pending legislation" where the cap is used (S).
-4. **Privacy note** and reword the off-Claude save tooltip (S).
-5. **Self-host the font** (or system fonts) so no third-party request remains (S).
-6. **LICENSE** plus third-party notices (ECharts NOTICE, Overpass OFL) (S).
-7. **Pages deployment workflow** with tests, typecheck, build, public check; optional custom domain (S–M).
-8. **Global error message** with a report link; footer with GitHub Issues link and version/date (S).
-9. **Rates for 2027** or an explicit "2026 rules, indexed" banner from 1 January 2027 (M; depends on what is enacted).
+1. ✅ (534eb1a) **Guard personal defaults** (S): `import.meta.env.DEV` condition in `defaults.ts`, a `check:public` post-build script, CI step that fails if `src/defaults.local.json` exists. Re-check the artifact version that will be shared.
+2. ✅ Footer. **Disclaimer and assumptions note** on the page (S): not advice, simplified, rules as of 2026, pending legislation named.
+3. ✅ Rules panel, ASK help line, footer. **Fix the ASK cap wording** in the Rules panel and flag "pending legislation" where the cap is used (S).
+4. ✅ Footer and tooltip. **Privacy note** and reword the off-Claude save tooltip (S).
+5. ✅ Overpass variable (Latin) bundled. **Self-host the font** (or system fonts) so no third-party request remains (S).
+6. Notices ✅ (`THIRD_PARTY_NOTICES.md`, linked from the footer). **LICENSE** still open: the owner's choice (MIT for the widest reuse, or AGPL-3.0 so hosted copies must share their changes) (S).
+7. ✅ `.github/workflows/pages.yml`, run by hand. **Pages deployment workflow** with tests, typecheck, build, public check; optional custom domain (S–M).
+8. ✅ **Global error message** with a report link; footer with GitHub Issues link and version/date (S).
+9. Banner ✅ (from 1 January 2027 the footer says the 2027 amounts are not in yet); the 2027 rates file waits for what is enacted. **Rates for 2027** or an explicit "2026 rules, indexed" banner from 1 January 2027 (M; depends on what is enacted).
 10. If also sharing the artifact: drop the `email`/`profile` scopes, run the two-account and signed-out tests above, then share (S, plus waiting on results).
 
 ### Nice to have
