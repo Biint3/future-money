@@ -1,5 +1,6 @@
 // The input form, rendered from the schema. Values out of bounds are refused with an inline message.
 import type { CareerStep, Home, Inputs } from '../engine';
+import { dateInputHtml, setDateValue } from './datePicker';
 import { esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate, parseNumber, unitSymbol } from './format';
 import { FIELD_BY_KEY, GROUPS, countrySummary, crossChecks, fieldError, helpOf, labelOf, optionsOf, shown, type Field, type NumField } from './schema';
 import { TAX_SYSTEM_NAMES, type TaxSystemId } from '../engine';
@@ -21,8 +22,8 @@ export function fieldHtml<T>(f: Field<T>, o: T, id: string): string {
   if (f.kind === 'bool') return `<div class="chk${f.help ? ' chkh' : ''}"><input type="checkbox" id="${id}"${f.help ? ` aria-describedby="h_${id}"` : ''}><label for="${id}">${label}</label>${help}</div>`;
   if (f.kind === 'sel') return `<div class="f"><label for="${id}">${label}</label><select id="${id}"${f.help ? ` aria-describedby="h_${id}"` : ''}>${optionsOf(f, o).map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select>${help}</div>`;
   if (f.kind === 'text') return `<div class="f"><label for="${id}">${label}</label><input id="${id}" maxlength="${f.maxLength}" aria-describedby="e_${id}">${err}</div>`;
-  // the browser's date picker; its value is ISO whatever the display format
-  if (f.kind === 'date') return `<div class="f"><label for="${id}">${label}</label><input type="date" id="${id}" min="${f.min}" max="${f.max}" required aria-describedby="e_${id}">${err}</div>`;
+  // dd.mm.yyyy with a calendar (datePicker.ts), not the browser's date input
+  if (f.kind === 'date') return `<div class="f"><label for="${id}">${label}</label>${dateInputHtml(id, f.min, f.max, `aria-describedby="e_${id}"`)}${err}</div>`;
   if (f.slider) {
     const pc = (x: number) => +(x * 100).toFixed(6);
     return `<div class="f fsl"><label for="${id}">${label}</label><input type="range" id="${id}" min="${pc(f.min)}" max="${pc(f.max)}" step="${pc(f.slider.step)}" aria-describedby="o_${id}${f.help ? ` h_${id}` : ''}"><output id="o_${id}" for="${id}" class="fslo"></output>${err}</div>`;
@@ -37,7 +38,7 @@ export function fillControl<T>(f: Field<T>, v: unknown, id: string): void {
   if (!el) return;
   if (f.kind === 'bool') el.checked = !!v;
   else if (f.kind === 'sel' || f.kind === 'text') { el.value = String(v); setError(id, null); }
-  else if (f.kind === 'date') { el.value = String(v); setError(id, null); }
+  else if (f.kind === 'date') { setDateValue(el as HTMLInputElement, String(v)); setError(id, null); }
   else if (f.slider) { el.value = String(Math.round((v as number) * 100)); sliderText(id, v as number); setError(id, null); }
   else { el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk); setError(id, null); }
 }
@@ -69,9 +70,9 @@ export function readControl<T>(f: Field<T>, el: HTMLInputElement | HTMLSelectEle
   if (f.kind === 'sel') return { v: el.value };
   if (f.kind === 'text') { const t = el.value.trim(); return fieldError(f, t) ? { msg: 'Enter a name.' } : { v: t }; }
   if (f.kind === 'date') {
-    // a picker gives ISO or '' for an incomplete date; parseDate also takes typed dd.mm.yyyy
+    // the field holds dd.mm.yyyy (short forms are rewritten before this reads it)
     const d = parseDate(el.value);
-    if (!d) return { msg: 'Pick a date.' };
+    if (!d) return { msg: 'Enter a date as dd.mm.yyyy, or pick one in the calendar.' };
     return fieldError(f, d) ? { msg: `Enter a date from ${fmtDate(f.min)} to ${fmtDate(f.max)}.` } : { v: d };
   }
   const n = parseNumber(el.value, f.kind);
@@ -91,7 +92,7 @@ export function commit<T>(next: Inputs, issueKey: string, f: Field<T>, el: HTMLI
   const name = el.closest('label')?.firstChild?.textContent?.trim() || (typeof f.label === 'string' ? f.label : '');
   pushHistory(name ? `the change to ${name}` : undefined);
   S.inp = next; save();
-  if (f.kind === 'date') el.value = v as string;
+  if (f.kind === 'date') setDateValue(el as HTMLInputElement, v as string);
   else if (f.kind !== 'bool' && f.kind !== 'sel' && f.kind !== 'text') {
     if (f.slider) sliderText(el.id, v as number); else el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk);
   }

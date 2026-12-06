@@ -1,5 +1,6 @@
 // Page entry: wires controls to state, runs the engine and renders.
 import './fonts.css';
+import { installDatePicker } from './datePicker';
 import * as echarts from 'echarts';
 import * as E from '../engine';
 import { esc, fmtDate, fmtMoneyExact, rulesAsOf } from './format';
@@ -640,6 +641,7 @@ for (const k of ['', '2']) {
   byId('basisReal' + k).onclick = () => { S.real = true; setSeg(); save(); update(); };
   byId('basisNom' + k).onclick = () => { S.real = false; setSeg(); save(); update(); };
 }
+installDatePicker();
 // the compact strip shows once the key figures have scrolled out of view
 {
   const mini = byId('mini'), kpis = byId('kpis');
