@@ -36,6 +36,15 @@ dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .kid .note,.kid .ferr{grid-column:1/-1;margin:0}
 .kidnote{display:flex;gap:8px;align-items:center;justify-content:space-between}
+@media(max-width:560px){.sheettab thead{display:none}.sheettab tr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;column-gap:6px;align-items:center;border-bottom:1px solid var(--rule)}.sheettab td{border:0;min-width:0;white-space:normal}.sheettab td:last-child{white-space:nowrap}.sheettab td:nth-child(3){grid-column:2/-1;grid-row:2;padding-top:0}.sheettab td:nth-child(4){grid-column:3;grid-row:1}}
+.sheettab td:first-child{padding:12px 8px}.sheettab td:first-child input{width:22px;height:22px}
+.sheettab .cur{color:var(--mute);font-size:13px;display:block}
+#sheetApply{background:var(--ink);color:var(--bg)}
+@media(pointer:coarse){.btn.small{min-height:44px}}
+#cmpTable{overflow-x:auto}
+@media(max-width:560px){.cmptab{font-size:13px;width:100%}.cmptab th,.cmptab td{padding:4px 4px}.cmptab td:first-child{white-space:normal}}
+#f_pensionPayout{grid-column:1/-1}
+.f:has(#f_pensionPayout){grid-template-columns:minmax(0,1fr)}
 </style>
 </head>
 <body>
@@ -118,7 +127,7 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
     <h2 id="sheetTitle">Prefill from your spreadsheet</h2>
     <p class="note" id="sheetFrom"></p>
     <label class="sheetcur">Amounts in the sheet are in <select id="sheetCur"><option value="eur">€</option><option value="dkk">kr (DKK)</option></select></label>
-    <div class="tablewrap"><table class="sheettab"><thead><tr><th scope="col"><span class="vh">Use</span></th><th scope="col">Input</th><th scope="col">In the sheet</th><th scope="col">Value</th></tr></thead><tbody id="sheetRows"></tbody></table></div>
+    <div class="tablewrap"><table class="sheettab"><thead><tr><th scope="col"><span class="vh">Use</span></th><th scope="col">Input</th><th scope="col">In the sheet</th><th scope="col">Value (now → from the sheet)</th></tr></thead><tbody id="sheetRows"></tbody></table></div>
     <p class="note">Only the ticked values change; everything else stays as it is. Undo brings back your inputs.</p>
     <div class="btns"><button class="btn" value="apply" id="sheetApply">Use the ticked values</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
   </form>

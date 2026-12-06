@@ -44,12 +44,14 @@ export function insightText(x: Insight, money: (dkk: number) => string, exact: (
     case 'retire': return `Retiring at ${x.age} instead of ${x.age + x.years} leaves ${money(Math.abs(x.diffEnd))} ${x.diffEnd <= 0 ? 'less' : 'more'} at ${x.endAge}, and the money ${x.lasts ? 'still lasts' : x.lastsBase ? 'no longer lasts' : 'still runs out'} in median markets.`;
     case 'home': {
       if (x.fiWith === x.fiWithout) return `Buying ${x.name} does not move financial independence (${fi(x.fiWith)}).`;
-      if (x.fiWith === null || x.fiWithout === null) return `Buying ${x.name}: financial independence ${fi(x.fiWith)}, against ${fi(x.fiWithout)} without it.`;
+      if (x.fiWithout !== null && x.fiWith === null) return `Without buying ${x.name} you would reach financial independence at ${x.fiWithout}; with it, not within the plan.`;
+      if (x.fiWith !== null && x.fiWithout === null) return `Buying ${x.name} brings financial independence at ${x.fiWith}; without it, not within the plan.`;
+      if (x.fiWith === null || x.fiWithout === null) return '';
       const d = x.fiWith - x.fiWithout;
       return `Buying ${x.name} moves financial independence ${Math.abs(d)} year${Math.abs(d) === 1 ? '' : 's'} ${d > 0 ? 'later' : 'earlier'} (${fi(x.fiWith)} instead of ${x.fiWithout}).`;
     }
     case 'spend': return x.fiLess === x.fiBase
       ? `Spending ${Math.round(x.pct * 100)}% less on living and yearly costs does not change financial independence (${fi(x.fiBase)}).`
-      : `Spending ${Math.round(x.pct * 100)}% less on living and yearly costs brings financial independence to ${fi(x.fiLess)} (now ${fi(x.fiBase)}).`;
+      : `Spending ${Math.round(x.pct * 100)}% less on living and yearly costs brings financial independence to ${fi(x.fiLess)}${x.fiBase === null ? ', where now it is not reached within the plan' : ` instead of ${x.fiBase}`}.`;
   }
 }

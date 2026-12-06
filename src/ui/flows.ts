@@ -33,7 +33,10 @@ export function yearFlows(r: YearRow, prevCash: number, taxName = 'Income tax'):
   const links: Link[] = [];
   const add = (a: string, b: string, x: number) => { if (x >= 0.5) links.push([a, b, x]); };
   for (const [n, x] of inflow) add(n, IN, x);
-  for (const [n, x] of outflow) add(IN, n, x);
+  // housing that is only rent goes straight to Rent (no one-to-one middle node)
+  const rentOnly = r.rentPaid >= 0.5 && Math.abs(r.housing - r.rentPaid) < 0.5;
+  for (const [n, x] of outflow) add(IN, rentOnly && n === HOUSING ? 'Rent' : n, x);
+  if (rentOnly) { add('Own pension contribution', PENSION, own); add('Employer pension', PENSION, emp); return links; }
   // housing split by what it pays for
   const propTax = Math.min(r.propTax, r.housing), rent = r.rentPaid;
   const running = Math.max(0, r.housing - r.interestPaid - r.principalPaid - rent - propTax);

@@ -8,6 +8,9 @@ import { renderHomes, homeChanged } from './homes';
 import { careerChanged, renderCareer } from './career';
 import { childChanged, renderChildren } from './children';
 
+/** Spending fields shown under the children list. */
+const KID_KEYS = new Set<string>(['childCost', 'childBenefit']);
+
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const unitOf = <T>(f: NumField<T>) => (f.kind === 'money' ? unitSymbol(S.cur) : f.kind === 'pct' ? '%' : '');
 
@@ -89,7 +92,7 @@ function groupFields(fields: Field[]): string {
 }
 
 export function renderFields(): void {
-  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${groupFields(g.fields)}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.children ? '<h3 class="sub3">Children</h3><div id="kids"></div><button type="button" class="btn" id="addKid">+ Add a child</button>' : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
+  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${groupFields(g.children ? g.fields.filter(f => !KID_KEYS.has(f.key)) : g.fields)}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.children ? `<h3 class="sub3">Children</h3><div id="kids"></div>${groupFields(g.fields.filter(f => KID_KEYS.has(f.key)))}<button type="button" class="btn" id="addKid">+ Add a child</button>` : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
   fillFields();
 }
 

@@ -74,6 +74,11 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const mark = (name: string, age: number | null) => { const c = age === null ? null : yearEnd(age); if (c) mk.push({ name, coord: c }); };
   mark('Financial independence', ms.fiAge); mark('1 M€', ms.millionEur);
   { const c = ms.debtFree === null ? null : yearEnd(ms.debtFree); if (c && c[1] > 0) mk.push({ name: 'Debt-free', coord: c }); }
+  // markers close together get their labels stacked, so they don't cover each other
+  mk.sort((x, y) => x.coord[0] - y.coord[0]);
+  const near = Math.max(1, P.length * 0.12);
+  let lastX = -Infinity, lift = 8;
+  const mkData = mk.map(m => { lift = m.coord[0] - lastX < near ? lift + 24 : 8; lastX = m.coord[0]; return { ...m, label: m.coord[0] > P.length * 0.75 ? { position: 'left' as const, distance: 8 } : { distance: lift } }; });
   const narrow = chart.getDom().clientWidth < 520;
   // the compared plan's points by date (both start today, so the month ends match)
   const cmpName = cmp ? `Compared: ${cmp.name}` : '';
@@ -108,7 +113,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
       })),
       {
         name: 'Total', type: 'line', symbol: 'none', lineStyle: { width: 2.5, color: C.ink }, itemStyle: { color: C.ink }, data: total,
-        markPoint: { symbol: 'circle', symbolSize: 10, itemStyle: { color: C.route, borderColor: C.bg, borderWidth: 2 }, label: { position: 'top', distance: 8, color: C.ink, fontSize: 12, backgroundColor: C.panel, borderColor: C.rule, borderWidth: 1, borderRadius: 4, padding: [2, 5], formatter: (q: { name: string }) => q.name }, data: mk },
+        markPoint: { symbol: 'circle', symbolSize: 10, itemStyle: { color: C.route, borderColor: C.bg, borderWidth: 2 }, label: { position: 'top', distance: 8, color: C.ink, fontSize: 12, backgroundColor: C.panel, borderColor: C.rule, borderWidth: 1, borderRadius: 4, padding: [2, 5], formatter: (q: { name: string }) => q.name }, data: mkData },
         markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.ink, fontSize: 14, position: 'end', rotate: 0, distance: 4 }, data: ev.lines },
         markArea: { silent: true, itemStyle: { color: C.mute, opacity: 0.12 }, label: { color: C.mute, fontSize: 12, position: 'insideTop', distance: 6 }, data: breakAreas(res) },
       },

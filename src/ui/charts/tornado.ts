@@ -4,7 +4,7 @@ import { axisFmt, esc, type View } from '../format';
 import type { Nudge } from '../sensitivity';
 import { FONT, palette, type Option } from './theme';
 
-export const tornadoKeys = () => '<span><i style="background:var(--u3)"></i>Input lower</span><span><i style="background:var(--u4)"></i>Input higher</span>';
+export const tornadoKeys = () => '<span><i style="background:var(--u3)"></i>Input lower (−1 point / −10%)</span><span><i style="background:var(--u4)"></i>Input higher (+1 point / +10%)</span>';
 
 export function renderTornado(chart: ECharts, nudges: Nudge[], v: View): void {
   const C = palette(), N = [...nudges].reverse(); // largest at the top

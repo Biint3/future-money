@@ -67,8 +67,8 @@ export const GROUPS: FieldGroup[] = [
     num('pensionEmployer', 'Employer pension contribution', 'pct', 0, 0.5),
     num('payoutAge', 'Pension payout starts at age', 'int', 40, 100),
     num('payoutYears', 'Payout period (years)', 'int', 1, 50),
-    { key: 'pensionPayout', label: 'Pension paid out (Denmark)', kind: 'sel', show: I => countriesLivedIn(I).has('dk'), options: [['rate', 'Over the payout period (ratepension; above 68.700 kr a year goes to livrente)'], ['life', 'For life (livrente, until the plan ends)']] },
-    num('alderYearly', 'Of your own contribution, into aldersopsparing a year (no deduction, tax-free payout; max 9.900 kr)', 'money', 0, M, I => countriesLivedIn(I).has('dk')),
+    { key: 'pensionPayout', label: 'Pension paid out as (Denmark; above 68.700 kr a year goes to livrente either way)', kind: 'sel', show: I => countriesLivedIn(I).has('dk'), options: [['rate', 'Ratepension (instalments over the payout period)'], ['life', 'Livrente (life annuity, for life)']] },
+    num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk')),
     num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
     num('statePensionAge', 'State pension age', 'int', 60, 80),
   ] },
@@ -300,6 +300,7 @@ export function crossChecks(I: Inputs): Issue[] {
   if (born > today) out.push({ level: 'error', keys: ['birthDate'], msg: 'The date of birth is after today.' });
   else if (I.endAge <= ageOn(born, today)) out.push({ level: 'error', keys: ['endAge', 'birthDate'], msg: `"Plan to age" must be later than your age today (${ageOn(born, today)}).` });
   if (I.partner && dayOf(I.partnerBirth) > dayOf(I.startDate)) out.push({ level: 'error', keys: ['partnerBirth'], msg: "The partner's date of birth is after today." });
+  if ((I.alderYearly ?? 0) > 9_900 && countriesLivedIn(I).has('dk')) out.push({ level: 'warn', keys: ['alderYearly'], msg: 'Above the 9.900 kr yearly limit for aldersopsparing (64.200 kr in the last 7 years before folkepension): only the limit is counted, the rest stays ratepension.' });
   if ((I.alderNow ?? 0) > I.pension) out.push({ level: 'error', keys: ['alderNow'], msg: 'The aldersopsparing part cannot be more than the pension savings.' });
   if (I.retireAge > I.endAge) out.push({ level: 'warn', keys: ['retireAge'], msg: 'Retirement age is after the end of the plan, so retirement is never modelled.' });
   else if (born <= today && I.retireAge <= ageOn(born, today)) out.push({ level: 'warn', keys: ['retireAge'], msg: `You are ${ageOn(born, today)} today, so a retirement age of ${I.retireAge} means you are already retired: no salary from today. Enter a later age if you still work.` });

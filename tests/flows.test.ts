@@ -21,7 +21,8 @@ describe('yearly flows', () => {
     expect(get('Employer pension', 'Pension savings')).toBe(48_000);
     expect(get('Cash interest', IN)).toBe(2_000);
     expect(get(IN, 'Added to cash')).toBe(58_000);
-    expect(get('Housing', 'Rent')).toBe(120_000);
+    expect(get(IN, 'Rent')).toBe(120_000); // housing that is only rent skips the Housing node
+    expect(get(IN, 'Housing')).toBeUndefined();
     expect(total(L, l => l[1] === IN)).toBe(total(L, l => l[0] === IN));
   });
   it('draws from cash when spending exceeds income', () => {

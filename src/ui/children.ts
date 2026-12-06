@@ -42,9 +42,11 @@ export function childClick(t: HTMLElement): boolean {
   if (t.id === 'addKid') {
     if (S.inp.children.length >= 12) return false;
     pushHistory('adding a child');
-    // a planned child, a year from today
-    const y = +S.inp.startDate.slice(0, 4) + 1;
-    S.inp = { ...S.inp, children: [...S.inp.children, `${y}${S.inp.startDate.slice(4)}`.replace('-02-29', '-02-28')] }; save();
+    // a planned child: two years after the youngest, or a year from today
+    const latest = [...S.inp.children].sort().at(-1);
+    const from = latest && latest > S.inp.startDate ? latest : S.inp.startDate;
+    const y = +from.slice(0, 4) + (latest && latest > S.inp.startDate ? 2 : 1);
+    S.inp = { ...S.inp, children: [...S.inp.children, `${y}${from.slice(4)}`.replace('-02-29', '-02-28')] }; save();
     renderChildren();
     byId(kid(S.inp.children.length - 1))?.focus();
     return true;

@@ -14,10 +14,10 @@ const cell = (x: number | string) => {
 
 export function tableCsv(res: RunResult, v: View): string {
   const unit = `${v.cur === 'EUR' ? '€' : 'DKK'}${v.real ? ", today's money" : ''}`;
-  const f = (name: string, g: (r: YearRow) => number): Col => [`${name} (${unit})`, r => v.dispFlow(r, g(r))];
-  const b = (name: string, g: (r: YearRow) => number): Col => [`${name} (${unit})`, r => v.disp(r, g(r))];
+  const f = (name: string, g: (r: YearRow) => number): Col => [name, r => v.dispFlow(r, g(r))];
+  const b = (name: string, g: (r: YearRow) => number): Col => [name, r => v.disp(r, g(r))];
   const cols: Col[] = [
-    ['Year', r => r.year], ['Age', r => r.age], ['Months in plan', r => (Number.isInteger(r.months) ? r.months : r.months.toFixed(2).replace('.', ','))],
+    [`Year (amounts in ${unit})`, r => r.year], ['Age', r => r.age], ['Months in plan', r => (Number.isInteger(r.months) ? r.months : r.months.toFixed(2).replace('.', ','))],
     f('Gross salary and employer pension', r => r.gross), f('Pension contributions', r => r.pensionContrib),
     f('Pension payouts', r => r.penPay), f('of which tax-free', r => r.penPayFree), f('State pension', r => r.statePen), f('Child benefit', r => r.childBenefit), f('Rent received', r => r.rentalIncome),
     f('Income tax', r => r.incomeTax), f('of which AM-bidrag', r => r.am), f('Share tax', r => r.shareTax), f(`${wrapperShort(res.inputs)} tax`, r => r.askTax),

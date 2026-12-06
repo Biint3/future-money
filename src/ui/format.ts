@@ -27,10 +27,11 @@ export function fmtMoneyExact(dkk: number, cur: Currency, eurDkk: number): strin
   return (v === 0 ? 0 : v).toLocaleString('da-DK').replace(/^[-\u2212]/, '−') + ' ' + unitSymbol(cur);
 }
 
-/** Axis tick labels in display units: 2000000 → "2M", 500000 → "500k". */
+/** Axis tick labels in display units: 2000000 → "2 M", 1500000 → "1,5 M", −600000 → "−600 k". */
 export const axisFmt = (v: number): string | number => {
   const a = Math.abs(v);
-  return a >= 1e6 ? v / 1e6 + 'M' : a >= 1e3 ? v / 1e3 + 'k' : v;
+  const sign = v < 0 ? '−' : '';
+  return a >= 1e6 ? `${sign}${fmtDecimal(a / 1e6)} M` : a >= 1e3 ? `${sign}${fmtDecimal(a / 1e3)} k` : v < 0 ? `−${a}` : v;
 };
 
 /** Whole percent with no decimals for KPI text: 0.873 → "87%". */

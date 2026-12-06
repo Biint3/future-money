@@ -130,10 +130,10 @@ function renderCompare(res: E.RunResult, cmp: { name: string; res: E.RunResult }
   const d = (r: (typeof rows)[number]) => {
     if (r.a === null || r.b === null) return '–';
     const x = r.a - r.b;
-    if (r.kind === 'age') return x === 0 ? 'same' : `${Math.abs(x)} year${Math.abs(x) === 1 ? '' : 's'} ${x < 0 ? 'earlier' : 'later'}`;
+    if (r.kind === 'age') return x === 0 ? 'same' : `<span title="${Math.abs(x)} year${Math.abs(x) === 1 ? '' : 's'} ${x < 0 ? 'earlier' : 'later'}">${x < 0 ? '−' : '+'}${Math.abs(x)} yr${Math.abs(x) === 1 ? '' : 's'}</span>`;
     return `<span class="${x >= 0 ? 'pos' : 'neg'}">${x >= 0 ? '+' : '−'}${esc(v.money(Math.abs(x)))}</span>`;
   };
-  byId('cmpTable').innerHTML = `<table class="cmptab"><thead><tr><th></th><th>This plan</th><th>${esc(cmp.name)}</th><th>Difference</th></tr></thead><tbody>${
+  byId('cmpTable').innerHTML = `<table class="cmptab"><thead><tr><th></th><th>This plan</th><th title="${esc(cmp.name)}">Saved plan</th><th>Difference</th></tr></thead><tbody>${
     rows.map(r => `<tr><td>${esc(r.label)}</td><td>${f(r.a, r.kind)}</td><td>${f(r.b, r.kind)}</td><td>${d(r)}</td></tr>`).join('')}</tbody></table>
     <p class="note">The saved plan's inputs re-run from today${S.real ? ", in today's money" : ''}; median markets.</p>`;
 }
@@ -163,7 +163,7 @@ function drawSens(): void {
   if (!sens) return;
   const v = view();
   byId('keys8').innerHTML = tornadoKeys();
-  byId('c8cap').textContent = `Change in net worth at ${sens.age} (${v.money(sens.base)} in today's money in the plan) when one input moves and everything else stays; median markets. Largest effect at the top.`;
+  byId('c8cap').textContent = `Change in net worth at ${sens.age} (${v.money(sens.base)} in today's money in the plan) when one input moves and everything else stays: rates by 1 percentage point, living costs by 10%. Median markets; largest effect at the top.`;
   renderTornado(c8, sens.nudges, v);
   byId('insights').innerHTML = ins.map(x => `<li>${esc(insightText(x, d => v.money(d), d => fmtMoneyExact(d, S.cur, S.inp.eurDkk)))}</li>`).join('');
 }
@@ -352,8 +352,9 @@ function sheetRows(): void {
     const fd = FIELD_BY_KEY.get(x.key)!;
     const kind = 'kind' in fd ? fd.kind : 'num';
     const bad = fieldError(fd, x.value) !== null;
-    const shown = kind === 'money' ? fmtMoneyExact(x.value, S.cur, S.inp.eurDkk) : kind === 'pct' ? `${(x.value * 100).toLocaleString('da-DK', { maximumFractionDigits: 2 })}%` : String(x.value);
-    return `<tr><td><input type="checkbox" id="sh${i}" ${bad ? 'disabled' : 'checked'} aria-label="Use ${esc(labelOf(x.key))}"></td><td><label for="sh${i}">${esc(labelOf(x.key))}</label></td><td><span class="src">${esc(x.sheet)} ${esc(x.ref)}</span><br>“${esc(x.label)}”</td><td>${esc(shown)}${bad ? '<br><span class="src">out of range, skipped</span>' : ''}</td></tr>`;
+    const fmt = (val: number) => kind === 'money' ? fmtMoneyExact(val, S.cur, S.inp.eurDkk) : kind === 'pct' ? `${(val * 100).toLocaleString('da-DK', { maximumFractionDigits: 2 })}%` : String(val);
+    const now = S.inp[x.key], where = sheetBook.length > 1 ? `${x.sheet} ${x.ref}` : x.ref;
+    return `<tr><td><input type="checkbox" id="sh${i}" ${bad ? 'disabled' : 'checked'} aria-label="Use ${esc(labelOf(x.key))}"></td><td><label for="sh${i}">${esc(labelOf(x.key))}</label></td><td><span class="src">${esc(where)}</span> “${esc(x.label)}”</td><td>${typeof now === 'number' ? `<span class="cur">${esc(fmt(now))} →</span>` : ''}<b>${esc(fmt(x.value))}</b>${bad ? '<br><span class="src">out of range, skipped</span>' : ''}</td></tr>`;
   }).join('');
   byId<HTMLButtonElement>('sheetApply').disabled = rows.length === 0;
 }
