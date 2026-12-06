@@ -1,10 +1,11 @@
 // Home cards in the Housing group: one card per home, the main choices always visible, the
 // details (loans, running costs, buying & selling costs) folded behind a one-line summary.
-import { getTaxSystem, type Home, type Inputs, type RunResult } from '../engine';
+import { dayOf, getTaxSystem, type Home, type Inputs, type RunResult } from '../engine';
 import { esc, fmtDate, fmtDecimal, fmtMoney, fmtMoneyExact, type View } from './format';
 import { HOME_FIELD_BY_KEY, HOME_PRESETS, HOME_SECTIONS, homeKey, newHome, shown, type HomeSection } from './schema';
 import { S, newItemId, pushHistory, save } from './state';
 import { byId, commit, fieldHtml, fillControl, readControl, setError } from './inputs';
+import { homeResult } from './homeResult';
 
 /** Sections the user has opened, as "<index>:<section id>", kept across re-renders. */
 const openSections = new Set<string>();
@@ -203,6 +204,37 @@ export function renderHomeReadouts(res: RunResult, v: View): void {
     lines.push(`Value grows ${pct(h.appreciation)} a year${v.real ? `; after ${pct(I.inflation)} inflation that is ${realG >= 0 ? '' : '−'}${pct(Math.abs(realG))} a year in today's money${Math.abs(realG) < 0.0005 ? ', so in the charts only loan repayments raise this home\'s equity' : ''}` : ''}.`);
     const sold = Y.find(r => r.homes[i]?.sold);
     if (sold) lines.push(`<b>Sold on ${fmtDate(h.sellDate)}:</b> you receive ${v.money(v.flow(sold, sold.homes[i].saleNet))} after selling costs and loans.`);
-    box.innerHTML = lines.map(l => `<p>${l}</p>`).join('') + `<p class="note">Amounts in ${v.basisLabel}.</p>`;
+    box.innerHTML = lines.map(l => `<p>${l}</p>`).join('') + resultHtml(res, i, v) + `<p class="note">Amounts in ${v.basisLabel}.</p>`;
   });
+}
+
+const signed = (v: View, x: number) => `${x < -0.5 ? '−' : '+'}${v.money(Math.abs(x))}`;
+const span = (months: number) => {
+  const m = Math.round(months), y = Math.floor(m / 12), r = m % 12;
+  return [y ? `${y} year${y === 1 ? '' : 's'}` : '', r ? `${r} month${r === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ') || 'less than a month';
+};
+
+/** A sold home: what owning it came to, the price change less every cost, line by line. */
+function resultHtml(res: RunResult, i: number, v: View): string {
+  // in today's money a price on a day of the year is deflated to that day, not to 1 January
+  const I = res.inputs, start = dayOf(I.startDate);
+  const R = homeResult(res, i, (r, x) => v.flow(r, x), (r, x, iso) => v.flow(r, x) / (v.real ? Math.pow(1 + I.inflation, Math.max(0, dayOf(iso) - Math.max(start, dayOf(`${r.year}-01-01`))) / 365.25) : 1));
+  if (!R) return '';
+  const rows: [string, number][] = [
+    [`Price change (${v.money(R.bought)} → ${v.money(R.sold)})`, R.change],
+    ['Buying costs', -R.buyCosts], ['Selling costs', -R.sellCosts], ['Interest and bidrag', -R.interest],
+    ['Property taxes', -R.taxes], ['Running costs and upkeep', -R.running], ['Refinancing', -R.refi], ['Rent received', R.rent],
+  ];
+  const good = R.result >= 0, lines: string[] = [];
+  lines.push(`<p><b>${good ? 'Gain' : 'Cost'} of owning it${R.fromToday ? ' from today' : ''}, ${span(R.months)}: ${v.money(Math.abs(R.result))}</b></p>`);
+  lines.push(`<ul class="hres">${rows.filter(([, x], k) => k === 0 || Math.abs(x) > 0.5).map(([n, x]) => `<li><span>${n}</span><span>${signed(v, x)}</span></li>`).join('')}<li class="tot"><span>${good ? 'Gain' : 'Cost'}</span><span>${signed(v, R.result)}</span></li></ul>`);
+  const notes = ['Loan repayments are not costs: what you repaid comes back in the sale.'];
+  if (R.taxableGain > 0.5) notes.push(`A gain of ${v.money(R.taxableGain)} is taxed as income in ${R.to}, not counted here.`);
+  else if (R.change > 0.01 * R.bought) { const h = res.inputs.homes[i]; notes.push(h.use === 'home' && h.country === 'dk' ? 'The gain is tax-free: the parcelhusregel (the home you live in).' : 'The gain is not taxed in this plan.'); }
+  if (res.inputs.homes[i].country === 'dk' && R.interest > 0.5) notes.push('Interest is shown before tax relief: in Denmark the rentefradrag (interest deduction) gives back about a quarter to a third of it, counted in your taxes.');
+  if (R.rentInstead > 0.5) {
+    const d = R.result + R.rentInstead;
+    notes.push(`Renting instead, at your rent under Housing, would have cost about ${v.money(R.rentInstead)}: owning comes out ${v.money(Math.abs(d))} ${d >= 0 ? 'ahead' : 'behind'}, before what the down payment could have earned invested.`);
+  }
+  return lines.join('') + notes.map(n => `<p class="note">${n}</p>`).join('');
 }
