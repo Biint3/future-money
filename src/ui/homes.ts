@@ -1,11 +1,11 @@
 // Home cards in the Housing group: one card per home, the main choices always visible, the
 // details (loans, running costs, buying & selling costs) folded behind a one-line summary.
 import { dayOf, getTaxSystem, type Home, type Inputs, type RunResult } from '../engine';
-import { esc, fmtDate, fmtDecimal, fmtMoney, fmtMoneyExact, type View } from './format';
+import { esc, fmtDate, fmtDecimal, fmtMoney, fmtMoneyExact, unitRate, unitSymbol, type View } from './format';
 import { HOME_FIELD_BY_KEY, HOME_PRESETS, HOME_SECTIONS, homeKey, newHome, shown, type HomeSection } from './schema';
 import { S, newItemId, pushHistory, save } from './state';
 import { byId, commit, fieldHtml, fillControl, readControl, setError } from './inputs';
-import { homeResult } from './homeResult';
+import { INVEST_TAX, homeResult } from './homeResult';
 
 /** Sections the user has opened, as "<index>:<section id>", kept across re-renders. */
 const openSections = new Set<string>();
@@ -36,8 +36,13 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
   }
   if (id === 'running') {
     const pt = T.propertyTax(h.price, h.price * h.landShare, h.grundPromille, 1, h.use);
-    const monthly = h.ownerCosts + h.utilities + (h.price * h.maintenance + pt.evs + pt.grund) / 12;
-    return `≈ ${fmtMoneyExact(monthly, S.cur, S.inp.eurDkk)} a month incl. property taxes, at today's prices`;
+    const maint = h.price * h.maintenance / 12, monthly = h.ownerCosts + h.utilities + maint + (pt.evs + pt.grund) / 12;
+    // to the euro or krone, so the parts match the fields and add up to the total
+    const m = (x: number) => `${Math.round(x / unitRate(S.cur, S.inp.eurDkk)).toLocaleString('da-DK')} ${unitSymbol(S.cur)}`;
+    const dk = h.country === 'dk';
+    const parts: [string, number][] = [[dk ? 'fællesudgifter + insurance' : 'charges + insurance', h.ownerCosts], ['utilities', h.utilities], ['maintenance', maint],
+      ...(dk ? [['ejendomsværdiskat', pt.evs / 12], ['grundskyld', pt.grund / 12]] as [string, number][] : [['property tax', (pt.evs + pt.grund) / 12]] as [string, number][])];
+    return `≈ ${m(monthly)} a month at today's prices: ${parts.filter(([, x]) => x > 0.5).map(([n, x]) => `${n} ${m(x)}`).join(', ')}. Loan interest and bidrag come on top (under Loans).`;
   }
   if (id === 'costs') {
     const parts: string[] = [];
@@ -203,7 +208,8 @@ export function renderHomeReadouts(res: RunResult, v: View): void {
     const realG = (1 + h.appreciation) / (1 + I.inflation) - 1;
     lines.push(`Value grows ${pct(h.appreciation)} a year${v.real ? `; after ${pct(I.inflation)} inflation that is ${realG >= 0 ? '' : '−'}${pct(Math.abs(realG))} a year in today's money${Math.abs(realG) < 0.0005 ? ', so in the charts only loan repayments raise this home\'s equity' : ''}` : ''}.`);
     const sold = Y.find(r => r.homes[i]?.sold);
-    if (sold) lines.push(`<b>Sold on ${fmtDate(h.sellDate)}:</b> you receive ${v.money(v.flow(sold, sold.homes[i].saleNet))} after selling costs and loans.`);
+    // a sold home's profit or loss below says what the sale brings in
+    if (sold && !homeResult(res, i)) lines.push(`<b>Sold on ${fmtDate(h.sellDate)}:</b> you receive ${v.money(v.flow(sold, sold.homes[i].saleNet))} after selling costs and loans.`);
     box.innerHTML = lines.map(l => `<p>${l}</p>`).join('') + resultHtml(res, i, v) + `<p class="note">Amounts in ${v.basisLabel}.</p>`;
   });
 }
@@ -221,20 +227,26 @@ function resultHtml(res: RunResult, i: number, v: View): string {
   const R = homeResult(res, i, (r, x) => v.flow(r, x), (r, x, iso) => v.flow(r, x) / (v.real ? Math.pow(1 + I.inflation, Math.max(0, dayOf(iso) - Math.max(start, dayOf(`${r.year}-01-01`))) / 365.25) : 1));
   if (!R) return '';
   const rows: [string, number][] = [
-    [`Price change (${v.money(R.bought)} → ${v.money(R.sold)})`, R.change],
+    ['Price change', R.change],
     ['Buying costs', -R.buyCosts], ['Selling costs', -R.sellCosts], ['Interest and bidrag', -R.interest],
     ['Property taxes', -R.taxes], ['Running costs and upkeep', -R.running], ['Refinancing', -R.refi], ['Rent received', R.rent],
+    ['Loan repaid in cheaper money (inflation)', R.loanInflation],
   ];
-  const good = R.result >= 0, lines: string[] = [];
-  lines.push(`<p><b>${good ? 'Gain' : 'Cost'} of owning it${R.fromToday ? ' from today' : ''}, ${span(R.months)}: ${v.money(Math.abs(R.result))}</b></p>`);
-  lines.push(`<ul class="hres">${rows.filter(([, x], k) => k === 0 || Math.abs(x) > 0.5).map(([n, x]) => `<li><span>${n}</span><span>${signed(v, x)}</span></li>`).join('')}<li class="tot"><span>${good ? 'Gain' : 'Cost'}</span><span>${signed(v, R.result)}</span></li></ul>`);
-  const notes = ['Loan repayments are not costs: what you repaid comes back in the sale.'];
-  if (R.taxableGain > 0.5) notes.push(`A gain of ${v.money(R.taxableGain)} is taxed as income in ${R.to}, not counted here.`);
-  else if (R.change > 0.01 * R.bought) { const h = res.inputs.homes[i]; notes.push(h.use === 'home' && h.country === 'dk' ? 'The gain is tax-free: the parcelhusregel (the home you live in).' : 'The gain is not taxed in this plan.'); }
-  if (res.inputs.homes[i].country === 'dk' && R.interest > 0.5) notes.push('Interest is shown before tax relief: in Denmark the rentefradrag (interest deduction) gives back about a quarter to a third of it, counted in your taxes.');
+  const tone = (x: number) => (x >= 0.5 ? 'pos' : x <= -0.5 ? 'loss' : '');
+  const big = (label: string, x: number) => `<div class="pnl"><span>${label}</span><b class="${tone(x)}">${signed(v, x)}</b></div>`;
+  const h = res.inputs.homes[i], lines: string[] = [];
+  lines.push(big(`Profit or loss on this home`, R.result));
+  lines.push(`<p>${R.fromToday ? `Owned from today to ${fmtDate(h.sellDate)}` : `Bought ${fmtDate(h.buyDate)}, sold ${fmtDate(h.sellDate)}`} (${span(R.months)}). You put in ${v.money(R.putIn)} (${R.fromToday ? 'your equity in it today' : 'the cash at purchase'} and every payment on it) and get ${v.money(R.gotBack)} back${R.rent > 0.5 ? ' from the sale and the rent' : ' from the sale'}. Price ${v.money(R.bought)} → ${v.money(R.sold)}.</p>`);
+  lines.push(`<p class="hresh">Where it comes from:</p><ul class="hres">${rows.filter(([, x], k) => k === 0 || Math.abs(x) > 0.5).map(([n, x]) => `<li><span>${n}</span><span>${signed(v, x)}</span></li>`).join('')}<li class="tot"><span>Profit or loss</span><span>${signed(v, R.result)}</span></li></ul>`);
   if (R.rentInstead > 0.5) {
-    const d = R.result + R.rentInstead;
-    notes.push(`Renting instead, at your rent under Housing, would have cost about ${v.money(R.rentInstead)}: owning comes out ${v.money(Math.abs(d))} ${d >= 0 ? 'ahead' : 'behind'}, before what the down payment could have earned invested.`);
+    const d = R.vsRenting, plain = R.result + R.rentInstead;
+    lines.push(big('Compared with renting and investing', d));
+    lines.push(`<p>Renting instead at your rent under Housing (${v.money(R.rentInstead)} over the time), you would invest ${R.fromToday ? 'your equity in the home' : 'the cash put in at purchase'} and, each month, what owning costs above the rent, at ${pct(R.investReturn)} a year (your stock return less ${pct(INVEST_TAX, 0)} tax). On ${fmtDate(res.inputs.homes[i].sellDate)} that comes to ${v.money(R.renterHas)}, against ${v.money(R.gotBack - R.rent)} from the sale: buying comes out ${v.money(Math.abs(d))} ${d >= 0 ? 'better' : 'worse'}.</p>`);
+    lines.push(`<p class="note">Without the investing, just the rent: buying comes out ${v.money(Math.abs(plain))} ${plain >= 0 ? 'better' : 'worse'}.</p>`);
   }
+  const notes = ['Repayments are part of what you put in but not a cost: the sale gets them back, as it repays less loan.'];
+  if (R.taxableGain > 0.5) notes.push(`A gain of ${v.money(R.taxableGain)} is taxed as income in ${R.to}, not counted here.`);
+  else if (R.change > 0.01 * R.bought) { notes.push(h.use === 'home' && h.country === 'dk' ? 'The gain is tax-free: the parcelhusregel (the home you live in).' : 'The gain is not taxed in this plan.'); }
+  if (res.inputs.homes[i].country === 'dk' && R.interest > 0.5) notes.push('Interest is shown before tax relief: in Denmark the rentefradrag (interest deduction) gives back about a quarter to a third of it, counted in your taxes.');
   return lines.join('') + notes.map(n => `<p class="note">${n}</p>`).join('');
 }
