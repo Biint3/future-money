@@ -251,6 +251,19 @@ html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
 .fhelp{margin-bottom:6px}
 .kcta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--sea);font-size:15px}.kcta p{margin:0;flex:1 1 22em}.kcta a{color:inherit}.kcta .btn{text-decoration:none;white-space:nowrap}.kline{font-size:14px;color:var(--mute);margin:6px 0 0}.kline a{color:inherit;text-decoration:underline}
 .pageerr{position:fixed;left:16px;right:16px;bottom:16px;margin-inline:auto;width:auto;z-index:50;max-width:640px;background:var(--panel);color:var(--ink);border:2px solid var(--route);border-radius:8px;padding:12px 14px;font-size:14px;box-shadow:0 4px 18px rgb(0 0 0 / .18)}.pageerr #pageErrMsg{color:var(--mute);font-size:13px;overflow-wrap:anywhere}.pageerr .btn{margin-left:6px}
+@media print{
+:root,:root[data-theme]{color-scheme:light!important}
+body>*:not(#printSum){display:none!important}
+#printSum,#printSum[hidden]{display:block!important}
+@page{margin:10mm}
+body{background:#fff!important;color:#111;padding:0!important;margin:0!important}
+.printsum{font:11px/1.35 Overpass,system-ui,sans-serif;color:#111}
+.printsum h1{font-size:22px;margin:2px 0 4px}.printsum h2{font-size:15px;margin:14px 0 6px}
+.printsum .pseye,.printsum .pssub,.printsum .psnote{color:#444;margin:0}.printsum .psnote{margin-top:10px;font-size:10px}
+.pskpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0;break-inside:avoid}.pskpis b{display:block;font-size:17px}.pskpis span{font-size:10px;color:#444}
+.printsum figure{margin:6px 0;break-inside:avoid}.psev{font-size:10px;color:#333;margin:2px 0 0}.pskeys{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 4px;font-size:10px}.pskeys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;print-color-adjust:exact;-webkit-print-color-adjust:exact}.printsum figcaption{font-weight:700;margin-bottom:4px}.printsum img{width:100%;height:auto;max-height:80mm;object-fit:contain}
+.psrows{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px}.psrows table{width:100%;border-collapse:collapse;table-layout:fixed}.psrows td{padding:1px 0;border-bottom:1px solid #ddd;vertical-align:top;white-space:normal;text-align:left}.psrows td:first-child{width:58%}.psrows td:last-child{text-align:right;padding-left:8px}
+}
 </style>
 <nav class="phonebar" aria-label="Jump to"><div><b id="pbFig"></b><span id="pbSub"></span></div><div class="btns" style="margin:0"><a class="btn small" href="#legend">Edit inputs</a><a class="btn small" href="#results">Results</a></div></nav>
 <main class="wrap main">
@@ -261,7 +274,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
   <div id="fields"></div>
   <div class="btns"><button class="btn" id="undo" disabled>Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
   <p class="note savenote" id="saveNote" data-s="local" aria-live="polite"><span class="dot"></span><span id="saveText">Saved in this browser</span></p>
-  <div class="btns"><button type="button" class="btn small" id="exportBtn" title="A file with your inputs, check-ins and saved plans, to keep or open elsewhere">Export to a file</button><button type="button" class="btn small" id="importBtn" title="Open a file exported from this app, a balances file from Kontoro, or a spreadsheet (.xlsx) to prefill the inputs from">Import a file</button><input type="file" id="importFile" accept=".json,application/json,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
+  <div class="btns"><button type="button" class="btn small" id="exportBtn" title="A file with your inputs, check-ins and saved plans, to keep or open elsewhere">Export to a file</button><button type="button" class="btn small" id="printBtn" title="One page with the key figures, the net worth chart and your assumptions">Print or save as PDF</button><button type="button" class="btn small" id="importBtn" title="Open a file exported from this app, a balances file from Kontoro, or a spreadsheet (.xlsx) to prefill the inputs from">Import a file</button><input type="file" id="importFile" accept=".json,application/json,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
   <p class="kline">Import a file also reads a balances file from Kontoro. New to it? <a href="https://kontoro.app/?demo=alex&amp;lang=en&amp;from=planner" target="_blank" rel="noopener">Try the demo, no account needed<span class="sr"> (opens in a new tab)</span></a>.</p>
   <p class="note" id="ioMsg" aria-live="polite"></p>
 </aside>
@@ -466,6 +479,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
   </div>
 </section>
 </main>
+<section class="printsum" id="printSum" hidden aria-hidden="true"></section>
 <footer class="foot"><div class="wrap">
   <p><b>A planning model, not financial advice.</b> It simplifies the tax rules (see <button type="button" class="linkbtn" id="footRules">Rules used</button>) and cannot know everything about your situation. <span id="rulesAsOf"></span> Check with <span id="checkWith">skat.dk</span> or an adviser before you act on a figure.</p>
   <p><b>Your data.</b> Your inputs are kept in this browser; the page sends them nowhere and loads nothing from other sites. Opened in Claude while signed in, it also keeps a private copy in your Claude account that only you can see. <i>Export to a file</i> saves a copy; <i>Reset to defaults</i>, or clearing this site's data, deletes the copy in this browser.</p>
