@@ -21,33 +21,46 @@ export interface McView { summary: McSummary | null; stale: boolean }
 /** The break or job change running at an age, for naming a cash gap. */
 const stepAt = (res: RunResult, age: number) => res.events.filter(e => (e.kind === 'break' || e.kind === 'buy') && e.age <= age + 1e-9 && e.age > age - 1.5).at(-1);
 
-/**
- * The headline: a verdict once the simulated markets are in, else null. Whether the money lasts is
- * judged from retirement on; a cash gap before retirement (that income closes later) is named apart.
- */
-function verdict(mc: McView, res: RunResult): string | null {
-  const s = mc.summary, endAge = res.inputs.endAge;
-  if (!s || mc.stale || !Number.isFinite(s.pLasts)) return null;
-  const p = fmtPct(s.pLasts);
-  const word = s.pLasts >= 0.9 ? 'on track' : s.pLasts >= 0.7 ? 'mostly on track' : 'at risk';
-  if (res.gap) {
-    const e = stepAt(res, res.gap.age);
-    return `Cash gap at ${res.gap.age}${e ? ` (${e.kind === 'buy' ? `buying ${e.name}` : e.name})` : ''}; after that ${word}: money lasts to ${endAge} in ${p} of simulated markets`;
-  }
-  const W = word[0].toUpperCase() + word.slice(1);
-  return s.pLasts >= 0.7 ? `${W}: your money lasts to ${endAge} in ${p} of simulated markets` : `${W}: your money lasts to ${endAge} in only ${p} of simulated markets`;
+/** "Age 58" / "1 M€; 52 in good markets, 66 in bad" from the median path and the simulated markets. */
+export function millionKpi(ms: Milestones, s: McSummary | null, stale: boolean, real: boolean, endAge: number): [string, string, string] {
+  const big = ms.millionEur !== null ? `Age ${ms.millionEur}` : 'Not reached';
+  const m = s && !stale ? (real ? s.million.real : s.million.nominal) : null;
+  const when = (a: number | null) => (a === null ? `after ${endAge}` : String(a));
+  const sub = !m || m[0] === null ? 'Net worth reaches 1 M€'
+    : ms.millionEur !== null ? `Net worth reaches 1 M€; ${when(m[0])} in good markets, ${when(m[2])} in bad`
+    : `Net worth reaches 1 M€ only in good markets, by ${m[0]}`;
+  return [big, sub, 'kpi'];
 }
 
-export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McView): void {
+/**
+ * The headline: the plan's milestones in one line: reaching 1 M€, financial independence and the
+ * earliest age you could stop working (undefined while it is being worked out: left out).
+ */
+export function milestoneHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined): string {
+  const I = res.inputs, ageNow = Math.floor(res.points[0]?.age ?? res.years[0].age);
+  const parts = [
+    ms.millionEur !== null ? (ms.millionEur <= ageNow ? 'Over 1 M€ already' : `1 M€ at ${ms.millionEur}`) : `1 M€ not reached by ${I.endAge}`,
+    ms.fiAge !== null ? `Financially independent at ${ms.fiAge}` : `Not financially independent by ${I.endAge}`,
+  ];
+  if (I.retireAge > ageNow && stop !== undefined) {
+    parts.push(stop === null ? `Money runs short before ${I.endAge}` : stop <= I.retireAge ? `Could stop working at ${stop}` : `Work until ${stop} for the money to last`);
+  }
+  return parts.join(' · ');
+}
+export function setHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined): void {
+  // one unit per milestone, so a line never breaks inside one (on a phone: one per line)
+  byId('headline').innerHTML = milestoneHeadline(res, ms, stop).split('\u2002·\u2002').map(x => `<span class="hm">${esc(x)}</span>`).join(' ');
+}
+
+export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McView, stop?: number | null): void {
   const Y = res.years, I = res.inputs, s = mc.summary, stale = !s || mc.stale;
   const ageNow = Math.floor(res.points[0]?.age ?? Y[0].age);
   const retired = I.retireAge <= ageNow;
   const ret = retired ? Y[0] : Y.find(r => r.age === I.retireAge) || Y[Y.length - 1];
   const atRet = v.money(v.basis(ret, ret.netWorth));
-  const head = verdict(mc, res);
-  byId('headline').textContent = head ?? (retired ? `${atRet} this year` : `${atRet} by ${ret.age}`);
+  setHeadline(res, ms, stop);
   byId('subline').textContent = [
-    head ? (retired ? `${atRet} at the end of this year` : `${atRet} when you retire at ${I.retireAge}`) : 'Simulating markets…',
+    retired ? `${atRet} at the end of this year` : `${atRet} when you retire at ${I.retireAge}`,
     v.basisLabel === "today's money" ? "today's money" : 'nominal',
     rulesLine(I),
     `from today, ${fmtDate(I.startDate)}`,
@@ -63,6 +76,7 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
     [v.money(ms.atRetire), retired ? 'Net worth at the end of this year' : `Net worth when you retire at ${I.retireAge}`, 'kpi'],
     [s ? fmtPct(s.pLasts) : '…', `Chance your money lasts ${retired ? '' : 'from retirement '}to ${I.endAge} (${(s?.runs ?? 1000).toLocaleString('da-DK')} markets)`, cls],
     [fiTxt, fiSub, 'kpi'],
+    millionKpi(ms, s, mc.stale, v.real, I.endAge),
     [ms.debtFree ? `Age ${ms.debtFree}` : (Y.some(r => r.debt > 1) ? `After ${I.endAge}` : 'No loans'), 'Debt-free', 'kpi'],
   ];
   byId('kpis').innerHTML = kp.map(([b, t, c]) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');

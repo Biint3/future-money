@@ -12,7 +12,7 @@ import { readXlsx } from './xlsx';
 import { csvName, tableCsv } from './csv';
 import { findInputs, type Found } from './sheetImport';
 import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, fieldError, wrapperShort } from './schema';
-import { renderSummary, type McView } from './summary';
+import { renderSummary, setHeadline, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
 import { circled, eventText, lineEvents, netWorthKeys, renderNetWorth } from './charts/netWorth';
 import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
@@ -89,7 +89,7 @@ function renderMc(): void {
   if (!last) return;
   const v = view(), stale = mcKey !== pendingKey;
   const mcv: McView = { summary: mc, stale };
-  renderSummary(last.res, last.ms, v, mcv);
+  renderSummary(last.res, last.ms, v, mcv, stopFor());
   // phone bar: the verdict's figure once the markets are in, else net worth at retirement
   const k = byId('kpis').querySelectorAll('.kpi'), pick = mc && !stale ? k[1] : k[0];
   byId('pbFig').textContent = pick?.querySelector('b')?.textContent ?? '';
@@ -183,13 +183,15 @@ function renderWf(res: E.RunResult, v: ReturnType<typeof view>): void {
 // ---- what moves the needle: ~15 extra runs, after the inputs settle ----
 let sensTimer: ReturnType<typeof setTimeout> | null = null, sensKey = '', sens: ReturnType<typeof sensitivity> | null = null, ins: Insight[] = [];
 let stopAge: number | null = null;
+/** The earliest stop age when it belongs to the current inputs, else undefined (still working it out). */
+const stopFor = () => (sensKey === JSON.stringify(S.inp) ? stopAge : undefined);
 function scheduleSens(): void {
   const key = JSON.stringify(S.inp);
   if (key === sensKey && sens) { drawSens(); return; }
   if (sensTimer) clearTimeout(sensTimer);
   byId('c8cap').textContent = 'Working out which inputs matter most…';
   // 1.000 kr or 100 € a month, whichever the page shows
-  sensTimer = setTimeout(() => { sens = sensitivity(S.inp); ins = insights(S.inp, S.cur === 'EUR' ? 100 * S.inp.eurDkk : 1000); stopAge = earliestStop(S.inp); sensKey = key; drawSens(); }, 400);
+  sensTimer = setTimeout(() => { sens = sensitivity(S.inp); ins = insights(S.inp, S.cur === 'EUR' ? 100 * S.inp.eurDkk : 1000); stopAge = earliestStop(S.inp); sensKey = key; drawSens(); if (last) setHeadline(last.res, last.ms, stopAge); }, 400);
 }
 function drawSens(): void {
   if (!sens) return;

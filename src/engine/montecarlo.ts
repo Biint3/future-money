@@ -36,6 +36,8 @@ export interface McSummary {
    * (share of the plan) reached in the worst tenth of runs. 0 and 1 with the 'fixed' rule.
    */
   pCut: number; lowSpendP10: number;
+  /** Age net worth first reaches 1 M€ at the 10th / 50th / 90th percentile (nominal and in today's money); null = not by the end. */
+  million: { nominal: (number | null)[]; real: (number | null)[] };
 }
 
 /**
@@ -67,6 +69,7 @@ export class McAccumulator {
   private deflator: number[] = [];
   private hv: Float64Array[];   // per home, run-major like nw; NaN when not owned
   private low: number[] = [];  // lowest spending level of each run
+  private mNom: number[] = []; private mReal: number[] = []; // age reaching 1 M€ per run (Infinity: never)
   count = 0;
 
   constructor(private inputs: Inputs, readonly runs: number = MC_RUNS) {
@@ -87,6 +90,9 @@ export class McAccumulator {
     }
     this.fi.push(fiAgeOf(res) ?? Infinity);
     this.low.push(Y.reduce((m, r) => Math.min(m, r.spendLevel), 1));
+    const million = 1e6 * this.inputs.eurDkk;
+    this.mNom.push(Y.find(r => r.netWorth >= million)?.age ?? Infinity);
+    this.mReal.push(Y.find(r => r.netWorth / r.deflator >= million)?.age ?? Infinity);
     if (res.ranOutRetired === null) this.lasts++;
     if (res.gap) this.gaps++;
     this.count++;
@@ -127,8 +133,16 @@ export class McAccumulator {
       homes,
       pCut: n ? this.low.filter(x => x < 1 - 1e-9).length / n : NaN,
       lowSpendP10: n ? nearestRank([...this.low].sort((a, b) => a - b), 0.1) : NaN,
+      million: { nominal: ranks(this.mNom), real: ranks(this.mReal) },
     };
   }
+}
+
+/** 10th, 50th and 90th percentile of ages (Infinity = never), null where not reached. */
+function ranks(a: number[]): (number | null)[] {
+  if (!a.length) return [null, null, null];
+  const s = [...a].sort((x, y) => x - y);
+  return [0.1, 0.5, 0.9].map(p => { const x = nearestRank(s, p); return Number.isFinite(x) ? x : null; });
 }
 
 /** Runs seeds firstSeed … firstSeed + runs − 1 and summarises them. */

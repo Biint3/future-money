@@ -51,3 +51,4 @@ Order:
 - 04:39 An open event draws the plan without it on the net worth chart as a dashed line; focus stays on the event button while the chart redraws.
 - 04:42 Design review of guardrails applied: the note under Range of outcomes shows the gain (chance with and without guardrails, from a second batch of runs with the other rule) and the cost; shorter options, a full-width select, help text in the form, a clearer floor label, a 100% floor message, red/green for age differences, phone bar no longer covers the last lines.
 - 04:44 Event panel: "Edit this" jumps to the input behind the event (home date, career card, age field, child), and previous / next event buttons keep focus for keyboard use.
+- 08:19 Headline is now the plan's milestones (1 M€ at, financially independent at, could stop working at); the 1 M€ age is back as a KPI with its age in good and bad markets.
