@@ -517,7 +517,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
 
     // year-end taxes (losses carried forward per account)
     const askNet = (ask - y0.ask - y0.askDep) - askLoss; askLoss = Math.max(0, -askNet);
-    const askTaxEnd = R.wrapperTax(askNet); ask -= askTaxEnd;
+    // the account pays its tax; if it was emptied during the year, the rest is paid from cash
+    const askTaxEnd = R.wrapperTax(askNet), fromAsk = Math.min(Math.max(0, ask), askTaxEnd); ask -= fromAsk; cash -= askTaxEnd - fromAsk;
     const askTax = askTaxEnd + askTaxPaid;
     const mode = R.freeAccountMode === 'choice' ? I.depotMode : R.freeAccountMode;
     const shareGain = mode === 'lager' ? depot - y0.depot - y0.depotDep : realisedGain;
