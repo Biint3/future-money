@@ -200,10 +200,10 @@ function update(): void {
   byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
   renderNetWorth(c1, res, ms, v, wrapperShort(S.inp), cmp, S.scen.list.length ? activeName() : 'This plan');
   setEventGrips(c1, res, dragHandlers);
-  byId('keys2').innerHTML = incomeUseKeys();
+  byId('keys2').innerHTML = incomeUseKeys(res);
   renderIncomeUse(c2, res, v);
   renderSk(res, v);
-  byId('keys6').innerHTML = taxKeys(S.inp);
+  byId('keys6').innerHTML = taxKeys(res);
   byId('c6cap').innerHTML = taxLine(S.inp, v);
   renderTaxes(c6, res, v);
   renderHs(res, v);

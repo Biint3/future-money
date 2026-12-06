@@ -3,6 +3,7 @@
 import { careerSegments, dayOf, planEnd, run, type Inputs, type PlanEvent, type RunResult, type YearRow } from '../engine';
 import { scenarioDiff, type DiffRow } from './compare';
 import { retirementView } from './stopWork';
+import { countryShort } from './taxNames';
 
 /** A money amount in DKK nominal, and the year row it belongs to (for today's money). */
 export interface Amount { dkk: number; row: YearRow }
@@ -140,7 +141,7 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
     }
     case 'payout': {
       const y = yearAfter(res, e.date);
-      facts.push(f(`Your pension pays {0} in ${y.year}${y.penPayFree > 0.5 ? ', of which {1} tax-free (aldersopsparing)' : ''}, taxed as personal income.`, { dkk: y.penPay, row: y }, { dkk: y.penPayFree, row: y }));
+      facts.push(f(`Your pension pays {0} in ${y.year}${y.penPayFree > 0.5 ? `, of which {1} tax-free in Denmark (${y.pension53 > 0.5 ? '§ 53 A' : 'aldersopsparing'})` : ''}${y.country !== 'dk' ? `, taxed as pension income in ${countryShort(y.country)}` : y.penPayFree > 0.5 ? ', the rest taxed as personal income' : ', taxed as personal income'}.`, { dkk: y.penPay, row: y }, { dkk: y.penPayFree, row: y }));
       if (y.living + y.housing > 0) facts.push(f(`That covers ${Math.round(Math.min(1, y.penPay / (y.living + y.housing)) * 100)}% of the year's living and housing costs, before tax.`));
       facts.push(f('No comparison: the payouts follow from your pension inputs (payout age and period).'));
       break;

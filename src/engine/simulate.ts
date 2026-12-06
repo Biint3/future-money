@@ -418,6 +418,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         }
         const statePen = a >= stateDay ? statePenR : 0;
         const penPay = a >= payoutDay ? penPayR + penLifeR : 0, penFree = a >= payoutDay ? penFreeR : 0;
+        // aldersopsparing and § 53 A pay out tax-free in Denmark only; living abroad, the country you live in
+        // taxes them as pension income (the app does not model Danish withholding or treaties: docs/RATES.md)
+        const penTaxable = penPay + (R.id === 'dk' ? 0 : penFree), penFreeHere = R.id === 'dk' ? penFree : 0;
         // children at home: their costs, and (living in Denmark) the child benefit by age band
         let kidCost = 0, benefit = 0;
         for (const k of kids) {
@@ -443,7 +446,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         }
         housingFixed += rentPaid;
         // withholding: this year's tax if this piece's income ran all year (last year's capital income)
-        const est = estimate(R, cashSalary, own + emp, own, year, penPay, statePen, lastNki + saleGain, rentalSurplus, f, alder + to53);
+        const est = estimate(R, cashSalary, own + emp, own, year, penTaxable, statePen, lastNki + saleGain, rentalSurplus, f, alder + to53);
         // the partner: own income, taxed on its own (capital income and rent are counted as yours)
         const pSal = P && a < pRetireDay ? pSalaryR : 0, pOwn = pSal * I.partnerPensionOwn, pEmp = pSal * I.partnerPensionEmployer;
         const pPay = P && a >= pPayoutDay ? pPayR : 0, pState = P && a >= pStateDay ? pStateR : 0;
@@ -451,10 +454,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const pDep = (pOwn + pEmp) * R.pensionDepositFactor();
 
         const q = fm / 12;
-        cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penPay * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
+        cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penTaxable * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
         cb.pSal += pSal * q; cb.pOwn += pOwn * q; cb.pEmp += pEmp * q; cb.pPay += pPay * q; cb.pState += pState * q;
         pSalT += pSal * q; pOwnT += pOwn * q; pEmpT += pEmp * q; pPayT += pPay * q; pStateT += pState * q; pDepT += pDep * q;
-        salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFree * q; statePenT += statePen * q;
+        salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFreeHere * q; statePenT += statePen * q;
         livingT += living * q; kidCostT += kidCost * q; benefitT += benefit * q; rentPaidT += rentPaid * q; housingFixedT += housingFixed * q; propTaxT += propTax * q;
         rentalT += rentalIncome * q; rentalSurplusT += rentalSurplus * q; withheld += (est + pEst) * q;
         for (let i = 0; i < homes.length; i++) {

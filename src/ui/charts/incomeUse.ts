@@ -2,20 +2,21 @@
 import type { ECharts } from 'echarts';
 import { careerSegments, dayOf, isoOf, planEnd, type RunResult, type YearRow } from '../../engine';
 import { axisFmt, type View } from '../format';
+import { countryMix, incomeTaxName, type CountryMix } from '../taxNames';
 import { dataZoom, zoomSpan } from '../zoom';
 import { FONT, ageAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
 type Use = [string, ((r: YearRow) => number) | null];
-const USES: Use[] = [
-  ['Income tax & AM-bidrag', r => r.incomeTax],
+const uses = (m: CountryMix): Use[] => [
+  [incomeTaxName(m), r => r.incomeTax],
   ['Investment & property taxes', r => r.shareTax + r.askTax + r.palTax + r.propTax],
   ['Housing', r => r.housing - r.principalPaid],
   ['Living costs', r => r.living],
   ['Left to save (below 0: drawn from savings)', null],
 ];
 
-export function incomeUseKeys(): string {
-  return USES.map(([n], i) => `<span><i style="background:var(--u${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Income before tax</span>`;
+export function incomeUseKeys(res: RunResult): string {
+  return uses(countryMix(res.years)).map(([n], i) => `<span><i style="background:var(--u${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Income before tax</span>`;
 }
 
 /** Unpaid breaks as bands over the years they touch, named like the net worth chart's. */
@@ -28,7 +29,7 @@ function breakBands(res: RunResult): [{ xAxis: number; name: string }, { xAxis: 
 }
 
 export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
-  const Y = res.years, C = palette();
+  const Y = res.years, C = palette(), USES = uses(countryMix(Y));
   const ucol = C.u;
   const inc = Y.map(r => r.gross + r.penPay + r.statePen + r.rentalIncome);
   const spent = (r: YearRow) => USES.slice(0, 4).reduce((s, [, g]) => s + g!(r), 0);

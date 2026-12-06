@@ -4,6 +4,7 @@
 import type { RunResult, YearRow } from '../engine';
 import type { View } from './format';
 import { wrapperShort } from './schema';
+import { countryMix } from './taxNames';
 
 type Col = [string, (r: YearRow) => number | string];
 
@@ -20,7 +21,7 @@ export function tableCsv(res: RunResult, v: View): string {
     [`Year (amounts in ${unit})`, r => r.year], ['Age', r => r.age], ['Months in plan', r => (Number.isInteger(r.months) ? r.months : r.months.toFixed(2).replace('.', ','))],
     f('Gross salary and employer pension', r => r.gross), f('Pension contributions', r => r.pensionContrib),
     f('Pension payouts', r => r.penPay), f('of which tax-free', r => r.penPayFree), f('State pension', r => r.statePen), f('Child benefit', r => r.childBenefit), f('Rent received', r => r.rentalIncome),
-    f('Income tax', r => r.incomeTax), f('of which AM-bidrag', r => r.am), f('Share tax', r => r.shareTax), f(`${wrapperShort(res.inputs)} tax`, r => r.askTax),
+    f('Income tax', r => r.incomeTax), f(`of which ${({ dk: 'AM-bidrag', abroad: 'social contributions', both: 'AM-bidrag or social contributions' })[countryMix(res.years)]}`, r => r.am), f('Share tax', r => r.shareTax), f(`${wrapperShort(res.inputs)} tax`, r => r.askTax),
     f('Pension return tax', r => r.palTax), f('Property taxes', r => r.propTax),
     f('Housing', r => r.housing), f('Loan interest', r => r.interestPaid), f('Loan repayments', r => r.principalPaid), f('Rent paid', r => r.rentPaid),
     f('Living costs', r => r.living), f('of which children', r => r.childCost), ['Retirement spending level (% of plan)', r => Math.round(r.spendLevel * 100)], f('Invested', r => r.invested), f('Withdrawn', r => r.withdrawn),

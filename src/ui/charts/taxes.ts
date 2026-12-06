@@ -3,20 +3,22 @@ import type { ECharts } from 'echarts';
 import type { Inputs, RunResult, YearRow } from '../../engine';
 import { axisFmt, esc, fmtDecimal, type View } from '../format';
 import { taxToday } from '../taxview';
+import { countryMix, countryShort, socialName, type CountryMix } from '../taxNames';
 import { dataZoom, zoomSpan } from '../zoom';
 import { FONT, ageAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
 type Kind = [string, (r: YearRow) => number];
-const kinds = (dk: boolean): Kind[] => [
+const kinds = (m: CountryMix): Kind[] => [
   ['Income tax', r => r.incomeTax - r.am],
-  [dk ? 'AM-bidrag (labour market contribution)' : 'Social contributions', r => r.am],
+  [socialName(m), r => r.am],
   ['Property taxes', r => r.propTax],
   ['Tax on investments', r => r.shareTax + r.askTax],
   ['Tax on pension returns', r => r.palTax],
 ];
 
-export function taxKeys(I: Inputs): string {
-  return kinds(I.taxSystem === 'dk').map(([n], i) => `<span><i style="background:var(--u${i + 1})"></i>${esc(n)}</span>`).join('');
+/** The legend, named by the countries the plan lives in (a year in Spain has no AM-bidrag). */
+export function taxKeys(res: RunResult): string {
+  return kinds(countryMix(res.years)).map(([n], i) => `<span><i style="background:var(--u${i + 1})"></i>${esc(n)}</span>`).join('');
 }
 
 const pc = (x: number) => `${fmtDecimal(x * 100, 1)}%`;
@@ -31,7 +33,7 @@ export function taxLine(I: Inputs, v: View): string {
 }
 
 export function renderTaxes(chart: ECharts, res: RunResult, v: View): void {
-  const Y = res.years, C = palette(), K = kinds(res.inputs.taxSystem === 'dk');
+  const Y = res.years, C = palette(), mix = countryMix(res.years), K = kinds(mix);
   const narrow = chart.getDom().clientWidth < 520;
   const years = Y.map(r => r.year), span = zoomSpan(years);
   const opt: Option = {
@@ -43,7 +45,7 @@ export function renderTaxes(chart: ECharts, res: RunResult, v: View): void {
       formatter: (ps: unknown) => {
         const items = tipItems(ps), r = Y[items[0].dataIndex];
         const tot = items.reduce((s, p) => s + p.value, 0);
-        return `<b>Age ${r.age} · ${r.year}</b><br>` + items.filter(p => Math.abs(p.value) > 0.5).map(p => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`).join('<br>') + `<br>Total: <b>${v.money(tot * v.rate)}</b>`;
+        return `<b>Age ${r.age} · ${r.year}</b>${mix === 'both' ? ` · ${esc(countryShort(r.country))}'s rules` : ''}<br>` + items.filter(p => Math.abs(p.value) > 0.5).map(p => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`).join('<br>') + `<br>Total: <b>${v.money(tot * v.rate)}</b>`;
       },
     },
     xAxis: ageAxis(C, Y.map(r => r.age), narrow, true, years, span),

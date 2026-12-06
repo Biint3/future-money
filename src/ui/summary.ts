@@ -1,13 +1,14 @@
 // Headline, KPI row and alerts above the charts.
-import { TAX_SYSTEM_NAMES, isoOf, planEnd, residence, type McSummary, type Milestones, type RunResult, type TaxSystemId } from '../engine';
+import { isoOf, planEnd, residence, type McSummary, type Milestones, type RunResult } from '../engine';
 import { esc, fmtDate, fmtDecimal, fmtPct, type View } from './format';
 import { crossChecks } from './schema';
 import type { Delta } from './scenarioText';
+import { countryShort } from './taxNames';
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
 
 /** Short country name: "Denmark", "Switzerland, Zürich"; the generic country is "Other country". */
-export const shortCountry = (id: TaxSystemId) => (id === 'flat' ? 'Other country' : TAX_SYSTEM_NAMES[id].replace(/ \(.*\)$/, ''));
+export const shortCountry = countryShort;
 
 /** "Denmark rules", or "Denmark, then Spain from 2032". */
 function rulesLine(I: RunResult['inputs']): string {

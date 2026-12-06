@@ -2,7 +2,7 @@
 // salary, the yearly return is Danish capital income while you live in Denmark (no PAL-skat, losses carried
 // forward), payouts are tax-free. Expected values are computed by hand from those rules (2026 amounts, f = 1).
 import { describe, expect, it } from 'vitest';
-import { CAREER_DEFAULTS, DEFAULTS, run, type Inputs } from '../src/engine';
+import { CAREER_DEFAULTS, DEFAULTS, getTaxSystem, run, type Inputs } from '../src/engine';
 import { DK_2026 as R } from '../src/engine/tax/dk/rates-2026';
 
 const base = (over: Partial<Inputs> = {}): Inputs => ({
@@ -80,5 +80,21 @@ describe('§ 53 A pension', () => {
     const I = base({ pension: 500_000, penReturn: 0.05 });
     const { pensionScheme: _s, ordinaryNow: _o, ...old } = I;
     expect(run(old as Inputs).years.at(-1)!.netWorth).toBeCloseTo(run(I).years.at(-1)!.netWorth, 6);
+  });
+  it('living abroad, the payouts are taxed by that country as pension income', () => {
+    // 3 M kr in § 53 A, no return, paid over 10 years from the 67th birthday (1 January 2054): 300.000 kr a year
+    const move = { ...CAREER_DEFAULTS, id: 'm', kind: 'move' as const, name: 'Move', from: '2028-01-01', to: '2028-01-01', country: 'es' as const };
+    const I = base({ salary: 0, retireAge: 40, pension: 3_000_000, pensionScheme: '53a', esRegion: 'madrid', eurDkk: 7.46, career: [move] });
+    const r = year(I, 2056), dk = year({ ...I, career: [] }, 2056);
+    expect(r.country).toBe('es');
+    expect(r.penPay).toBeCloseTo(300_000, 2);
+    expect(r.penPayFree).toBe(0);
+    // Spain's own rule on that pension income alone: work income on the general scale
+    const es = getTaxSystem(I, 'es').incomeTax({ salary: 0, pensionContrib: 0, pensionOwn: 0, pensionTaxed: 0, year: 2056, pensionPay: 300_000, statePension: 0, nki: 0, kommune: 0, kirke: 0, f: 1 });
+    expect(es.total).toBeGreaterThan(0);
+    expect(r.incomeTax).toBeCloseTo(es.total, 0);
+    // staying in Denmark the same payout is tax-free
+    expect(dk.penPayFree).toBeCloseTo(300_000, 2);
+    expect(dk.incomeTax).toBe(0);
   });
 });
