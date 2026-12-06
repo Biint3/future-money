@@ -49,6 +49,21 @@ export function milestoneHeadline(res: RunResult, ms: Milestones, stop: number |
   }
   return parts.join(' · ');
 }
+/** The compact strip shown at the top once the header has scrolled away: the same figures, short. */
+export interface MiniFacts {
+  atRetire: string; retireAge: number; retired: boolean; chance: string | null; endAge: number; ageNow: number;
+  fi: number | null; million: number | null; stop: number | null | undefined; debtFree: number | null; hasDebt: boolean;
+}
+export function miniItems(f: MiniFacts): string[] {
+  const out = [f.retired ? `<b>${esc(f.atRetire)}</b> this year` : `<b>${esc(f.atRetire)}</b> at ${f.retireAge}`];
+  if (f.chance) out.push(`<b>${esc(f.chance)}</b> lasts to ${f.endAge}`);
+  out.push(f.million === null ? `1 M€ <b>not by ${f.endAge}</b>` : f.million <= f.ageNow ? '<b>Over 1 M€</b>' : `1 M€ at <b>${f.million}</b>`);
+  out.push(f.fi === null ? `FI <b>not by ${f.endAge}</b>` : `FI at <b>${f.fi}</b>`);
+  if (!f.retired && f.stop !== undefined) out.push(f.stop === null ? `<b>Runs short</b> before ${f.endAge}` : f.stop <= f.retireAge ? `Could stop at <b>${f.stop}</b>` : `Work to <b>${f.stop}</b>`);
+  if (f.hasDebt) out.push(f.debtFree === null ? `Debt-free <b>after ${f.endAge}</b>` : `Debt-free at <b>${f.debtFree}</b>`);
+  return out;
+}
+
 export function setHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined): void {
   // one unit per milestone, so a line never breaks inside one (on a phone: one per line)
   byId('headline').innerHTML = milestoneHeadline(res, ms, stop).split('\u2002·\u2002').map(x => `<span class="hm">${esc(x)}</span>`).join(' ');
@@ -85,6 +100,9 @@ export function renderSummary(res: RunResult, ms: Milestones, v: View, mc: McVie
     millionKpi(ms, s, mc.stale, v.real, I.endAge),
     [ms.debtFree ? `Age ${ms.debtFree}` : (Y.some(r => r.debt > 1) ? `After ${I.endAge}` : 'No loans'), 'Debt-free', 'kpi'],
   ];
+  const mini = document.getElementById('miniK');
+  if (mini) mini.innerHTML = miniItems({ atRetire: atRet, retireAge: I.retireAge, retired, chance: s && !mc.stale ? fmtPct(s.pLasts) : null, endAge: I.endAge, ageNow,
+    fi: ms.fiAge, million: ms.millionEur, stop, debtFree: ms.debtFree, hasDebt: Y.some(r => r.debt > 1) }).map(x => `<span>${x}</span>`).join('');
   byId('kpis').innerHTML = kp.map(([b, t, c], i) => `<div class="${c}"${c.includes('stale') ? ' aria-busy="true"' : ''}><b>${esc(b)}</b><span>${esc(t)}</span>${deltaHtml(deltas?.[i])}</div>`).join('');
 
   const al: string[] = [];

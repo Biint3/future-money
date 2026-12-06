@@ -134,9 +134,10 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .kpi.stale{opacity:.5}
 .kpi .kd{display:block;font-weight:600;font-size:13px;margin-top:3px;color:var(--ink)}.kpi .kd.pos{color:light-dark(#0b6b3a,#5fd08f)}.kpi .kd.loss{color:light-dark(#b3261e,#ff7a6e)}
 .eyebrow{margin:0 0 2px;font-size:14px;font-weight:700;color:var(--mute)}
-html{scroll-padding-top:calc(var(--sbh,0px) + 8px)}
+html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
+.mini{position:fixed;top:0;left:0;right:0;z-index:16;background:var(--sea);border-bottom:1px solid var(--rule);box-shadow:0 2px 6px rgba(0,0,0,.06)}.mini[hidden]{display:none}.mini .wrap{display:flex;align-items:center;gap:8px 16px;padding-top:6px;padding-bottom:6px}.minik{flex:1 1 auto;min-width:0;margin:0;display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--mute)}.minik span{white-space:nowrap}.minik b{color:var(--ink);font-weight:700}.minictl{display:flex;gap:8px;flex:none}.mini .seg button{font-size:13px;padding:4px 10px;min-height:32px}@media(max-width:700px){.mini .wrap{flex-wrap:wrap;gap:4px 8px;padding-top:4px;padding-bottom:4px}.minik{font-size:12.5px;gap:0 10px;flex-basis:100%}.minictl{width:100%}.minictl .seg{flex:1 1 auto}.minictl .seg:first-child{flex:0 0 auto}.minictl .seg button{flex:1;min-height:34px;padding:2px 12px;font-size:12.5px;white-space:nowrap}}
 .scenbar{background:var(--sea);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-.scenbar[data-on="1"]{position:sticky;top:0;z-index:15;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.scenbar[data-on="1"]{position:sticky;top:var(--minih,0px);z-index:15;box-shadow:0 2px 6px rgba(0,0,0,.06)}
 .sbrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px}
 .sblab{font-size:13px;font-weight:700;color:var(--mute)}
 .sbchips{display:flex;flex-wrap:wrap;gap:6px}
@@ -162,6 +163,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + 8px)}
 .sbrow{flex-wrap:nowrap}.sbrow:has(.sbstart.line){flex-wrap:wrap}
 @media(max-width:900px){.sbnew,#sbMore{min-height:44px}.sbname{flex:1 1 auto;min-width:0;flex-wrap:nowrap}.sbname input{flex:1 1 auto;min-width:0;width:auto}.sbname+.sbhint{display:none}.sbfrom{flex-basis:100%;order:8}.sbfrom select{flex:1 1 auto;min-height:44px;max-width:none}.sbchips,.sblab{display:none}.sbsel{display:block;flex:1 1 auto;min-width:0}.sbsel select{width:100%}.sbrow{min-height:56px}.sbnew{min-width:44px;min-height:44px}.scenbar[data-on="1"] .sbnt{display:none}}
 </style>
+<div class="mini" id="mini" hidden><div class="wrap"><p class="minik" id="miniK" aria-label="Key figures"></p><div class="minictl"><div class="seg" role="group" aria-label="Currency"><button id="curEUR2" aria-pressed="true">€</button><button id="curDKK2" aria-pressed="false">DKK</button></div><div class="seg" role="group" aria-label="Value basis"><button id="basisReal2" aria-pressed="true">Today's money</button><button id="basisNom2" aria-pressed="false">Nominal</button></div></div></div></div>
 <header class="top"><div class="wrap">
   <div class="toprow">
     <div><p class="eyebrow" id="eyebrow" hidden></p><h1 id="headline">Projecting your net worth…</h1><p class="sub" id="subline">Monthly simulation with Danish tax, pension and housing rules.</p><noscript><p class="sub">This planner needs JavaScript. It projects your net worth for life in Denmark: salary, pension, ASK and free investing, buying a home and retiring, month by month under Danish tax rules, in € or DKK. Everything is worked out in your browser and nothing is sent anywhere.</p></noscript></div>
@@ -179,7 +181,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + 8px)}
 .main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;padding-block:22px 40px}
 @media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.legend{order:2}}
 .legend{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:6px 14px 14px;align-self:start}
-@media(min-width:901px){.legend{position:sticky;top:calc(var(--sbh,0px) + 12px);max-height:calc(100vh - 24px - var(--sbh,0px));overflow:auto}}
+@media(min-width:901px){.legend{position:sticky;top:calc(var(--sbh,0px) + var(--minih,0px) + 12px);max-height:calc(100vh - 24px - var(--sbh,0px) - var(--minih,0px));overflow:auto}}
 .legend.inscen{border-left:6px solid var(--ink)}
 .editstrip{background:var(--sea);margin:8px -6px 4px;padding:8px 10px;border-radius:6px;font-size:14px}.editstrip p{margin:0 0 4px}.editstrip p:last-child{margin:0}
 .editstrip summary{cursor:pointer;font-weight:600;min-height:32px;padding:4px 0}
