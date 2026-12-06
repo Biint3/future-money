@@ -32,9 +32,11 @@ function renderNowForm(): void {
 /** The "another date" form, in the display currency. */
 export function renderCheckInForm(): void {
   const u = unitSymbol(S.cur);
+  // prefilled from the latest check-in, or from today's balances: usually only a few figures change
+  const base: Record<string, number> = { ...(S.track.checkins.at(-1) ?? balancesToday(S.inp)) };
   byId('ckForm').innerHTML = `<div class="ckgrid">
     <label>Date<input type="date" id="ck_date" required></label>
-    ${CK_FIELDS.map(([k, n]) => `<label>${n} (${u})<input id="ck_${k}" inputmode="decimal" placeholder="0"></label>`).join('')}
+    ${CK_FIELDS.map(([k, n]) => `<label>${n} (${u})<input id="ck_${k}" inputmode="decimal" placeholder="0" value="${base[k] ? esc(formatInput(base[k], 'money', S.cur, S.inp.eurDkk)) : ''}"></label>`).join('')}
     <label style="grid-column:1/-1">Note<input id="ck_note" maxlength="200" style="text-align:left" placeholder="optional"></label>
   </div><div class="btns"><button type="button" class="btn" id="ckAdd">Add check-in</button></div>`;
 }
@@ -112,7 +114,15 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
   return false;
 }
 
-const signed = (v: View, x: number) => `${x >= 0 ? '+' : '−'}${v.money(Math.abs(x))}`;
+const signed = (v: View, x: number) => (v.money(Math.abs(x)).match(/[1-9]/) ? `${x >= 0 ? '+' : '−'}${v.money(Math.abs(x))}` : v.money(0));
+
+/** The plan the table compares with; null = the verdict's plan. */
+let cmpId: string | null = null;
+/** The "Compare with" select changed. Returns true when the card needs redrawing. */
+export function trackChange(t: HTMLElement): boolean {
+  if (t.id !== 'trCmp') return false;
+  cmpId = (t as HTMLSelectElement).value; return true;
+}
 
 export function renderTrack(chart: ECharts, v: View): void {
   const { checkins: CK, plans: PL } = S.track, C = palette();
@@ -121,15 +131,13 @@ export function renderTrack(chart: ECharts, v: View): void {
   byId('keys4').innerHTML = empty ? '' : PL.map((p, i) => `<span><i style="background:${i < 5 ? `var(--s${i + 1})` : 'var(--mute)'}"></i>${esc(p.name)}</span>`).join('')
     + (CK.length ? '<span><i style="background:var(--ink);border-radius:50%"></i>Your check-ins</span>' : '');
 
-  // table: one row per check-in, a projected column and the difference for each saved plan
+  // table: one row per check-in against one chosen plan, projected and difference in their own columns
+  const tvPlan = trackVerdict(S.track)?.plan;
+  const cmp = PL.find(p => p.id === cmpId) ?? PL.find(p => p.name === tvPlan) ?? PL.at(-1);
   const rows = [...CK].reverse().map(c => {
     const nw = checkInNetWorth(c);
-    const cells = PL.map(p => {
-      const pv = planValueAt(p, c.date);
-      if (pv === null) return '<td>–</td>';
-      const d = nw - pv;
-      return `<td>${v.money(pv)} <span class="${d >= 0 ? 'pos' : 'neg'}">${signed(v, d)}</span></td>`;
-    }).join('');
+    const pv = cmp ? planValueAt(cmp, c.date) : null, d = pv === null ? 0 : nw - pv;
+    const cells = !cmp ? '' : pv === null ? '<td>–</td><td>–</td>' : `<td>${v.money(pv)}</td><td class="${!/[1-9]/.test(v.money(Math.abs(d))) ? '' : d >= 0 ? 'pos' : 'neg'}">${signed(v, d)}</td>`;
     return `<tr><td>${fmtDate(c.date)}${c.note ? `<br><span class="note">${esc(c.note)}</span>` : ''}</td><td><b>${v.money(nw)}</b></td>${cells}<td><button type="button" class="btn small" data-tr="delck" data-id="${esc(c.id)}" aria-label="Delete the check-in of ${fmtDate(c.date)}">Delete</button></td></tr>`;
   }).join('');
   // the end value in the chosen basis: deflated by the plan's own inflation when in today's money
@@ -141,11 +149,12 @@ export function renderTrack(chart: ECharts, v: View): void {
     <button type="button" class="btn small" data-tr="loadplan" data-id="${esc(p.id)}">Load its inputs</button>
     <button type="button" class="btn small" data-tr="delplan" data-id="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">Delete</button></li>`).join('');
   const tv = trackVerdict(S.track);
-  const verdict = tv ? `<p class="trackverdict">On ${fmtDate(tv.date)} you had <b>${v.money(tv.nw)}</b>, <b class="${tv.diff >= 0 ? 'pos' : 'neg'}">${v.money(Math.abs(tv.diff))} ${tv.diff >= 0 ? 'ahead of' : 'behind'}</b> "${esc(tv.plan)}" (${v.money(tv.projected)} projected for that day).</p>`
+  const onPlan = tv !== null && !/[1-9]/.test(v.money(Math.abs(tv.diff)));
+  const verdict = tv ? `<p class="trackverdict">On ${fmtDate(tv.date)} you had <b>${v.money(tv.nw)}</b>, ${onPlan ? 'right on' : `<b class="${tv.diff >= 0 ? 'pos' : 'neg'}">${v.money(Math.abs(tv.diff))} ${tv.diff >= 0 ? 'ahead of' : 'behind'}</b>`} "${esc(tv.plan)}" (${v.money(tv.projected)} projected for that day).</p>`
     : CK.length && PL.length ? '<p class="note">No saved plan covers your latest check-in yet: save a plan, then record check-ins after it.</p>' : '';
   byId('trackTable').innerHTML = verdict + (empty
-    ? '<p class="note">Nothing recorded yet. Every month or two, update the balances in the form and press "Record today\'s balances"; save the plan you follow so you can see later how reality compares.</p>'
-    : `${CK.length ? `<div class="scroll"><table><thead><tr><th>Check-in</th><th>Net worth</th>${PL.map(p => `<th>${esc(p.name)}: projected, difference</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+    ? '<p class="note">Nothing recorded yet. Every month or two, update the balances in the form and press "Update my balances"; save the plan you follow so you can see later how reality compares.</p>'
+    : `${CK.length ? `${PL.length > 1 ? `<label class="cmpsel">Compare with <select id="trCmp">${PL.map(p => `<option value="${esc(p.id)}"${p === cmp ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}<div class="scroll"><table><thead><tr><th>Check-in</th><th>Net worth</th>${cmp ? `<th>${PL.length > 1 ? 'Projected' : `"${esc(cmp.name)}" projected`}</th><th>Difference</th>` : ''}<th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
        ${PL.length ? `<p class="note">Saved plans (${PL.length} of ${MAX_PLANS}):</p><ul class="check">${plans}</ul>` : ''}`);
   if (empty) return;
 
@@ -172,7 +181,11 @@ export function renderTrack(chart: ECharts, v: View): void {
       trigger: 'item', backgroundColor: C.panel, borderColor: C.rule, textStyle: { color: C.ink, fontFamily: 'Overpass' },
       formatter: (p: unknown) => {
         const q = p as { seriesName: string; value: [number, number]; marker: string };
-        return `${q.marker}${esc(q.seriesName)}<br>${fmtDate(new Date(q.value[0]).toISOString().slice(0, 10))}: <b>${v.money(q.value[1] * v.rate)}</b>`;
+        const date = new Date(q.value[0]).toISOString().slice(0, 10);
+        const head = `${q.marker}${esc(q.seriesName)}<br>${fmtDate(date)}: <b>${v.money(q.value[1] * v.rate)}</b>`;
+        if (q.seriesName !== 'Your check-ins') return head;
+        // a check-in: every plan's projection for that day
+        return head + PL.map(pl => { const pv = planValueAt(pl, date); return pv === null ? '' : `<br>${esc(pl.name)}: ${v.money(pv)} (${signed(v, q.value[1] * v.rate - pv)})`; }).join('');
       },
     },
     xAxis: { type: 'time', min: ms(first), max: ms(last), axisLine: { lineStyle: { color: C.rule } }, axisLabel: { color: C.mute, hideOverlap: true }, splitLine: { show: false } },

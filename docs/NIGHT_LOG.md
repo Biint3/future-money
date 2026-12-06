@@ -27,3 +27,4 @@ Order:
 - 00:05 Today card compact; Plan vs. reality: verdict sentence, Undo after delete, 'Update my balances' form that records a check-in and updates the inputs in one step.
 - 00:07 Save status is one short line (no email shown); Export to a file / Import a file (inputs, check-ins, plans) via the artifact downloads capability.
 - 00:10 Review P3: Undo names what it undoes; year table follows the zoom with Net worth third; phone bar shows the chance the money lasts; break bands in the income chart.
+- 00:12 Plan vs. reality: compare check-ins with one chosen plan (Projected / Difference columns), check-in tooltip lists every plan, past check-in form prefilled, 'right on' when the difference rounds to 0.

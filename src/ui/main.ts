@@ -15,7 +15,7 @@ import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
 import { fanCaption, fanKeys, renderFan } from './charts/fan';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
-import { renderCheckInForm, renderTrack, trackClick } from './trackPanel';
+import { renderCheckInForm, renderTrack, trackChange, trackClick } from './trackPanel';
 import { renderToday } from './today';
 import { Z, pointYear, rangeFromIndices, renderZoomBar, renderZoomNotes, saveRange, zoomControl } from './zoom';
 
@@ -141,6 +141,7 @@ byId('trackCard').addEventListener('click', e => {
   if (t.closest('[data-tr="loadplan"]')) pushHistory('loading a saved plan');
   if (trackClick(t, last?.res ?? null, () => { taxSel.value = S.inp.taxSystem; fillFields(); })) update();
 });
+byId('trackCard').addEventListener('change', e => { if (trackChange(e.target as HTMLElement) && last) renderTrack(c4, view()); });
 const tabs: [string, string][] = [['tabT', 'panelT'], ['tabC', 'panelC'], ['tabA', 'panelA']];
 tabs.forEach(([t, p]) => {
   byId(t).onclick = () => tabs.forEach(([t2, p2]) => { byId(t2).setAttribute('aria-selected', String(t2 === t)); byId(p2).hidden = p2 !== p; });
