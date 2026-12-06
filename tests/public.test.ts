@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { rulesAsOf } from '../src/ui/format';
 import { ASK_CAP_PENDING, FIELD_BY_KEY, helpOf } from '../src/ui/schema';
-import { EXAMPLE_DEFAULTS, RULES_YEAR } from '../src/engine';
+import { EXAMPLE_DEFAULTS, RULES_YEAR, type Inputs } from '../src/engine';
 
 describe('rules as of', () => {
   it('names the rules year while the plan starts in it', () => {
@@ -20,10 +20,10 @@ describe('rules as of', () => {
 describe('ASK cap note', () => {
   const ask = FIELD_BY_KEY.get('ask')!;
   it('shows under the ASK for a plan living in Denmark', () => {
-    expect(helpOf(ask, { ...EXAMPLE_DEFAULTS, taxSystem: 'dk' })).toBe(ASK_CAP_PENDING);
+    expect(helpOf<Inputs>(ask, { ...EXAMPLE_DEFAULTS, taxSystem: 'dk' } as Inputs)).toBe(ASK_CAP_PENDING);
     expect(ASK_CAP_PENDING).toContain('not law yet');
   });
   it('stays hidden for another country', () => {
-    expect(helpOf(ask, { ...EXAMPLE_DEFAULTS, taxSystem: 'us' })).toBe('');
+    expect(helpOf<Inputs>(ask, { ...EXAMPLE_DEFAULTS, taxSystem: 'us' } as Inputs)).toBe('');
   });
 });
