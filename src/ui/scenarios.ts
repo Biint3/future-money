@@ -315,6 +315,23 @@ export const renameScenario = (st: ScenarioState, id: string, name: string): Sce
   ...st, list: st.list.map(s => (s.id === id ? { ...s, name: uniqueName(st, name, id) } : s)),
 });
 
+/**
+ * Makes a scenario the baseline. Its inputs become the baseline's, and the old baseline takes its place
+ * in the list as a scenario (named `oldName`, made unique), so nothing is lost. Every other scenario keeps
+ * the plan it runs: its changes are worked out again against the new baseline. The new baseline is
+ * active; in the compare list the two swap places. null when the id is not a scenario.
+ */
+export function promoteScenario(base: Inputs, st: ScenarioState, id: string, oldName = 'Previous baseline'): { base: Inputs; st: ScenarioState } | null {
+  const s = findScenario(st, id);
+  if (!s) return null;
+  const next = applyScenario(base, s);
+  const list = st.list.map(o => (o.id === id
+    ? { id, name: uniqueName(st, oldName, id), changes: diffInputs(next, base) }
+    : { ...o, changes: diffInputs(next, applyScenario(base, o)) }));
+  const swap = (c: string) => (c === BASE ? id : c === id ? BASE : c);
+  return { base: next, st: { list, active: BASE, compare: st.compare.map(swap).filter(c => c !== BASE) } };
+}
+
 /** Deletes a scenario; when it was active, the baseline becomes active. */
 export function deleteScenario(st: ScenarioState, id: string): ScenarioState {
   return {

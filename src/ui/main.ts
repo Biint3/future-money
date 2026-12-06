@@ -6,10 +6,11 @@ import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
 import { childClick } from './children';
-import { initScenarioBar, renderScenarioBar, sayInBar } from './scenarioBar';
+import { initScenarioBar, renderScenarioBar, sayInBar, showPlan } from './scenarioBar';
 import { decorateForm, lockedControl, scenarioFormClick } from './scenarioForm';
 import { kpiDeltas } from './scenarioText';
-import { changeCount, findScenario } from './scenarios';
+import { BASE, MAX_COMPARE, applyScenario, changeCount, findScenario, planName, promoteScenario, toggleCompare } from './scenarios';
+import { dashSwatch } from './charts/dashes';
 import { S, activeName, canUndo, editBaseline, inScenario, inputsFrom, loadIntoBaseline, reapply, resetInputs, save, saveListeners, savedPart, undo, undoWhat, view, pushHistory } from './state';
 import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { readXlsx } from './xlsx';
@@ -28,7 +29,7 @@ import { renderTaxes, taxKeys, taxLine } from './charts/taxes';
 import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
 import { renderTornado, tornadoKeys } from './charts/tornado';
 import { sensitivity } from './sensitivity';
-import { rerunFrom, scenarioDiff, type DiffRow } from './compare';
+import { rerunFrom, sideBySide, type DiffRow, type SidePlan } from './compare';
 import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
 import { earliestStop, guardrailLine } from './stopWork';
@@ -143,12 +144,14 @@ function update(): void {
     else if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
   }
   renderZoomBar(...planYears(res)); renderZoomNotes();
-  const saved = compareRun(), cmp = eventCompare(res) ?? saved;
-  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp)) + (cmp ? `<span><i style="background:repeating-linear-gradient(90deg,var(--ink) 0 5px,transparent 5px 8px);height:2px"></i>Compared: ${esc(cmp.name)} (dashed)</span>` : '');
+  const plans = comparedPlans(), evAlt = eventCompare(res);
+  const cmp = [...plans.map(p => ({ name: p.name, res: p.res })), ...(evAlt ? [evAlt] : [])];
+  renderCmpWith();
+  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp), cmp.length ? `${S.scen.list.length ? activeName() : 'This plan'} (total)` : 'Total') + cmp.map((c, k) => `<span class="dashkey">${dashSwatch(k)}${esc(c.name)}</span>`).join('');
   byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
-  renderNetWorth(c1, res, ms, v, wrapperShort(S.inp), cmp);
+  renderNetWorth(c1, res, ms, v, wrapperShort(S.inp), cmp, S.scen.list.length ? activeName() : 'This plan');
   setEventGrips(c1, res, dragHandlers);
-  renderCompare(res, saved, v);
+  renderSide(res, plans, v);
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
   renderSk(res, v);
@@ -169,34 +172,103 @@ function update(): void {
   renderMc();
 }
 
-// ---- compare with a saved plan, re-run from today ----
+// ---- compare: other plans (scenarios) and a saved plan (frozen), on the chart and side by side ----
 let cmpId = '', cmpCache: { key: string; res: E.RunResult } | null = null;
-function compareRun(): { name: string; res: E.RunResult } | null {
+/** Deterministic runs of plans compared, by their inputs, so redrawing does not re-run them. */
+const planRuns = new Map<string, E.RunResult>();
+function runOf(I: E.Inputs): E.RunResult {
+  const k = keyOf(I);
+  let r = planRuns.get(k);
+  if (!r) { r = E.run(I, { points: true }); planRuns.set(k, r); if (planRuns.size > 10) planRuns.delete(planRuns.keys().next().value!); }
+  return r;
+}
+interface CmpPlan { id: string; name: string; inputs: E.Inputs; res: E.RunResult; frozen?: boolean }
+const inputsOf = (id: string): E.Inputs => (id === BASE ? S.base : applyScenario(S.base, findScenario(S.scen, id)));
+/** The plans compared with the one shown: scenarios ticked under the chart, then the saved plan picked. */
+function comparedPlans(): CmpPlan[] {
+  const out: CmpPlan[] = S.scen.compare.filter(id => id !== S.scen.active && (id === BASE || findScenario(S.scen, id)))
+    .map(id => { const I = inputsOf(id); return { id, name: planName(S.scen, id), inputs: I, res: runOf(I) }; });
   const P = S.track.plans;
-  byId('cmpPick').hidden = !P.length;
   if (!P.some(p => p.id === cmpId)) cmpId = '';
-  byId('cmpSel').innerHTML = `<option value="">None</option>` + P.map(p => `<option value="${esc(p.id)}"${p.id === cmpId ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
   const p = P.find(x => x.id === cmpId);
-  if (!p) return null;
-  const key = p.id + S.inp.startDate;
-  if (!cmpCache || cmpCache.key !== key) cmpCache = { key, res: rerunFrom(p.inputs, S.inp.startDate) };
-  return { name: p.name, res: cmpCache.res };
+  if (p) {
+    const key = p.id + S.inp.startDate;
+    if (!cmpCache || cmpCache.key !== key) cmpCache = { key, res: rerunFrom(p.inputs, S.inp.startDate) };
+    out.push({ id: 'saved', name: `${p.name} (saved)`, inputs: cmpCache.res.inputs, res: cmpCache.res, frozen: true });
+  }
+  return out;
 }
-function renderCompare(res: E.RunResult, cmp: { name: string; res: E.RunResult } | null, v: ReturnType<typeof view>): void {
-  if (!cmp) { byId('cmpTable').innerHTML = ''; return; }
-  const rows = scenarioDiff(res, cmp.res, S.real);
-  const f = (x: number | null, k: 'money' | 'age') => (x === null ? '–' : k === 'money' ? esc(v.money(x)) : String(x));
-  const d = (r: (typeof rows)[number]) => {
-    if (r.a === null || r.b === null) return '–';
-    const x = r.a - r.b;
-    if (r.kind === 'age') return x === 0 ? 'same' : `<span title="${Math.abs(x)} year${Math.abs(x) === 1 ? '' : 's'} ${x < 0 ? 'earlier' : 'later'}">${x < 0 ? '−' : '+'}${Math.abs(x)} yr${Math.abs(x) === 1 ? '' : 's'}</span>`;
-    return `<span class="${x >= 0 ? 'pos' : 'neg'}">${x >= 0 ? '+' : '−'}${esc(v.money(Math.abs(x)))}</span>`;
-  };
-  byId('cmpTable').innerHTML = `<table class="cmptab"><thead><tr><th></th><th>This plan</th><th title="${esc(cmp.name)}">Saved plan</th><th>Difference</th></tr></thead><tbody>${
-    rows.map(r => `<tr><td>${esc(r.label)}</td><td>${f(r.a, r.kind)}</td><td>${f(r.b, r.kind)}</td><td>${d(r)}</td></tr>`).join('')}</tbody></table>
-    <p class="note">The saved plan's inputs re-run from today${S.real ? ", in today's money" : ''}; median markets.</p>`;
+/** The "Compare with" row: the other plans as tick boxes, a saved plan, and the wide layout. */
+function renderCmpWith(): void {
+  const row = byId('cmpWith'), others = S.scen.list.length ? [BASE, ...S.scen.list.map(s => s.id)].filter(id => id !== S.scen.active) : [];
+  const P = S.track.plans;
+  row.hidden = !others.length && !P.length;
+  const full = S.scen.compare.filter(c => c !== S.scen.active).length >= MAX_COMPARE - 1;
+  const order = S.scen.compare.filter(id => id !== S.scen.active);
+  const ticks = others.map(id => {
+    const on = order.includes(id), k = order.indexOf(id), off = !on && full;
+    return `<label class="cmpck"><input type="checkbox" data-cmp="${esc(id)}"${on ? ' checked' : ''}${off ? ' aria-disabled="true" aria-describedby="cmpMsg"' : ''}>${on ? dashSwatch(k) : ''}<span>${esc(planName(S.scen, id))}</span></label>`;
+  }).join('');
+  const saved = P.length ? `<label class="cmpsel">A saved plan (frozen) <select id="cmpSel"><option value="">None</option>${P.map(p => `<option value="${esc(p.id)}"${p.id === cmpId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : '';
+  const wide = document.body.classList.contains('wide');
+  row.innerHTML = `${others.length ? '<span class="cmplab">Compare with</span>' : ''}${ticks}${saved}<button type="button" class="btn small widebtn" id="wideBtn" aria-pressed="${wide}">${wide ? 'Show the inputs' : 'Wide charts'}</button>`;
 }
-byId('cmpSel').addEventListener('change', e => { cmpId = (e.target as HTMLSelectElement).value; update(); });
+function renderSide(res: E.RunResult, plans: CmpPlan[], v: ReturnType<typeof view>): void {
+  const box = byId('cmpTable');
+  if (!plans.length) { box.innerHTML = ''; return; }
+  const chance = (I: E.Inputs) => mcCache.get(keyOf(I))?.summary.pLasts ?? null;
+  const act = S.scen.active, inScen = inScenario();
+  // the baseline first, then the plan shown, then the others compared (the baseline only once)
+  const cols: (CmpPlan & { on?: boolean; k?: number })[] = [
+    ...(inScen ? [{ id: BASE, name: planName(S.scen, BASE), inputs: S.base, res: runOf(S.base), k: plans.findIndex(p => p.id === BASE) }] : []),
+    { id: act, name: S.scen.list.length ? activeName() : 'This plan', inputs: S.inp, res, on: true },
+    ...plans.map((p, k) => ({ ...p, k })).filter(p => p.id !== BASE),
+  ];
+  const side: SidePlan[] = cols.map(c => ({ id: c.id, name: c.name, res: c.res, chance: chance(c.inputs), frozen: c.frozen }));
+  const rows = sideBySide(side, S.inp.retireAge, S.real, d => v.money(d));
+  const head = cols.map(c => `<th scope="col"${c.on ? ' class="on"' : ''}>${c.k !== undefined && c.k >= 0 ? dashSwatch(c.k, 22) : ''}${esc(c.name)}${c.on ? ' <span class="note">(you\'re on it)</span>' : ''}${c.frozen ? ' <span class="note">(frozen)</span>' : ''}</th>`).join('');
+  const cell = (x: (typeof rows)[number]['cells'][number], on: boolean) => `<td${on ? ' class="on"' : ''}><b>${esc(x.text)}</b>${x.delta ? ` <span class="kd${x.delta.better === true ? ' pos' : x.delta.better === false ? ' loss' : ''}">${esc(x.delta.text).replace(/^([▲▼]) ?/, '<span aria-hidden="true">$1 </span>')}${x.delta.better === null ? '' : `<span class="sr"> (${x.delta.better ? 'better' : 'worse'})</span>`}</span>` : ''}</td>`;
+  const btns = [
+    ...cols.filter(c => !c.on && !c.frozen).map(c => `<button type="button" class="btn small" data-switch="${esc(c.id)}">Switch to ${esc(c.name)}</button>`),
+    ...(inScen ? [`<button type="button" class="btn small" data-promote="${esc(act)}">Make ${esc(activeName())} the baseline</button>`] : []),
+  ];
+  box.innerHTML = `<h3 class="sub3">Side by side</h3><div class="tablewrap"><table class="sidetab"><thead><tr><th scope="col"><span class="sr">Figure</span></th>${head}</tr></thead><tbody>${
+    rows.map(r => `<tr><th scope="row">${esc(r.label)}</th>${r.cells.map((x, i) => cell(x, !!cols[i].on)).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="note">Differences are against the first column${S.real ? ", in today's money" : ''}; median markets. ▲ better, ▼ worse. The chance shows once a plan's 1.000 markets have been simulated: switch to it once.${plans.some(p => p.frozen) ? ' A saved plan is frozen: its inputs as saved, re-run from today.' : ''}</p>
+    ${btns.length ? `<div class="btns">${btns.join('')}</div>` : ''}`;
+}
+byId('cmpWith').addEventListener('change', e => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === 'cmpSel') { cmpId = t.value; update(); return; }
+  const id = t.dataset.cmp;
+  if (!id) return;
+  if (t.getAttribute('aria-disabled') === 'true') { t.checked = false; byId('cmpMsg').textContent = `You can compare up to ${MAX_COMPARE - 1} plans with the one you're on. Untick one first.`; return; }
+  const next = toggleCompare(S.scen, id);
+  if (!next) return;
+  byId('cmpMsg').textContent = '';
+  S.scen = next; save(); update();
+  byId('cmpWith').querySelector<HTMLElement>(`[data-cmp="${CSS.escape(id)}"]`)?.focus();
+});
+byId('cmpWith').addEventListener('click', e => {
+  if (!(e.target as HTMLElement).closest('#wideBtn')) return;
+  const on = document.body.classList.toggle('wide');
+  renderCmpWith(); byId('wideBtn').focus();
+  // redrawn at the new width: end labels placed before a resize stay where they were
+  setTimeout(update, 50);
+  if (on) byId('results').scrollIntoView({ block: 'start' });
+});
+byId('cmpTable').addEventListener('click', e => {
+  const t = e.target as HTMLElement, sw = t.closest<HTMLElement>('[data-switch]'), pr = t.closest<HTMLElement>('[data-promote]');
+  if (sw) { showPlan(sw.dataset.switch!); return; }
+  if (pr) {
+    const name = activeName(), r = promoteScenario(S.base, S.scen, pr.dataset.promote!);
+    if (!r) return;
+    pushHistory(`making "${name}" the baseline`, false);
+    S.base = r.base; S.scen = r.st; reapply(); save();
+    planChanged();
+    sayInBar(`"${name}" is now the baseline. The old baseline is kept as the scenario "${planName(S.scen, pr.dataset.promote!)}", and the other scenarios run the same plans as before.`, true);
+  }
+});
 
 // ---- how you get there: today to retirement (or to the end once retired) ----
 function renderWf(res: E.RunResult, v: ReturnType<typeof view>): void {
@@ -474,7 +546,8 @@ taxSel.value = S.inp.taxSystem;
 taxSel.addEventListener('change', () => {
   if (inScenario()) { taxSel.value = S.inp.taxSystem; sayInBar('The country you live in today is the same in every scenario. Change it in the baseline, or add a move abroad to this scenario.'); return; }
   pushHistory('the change of country'); S.inp.taxSystem = taxSel.value as E.TaxSystemId; save(); update(); });
-initScenarioBar(() => { taxSel.value = S.inp.taxSystem; fillFields(); update(); });
+const planChanged = () => { taxSel.value = S.inp.taxSystem; fillFields(); update(); };
+initScenarioBar(planChanged);
 
 const setSeg = () => {
   byId('curEUR').setAttribute('aria-pressed', String(S.cur === 'EUR')); byId('curDKK').setAttribute('aria-pressed', String(S.cur === 'DKK'));

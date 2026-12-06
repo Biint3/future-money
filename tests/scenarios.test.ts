@@ -4,7 +4,7 @@ import { sanitizeSaved } from '../src/ui/state';
 import {
   BASE, MAX_COMPARE, MAX_SCENARIOS, NAME_MAX, activeInputs, addScenario, applyScenario, changedKeys, commitEdit, copyName,
   changeCount, childChanges, deleteScenario, diffInputs, emptyScenarios, itemChanges, marketChanges, removedItems, renameScenario,
-  revertChild, revertInput, revertItem, sanitizeScenarios, scenarioFromPlan, setActive, shownPlans, toggleCompare, uniqueName,
+  promoteScenario, revertChild, revertInput, revertItem, sanitizeScenarios, scenarioFromPlan, setActive, shownPlans, toggleCompare, uniqueName,
   type Changes, type ScenarioState,
 } from '../src/ui/scenarios';
 
@@ -278,5 +278,32 @@ describe('saved scenarios are checked on load', () => {
     const t = sanitizeSaved({ inp: { ...DEFAULTS }, scen: { list: [{ id: 'a', name: 'A', changes: { retireAge: 60 } }], active: 'a', compare: [BASE] } });
     expect(t.scen.active).toBe('a');
     expect(t.scen.list[0].changes).toEqual({ retireAge: 60 });
+  });
+});
+
+describe('making a scenario the baseline', () => {
+  it('its inputs become the baseline; the old baseline is kept as a scenario; the others run the same plans', () => {
+    const B = base();
+    const extra = { ...later('x', 'Cabin', 1_000_000) };
+    const st: ScenarioState = {
+      list: [
+        { id: 's1', name: 'Retire at 60', changes: { retireAge: 60, homes: { edit: { h2: { price: 7_000_000 } } } } },
+        { id: 's2', name: 'Spend more', changes: { living: 30_000, homes: { add: [extra] } } },
+      ],
+      active: 's1', compare: [BASE, 's2'],
+    };
+    const before = st.list.map(s => applyScenario(B, s));
+    const r = promoteScenario(B, st, 's1')!;
+    expect(r.base.retireAge).toBe(60);
+    expect(r.base.homes.find(h => h.id === 'h2')!.price).toBe(7_000_000);
+    expect(r.st.active).toBe(BASE);
+    // the old baseline sits where the scenario was, and is compared where the baseline was
+    expect(r.st.list.map(s => [s.id, s.name])).toEqual([['s1', 'Previous baseline'], ['s2', 'Spend more']]);
+    expect(r.st.compare).toEqual(['s1', 's2']);
+    expect(applyScenario(r.base, r.st.list[0])).toEqual(B);
+    expect(applyScenario(r.base, r.st.list[1])).toEqual(before[1]);
+    // only what differs from the new baseline is kept
+    expect(r.st.list[0].changes).toEqual({ retireAge: 65, homes: { edit: { h2: { price: 6_000_000 } } } });
+    expect(promoteScenario(B, st, BASE)).toBeNull();
   });
 });

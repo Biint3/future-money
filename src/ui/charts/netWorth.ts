@@ -1,5 +1,6 @@
 // Chart 1: net worth stacked by account, month by month from today, with milestone markers and
 // lines on the exact dates of purchases, sales and retirement.
+import { DASHES } from './dashes';
 import type { ECharts } from 'echarts';
 import { careerSegments, dayOf, isoOf, planEnd, type Milestones, type PlanEvent, type Point, type RunResult } from '../../engine';
 import { axisFmt, esc, fmtDate, type View } from '../format';
@@ -12,8 +13,9 @@ export const accounts = (wrapper = 'ASK'): [string, Acc][] => [
   ['Cash', p => p.cash], [wrapper, p => p.ask], ['Free account', p => p.depot], ['Pension', p => p.pension], ['Home equity', p => p.home - p.debt],
 ];
 
-export function netWorthKeys(wrapper = 'ASK'): string {
-  return accounts(wrapper).map(([n], i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Total</span>`;
+/** `total`: what the total line is called (the plan's name when other plans are compared). */
+export function netWorthKeys(wrapper = 'ASK', total = 'Total'): string {
+  return accounts(wrapper).map(([n], i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>${esc(total)}</span>`;
 }
 
 /** Index of the first point on or after a date: the month end that first shows an event. */
@@ -66,10 +68,11 @@ function breakAreas(res: RunResult): [{ xAxis: number; name: string }, { xAxis: 
 /** "today", or the last day of the month a month-end point closes. */
 const pointLabel = (p: Point, i: number) => (i === 0 ? `today, ${fmtDate(p.date)}` : fmtDate(isoOf(dayOf(p.date) - 1)));
 
-/** A saved plan drawn over the chart as a dashed total. */
+/** Another plan drawn over the chart as its total, a patterned line (charts/dashes.ts, by position). */
 export interface Compare { name: string; res: RunResult }
 
-export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v: View, wrapper = 'ASK', cmp: Compare | null = null): void {
+/** `cmp`: other plans drawn as lines; `name`: the plan shown, labelled at the end of its total when there are some. */
+export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v: View, wrapper = 'ASK', cmp: Compare[] = [], name = ''): void {
   const P = res.points, C = palette();
   const total = P.map(p => v.disp(p, p.netWorth)); const maxT = Math.max(...total);
   // milestones are ages of a year's end: mark them on that 31 December
@@ -89,8 +92,8 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const mkData = mk.map(m => { lift = m.coord[0] - lastX < near ? lift + 24 : 8; lastX = m.coord[0]; return { ...m, label: m.coord[0] > P.length * 0.75 ? { position: 'left' as const, distance: 8 } : { distance: lift } }; });
   const narrow = chart.getDom().clientWidth < 520;
   // the compared plan's points by date (both start today, so the month ends match)
-  const cmpName = cmp ? `Compared: ${cmp.name}` : '';
-  const cmpAt = new Map((cmp?.res.points ?? []).map(q => [q.date, q]));
+  const cmpNames = cmp.map(c => `Compared: ${c.name}`);
+  const short = (t: string) => (t.length > 22 ? t.slice(0, 21) + '…' : t);
   const ev = eventLines(res);
   const key = document.getElementById('ev1');
   if (key) { key.innerHTML = ev.key ? `<span class="evhint">Events: click one to see what it does or move it by a month or a year. You can also drag a handle at the foot of the chart.</span>${ev.key}` : ''; key.hidden = !ev.key; }
@@ -108,16 +111,18 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const years = P.map(pointYear), span = zoomSpan(years);
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
-    grid: { left: 56, right: narrow ? 16 : 96, top: 56, bottom: span <= 12 ? 78 : 62 },
+    grid: { left: 56, right: narrow ? 16 : cmp.length ? 170 : 96, top: 56, bottom: span <= 12 ? 78 : 62 },
     dataZoom: dataZoom(C, years, true, true, narrow),
     tooltip: {
       ...tooltipBase(C, v),
       formatter: (ps: unknown) => {
         const items = tipItems(ps), i = items[0].dataIndex, p = P[i];
         // total first, then the accounts from the top of the stack down, then debt
-        const tot = items.find(it => it.seriesName === 'Total'), other = items.find(it => it.seriesName === cmpName);
-        const acc = items.filter(it => it.seriesName !== 'Total' && it.seriesName !== cmpName).reverse();
-        return `<b>Age ${Math.floor(p.age + 1e-9)}\u2002·\u2002${pointLabel(p, i)}</b><br>` + (tot ? `${tot.marker}Total: <b>${v.money(tot.value * v.rate)}</b><br>` : '') + (other && Number.isFinite(Number(other.value)) ? `${other.marker}${esc(cmp!.name)}: <b>${v.money(other.value * v.rate)}</b><br>` : '')
+        const tot = items.find(it => it.seriesName === 'Total');
+        const others = cmp.map((c, k) => [c, items.find(it => it.seriesName === cmpNames[k])] as const).filter(([, it]) => it && Number.isFinite(Number(it.value)));
+        const acc = items.filter(it => it.seriesName !== 'Total' && !cmpNames.includes(it.seriesName ?? '')).reverse();
+        return `<b>Age ${Math.floor(p.age + 1e-9)}\u2002·\u2002${pointLabel(p, i)}</b><br>` + (tot ? `${tot.marker}${cmp.length && name ? esc(name) : 'Total'}: <b>${v.money(tot.value * v.rate)}</b><br>` : '')
+          + others.map(([c, it]) => `${it!.marker}${esc(c.name)}: <b>${v.money(it!.value * v.rate)}</b><br>`).join('')
           + acc.map(it => `${it.marker}${it.seriesName}: ${v.money(it.value * v.rate)}`).join('<br>') + `<br><span style="opacity:.7">Debt: ${v.money(v.disp(p, p.debt) * v.rate)}</span>`;
       },
     },
@@ -127,19 +132,27 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
       ...accounts(wrapper).map(([n, get], i) => ({
         name: n, type: 'line' as const, stack: 'nw', symbol: 'none', lineStyle: { width: 1, color: C.bg }, areaStyle: { color: C.s[i], opacity: 0.92 }, itemStyle: { color: C.s[i] },
         emphasis: { disabled: true }, data: P.map(p => Math.max(0, v.disp(p, get(p)))),
-        endLabel: narrow || Z.r ? undefined : { show: true, formatter: (q: { value: unknown; seriesName?: string; dataIndex?: number }) => (Number(q.value) < (total[q.dataIndex ?? total.length - 1] ?? maxT) * 0.06 ? '' : q.seriesName ?? ''), color: C.ink, fontSize: 12 },
+        endLabel: narrow || Z.r || cmp.length ? undefined : { show: true, formatter: (q: { value: unknown; seriesName?: string; dataIndex?: number }) => (Number(q.value) < (total[q.dataIndex ?? total.length - 1] ?? maxT) * 0.06 ? '' : q.seriesName ?? ''), color: C.ink, fontSize: 12 },
         labelLayout: { moveOverlap: 'shiftY' as const },
       })),
       {
         name: 'Total', type: 'line', symbol: 'none', lineStyle: { width: 2.5, color: C.ink }, itemStyle: { color: C.ink }, data: total,
+        ...(cmp.length && name && !narrow && !Z.r ? { endLabel: { show: true, formatter: () => short(name), color: C.ink, fontSize: 13, fontWeight: 800 }, labelLayout: { moveOverlap: 'shiftY' as const } } : {}),
         markPoint: { symbol: 'circle', symbolSize: 10, itemStyle: { color: C.route, borderColor: C.bg, borderWidth: 2 }, label: { position: 'top', distance: 8, color: C.ink, fontSize: 12, backgroundColor: C.panel, borderColor: C.rule, borderWidth: 1, borderRadius: 4, padding: [2, 5], formatter: (q: { name: string }) => q.name }, data: mkData },
         markLine: { symbol: 'none', silent: false, emphasis: { lineStyle: { color: C.ink, width: 2 } }, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.ink, fontSize: 14, position: 'end', rotate: 0, distance: 4 }, data: ev.lines },
         markArea: { silent: true, itemStyle: { color: C.mute, opacity: 0.12 }, label: { color: C.mute, fontSize: 12, position: 'insideTop', distance: 6 }, data: breakAreas(res) },
       },
-      ...(cmp ? [{
-        name: cmpName, type: 'line' as const, symbol: 'none', z: 5, lineStyle: { width: 2, color: C.ink, type: [6, 4] as number[] }, itemStyle: { color: C.ink },
-        data: P.map(p => { const q = cmpAt.get(p.date); return q ? v.disp(q, q.netWorth) : '-'; }) as (number | string)[],
-      }] : []),
+      ...cmp.map((c, k) => {
+        // both plans start today, so their month ends match
+        const at = new Map(c.res.points.map(q => [q.date, q])), d = DASHES[k % DASHES.length];
+        return {
+          name: cmpNames[k], type: 'line' as const, symbol: 'none', z: 5,
+          lineStyle: { width: d.round ? 2.4 : 2, color: C.ink, type: d.dash, cap: d.round ? 'round' as const : 'butt' as const }, itemStyle: { color: C.ink },
+          endLabel: narrow || Z.r ? undefined : { show: true, formatter: () => short(c.name), color: C.ink, fontSize: 13, fontWeight: 600 },
+          labelLayout: { moveOverlap: 'shiftY' as const },
+          data: P.map(p => { const q = at.get(p.date); return q ? v.disp(q, q.netWorth) : '-'; }) as (number | string)[],
+        };
+      }),
     ],
   };
   chart.setOption(opt, true);
