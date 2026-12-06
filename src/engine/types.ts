@@ -104,8 +104,9 @@ export interface Inputs {
   /** How a § 53 A pension pays out: over the payout period, all at once the day before first moving away from
    * Denmark, or all at once on `take53Date`. Taken out, it is invested in the free account. */
   take53: 'payout' | 'move' | 'date';
-  /** Pension contributions while working abroad: into a plan there (`local`), or into today's country's scheme. */
-  abroadPension: 'local' | 'home';
+  /** Pension contributions while working abroad: paid as salary (no plan there), into a company plan there (`local`),
+   * or into today's country's scheme (still employed from home). */
+  abroadPension: 'salary' | 'local' | 'home';
   take53Date: string;
   /** Years lived outside Denmark between your 15th birthday and today (folkepension is earned by years in Denmark). */
   yearsAbroad: number;

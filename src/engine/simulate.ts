@@ -459,14 +459,17 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         while (si < segs.length - 1 && segs[si].to <= a) { si++; segYear = -1; }
         const sg = segs[si], employed = working && sg.paid;
         if (employed && segYear !== year) { segYear = year; segSalary = sg.B * Math.pow(1 + sg.g, yearsBetween(sg.anchor, Math.max(sg.anchor, yearStart))); }
-        const salary = employed ? segSalary : 0, own = salary * sg.own, emp = salary * sg.emp;
+        // working abroad: no pension plan there (the contributions are paid as salary: the same total pay), a company
+        // plan there, or (still employed from home) today's country's scheme
+        const homeAbroad = R.id !== T.id && I.abroadPension === 'home', planThere = R.id !== T.id && I.abroadPension === 'local';
+        const asSalary = R.id !== T.id && !homeAbroad && !planThere;
+        const base0 = employed ? segSalary : 0;
+        const salary = asSalary ? base0 * (1 + sg.emp) : base0, own = asSalary ? 0 : salary * sg.own, emp = asSalary ? 0 : salary * sg.emp;
         const cashSalary = salary - own;
-        // working abroad: contributions go to a plan there, or (an option) stay in today's country's scheme
-        const homeAbroad = R.id !== T.id && I.abroadPension === 'home', planThere = R.id !== T.id && !homeAbroad;
         const depAll = (own + emp) * R.pensionDepositFactor();
         // Spain: plans take at most 10.000 € a year, own and employer together (art. 5.3 TRLPFP); the rest is paid as salary
         const capF = planThere && R.id === 'es' ? ES_2026.planCapEmployer * I.eurDkk * Math.pow(1 + (I.esIndex ?? 0), Math.max(0, year - 2026)) : Infinity;
-        const penDeposit = planThere ? 0 : depAll, depF = planThere ? Math.min(depAll, capF) : 0, spill = planThere ? depAll - depF : 0;
+        const penDeposit = planThere || asSalary ? 0 : depAll, depF = planThere ? Math.min(depAll, capF) : 0, spill = planThere ? depAll - depF : 0;
         // Denmark: a § 53 A scheme takes all contributions, taxed as salary; otherwise aldersopsparing out of
         // your own contribution (capped), the ratepension cap, livrente
         let alder = 0, toLife = 0, to53 = 0;

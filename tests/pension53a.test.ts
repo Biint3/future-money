@@ -64,16 +64,20 @@ describe('§ 53 A pension', () => {
     expect(rows[0].incomeTax).toBe(0);
   });
 
-  it('abroad, Denmark no longer taxes the return and new contributions go to that country\'s pension', () => {
+  it('abroad, Denmark no longer taxes the return; new contributions are salary there, or go to a plan there', () => {
     // moving to the generic country on 1 January 2028
     const I = base({ pension: 1_000_000, penReturn: 0.05, pensionScheme: '53a',
       career: [{ ...CAREER_DEFAULTS, kind: 'move', name: 'Move', from: '2028-01-01', to: '2028-01-01', country: 'flat' }] });
     const [y27, y28] = run(I).years;
     expect(y27.pension53Return).toBeGreaterThan(0);
     expect(y28.pension53Return).toBe(0);
-    // 2027's contributions went to § 53 A, 2028's to an ordinary pension under that country's rules
+    // 2027's contributions went to § 53 A; in 2028 there is no plan there: they are paid as salary
     expect(y27.pension - y27.pension53).toBeCloseTo(0, 2);
-    expect(y28.pension - y28.pension53).toBeGreaterThan(55_000);
+    expect(y28.pension - y28.pension53).toBeCloseTo(0, 2);
+    // with a company plan there, 2028's contributions go into it
+    const l28 = run({ ...I, abroadPension: 'local' }).years[1];
+    expect(l28.pensionAbroad).toBeGreaterThan(55_000);
+    expect(l28.pension - l28.pension53).toBeCloseTo(l28.pensionAbroad, 2);
   });
 
   it('an ordinary plan is unchanged by the § 53 A setting being absent', () => {

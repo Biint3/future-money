@@ -13,7 +13,7 @@ export type NumKind = 'int' | 'money' | 'pct' | 'num';
 interface Base<T> { label: string | ((o: T) => string); show?: (o: T) => boolean; /** a line under the control; '' hides it */ help?: string | ((o: T) => string); /** a setting of this country's rules: shown in its card */ country?: TaxSystemId }
 export interface NumField<T = Inputs> extends Base<T> { key: KeysOfType<T, number>; kind: NumKind; min: number; max: number }
 export interface BoolField<T = Inputs> extends Base<T> { key: KeysOfType<T, boolean>; kind: 'bool' }
-export interface SelField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'sel'; options: ReadonlyArray<readonly [string, string]> }
+export interface SelField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'sel'; options: ReadonlyArray<readonly [string, string | ((o: T) => string)]> }
 export interface TextField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'text'; maxLength: number }
 /** A calendar date, stored as ISO 'YYYY-MM-DD' and typed as dd.mm.yyyy. */
 export interface DateField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'date'; min: string; max: string }
@@ -29,6 +29,8 @@ export interface FieldGroup {
 export const labelOf = <T>(f: Field<T>, o: T): string => (typeof f.label === 'function' ? f.label(o) : f.label);
 export const helpOf = <T>(f: Field<T>, o: T): string => (typeof f.help === 'function' ? f.help(o) : f.help ?? '');
 export const shown = <T>(f: Field<T>, o: T): boolean => !f.show || f.show(o);
+/** A choice's options as shown for these inputs (some name the countries in the plan). */
+export const optionsOf = <T>(f: SelField<T>, o: T): [string, string][] => f.options.map(([v, n]) => [v, typeof n === 'function' ? n(o) : n]);
 
 const M = 1e6;
 const num = (key: KeysOfType<Inputs, number>, label: NumField['label'], kind: NumKind, min: number, max: number, show?: (I: Inputs) => boolean): NumField => ({ key, label, kind, min, max, show });
@@ -54,6 +56,13 @@ export const countriesLivedIn = (I: Inputs): Set<TaxSystemId> =>
   new Set<TaxSystemId>([I.taxSystem, ...I.career.filter(c => c.kind !== 'break' && c.country).map(c => c.country as TaxSystemId)]);
 /** Shows a country's settings only when the plan uses that country (`live`: only if you live there). */
 const inUse = <F extends Field>(id: TaxSystemId, f: F, live = false): F => ({ ...f, country: id, show: (I: Inputs) => (live ? countriesLivedIn(I) : countriesInUse(I)).has(id) });
+
+/** The country you work in abroad (the first one in the plan), and today's country as an adjective. */
+const abroadName = (I: Inputs): string => { const c = [...countriesLivedIn(I)].find(x => x !== I.taxSystem); return c ? COUNTRY_SHORT[c] ?? 'that country' : 'that country'; };
+const homeAdj = (I: Inputs): string => HOME_ADJ[I.taxSystem] ?? 'home';
+const ADJ_ABROAD = (I: Inputs): string => { const c = [...countriesLivedIn(I)].find(x => x !== I.taxSystem); return (c && HOME_ADJ[c]) || 'local'; };
+const COUNTRY_SHORT: Partial<Record<TaxSystemId, string>> = { dk: 'Denmark', es: 'Spain', us: 'the US', ch: 'Switzerland', flat: 'that country' };
+const HOME_ADJ: Partial<Record<TaxSystemId, string>> = { dk: 'Danish', es: 'Spanish', us: 'US', ch: 'Swiss' };
 
 export const GROUPS: FieldGroup[] = [
   { title: 'Timeline', open: true, note: I => `The plan starts today, ${fmtDate(I.startDate)}: enter balances as of today. It runs to 31 December of the year you reach the last age.`, fields: [
@@ -81,12 +90,15 @@ export const GROUPS: FieldGroup[] = [
         ? 'Taken out while you still live in Denmark: tax-free there, and before Spain could tax it. Nothing happens if the plan never moves abroad.'
         : 'Tax-free while you live in Denmark; on a date when you live abroad, that country taxes it as a payout.'} Check that your contract allows a full payout, and its fees. Spain has no pension plan that takes a lump sum (contributions are capped at 1.500 € a year).` },
     { key: 'take53Date', label: 'Take the § 53 A pension out on', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: I => I.pensionScheme === '53a' && I.take53 === 'date' },
-    { key: 'abroadPension', label: 'Pension contributions while working abroad', kind: 'sel', show: I => [...countriesLivedIn(I)].some(c => c !== I.taxSystem), options: [
-      ['local', 'Into a plan there'],
-      ['home', 'Into your plan at home'],
-    ], help: I => I.abroadPension === 'home'
-      ? `Your own scheme keeps the contributions you and your employer pay while you work abroad${I.pensionScheme === '53a' ? ' (what a § 53 A scheme is for)' : ': your employer and pension company must agree'}. The country you work in taxes your salary; the plan does not check whether it lets you deduct contributions to a foreign scheme.`
-      : 'A separate pension in the country you live and work in. In Spain, an employer plan: its returns are not taxed and it is exempt from wealth tax, but it takes at most 10.000 € a year (the rest is paid as salary). It pays out over the same payout period, taxed as pension income where you live.' },
+    { key: 'abroadPension', label: I => `Your pension while working in ${abroadName(I)}`, kind: 'sel', show: I => [...countriesLivedIn(I)].some(c => c !== I.taxSystem), options: [
+      ['salary', 'No pension plan: paid as salary'],
+      ['local', I => `A ${ADJ_ABROAD(I)} company pension plan`],
+      ['home', I => `Still employed by a ${homeAdj(I)} company`],
+    ], help: I => I.abroadPension === 'salary'
+      ? `Most common in Spain: your employer there pays no pension. The pension contributions you and your employer pay today are paid to you as salary instead, so the plan assumes the same total pay: if your job there pays less, enter it as a job change.`
+      : I.abroadPension === 'local'
+        ? 'A separate pension from your employer there. In Spain: its returns are not taxed and it is exempt from wealth tax, but it takes at most 10.000 € a year, yours and your employer\'s together (the rest is paid as salary). It pays out over the same payout period, taxed as income where you live.'
+        : `Only when your employer at home keeps you on (working remotely, or posted abroad): it keeps paying into your ${homeAdj(I)} pension${I.pensionScheme === '53a' ? ' (what a § 53 A scheme is for)' : ', if your pension company agrees'}. The country you live in taxes your salary; the plan does not check whether it lets you deduct contributions to a foreign scheme.` },
     { key: 'pensionPayout', label: 'Pension paid out as (Denmark; above 68.700 kr a year goes to livrente either way)', kind: 'sel', show: I => countriesLivedIn(I).has('dk') && ordinaryPart(I), options: [['rate', 'Ratepension (instalments over the payout period)'], ['life', 'Livrente (life annuity, for life)']] },
     num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
     { ...num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
@@ -295,7 +307,7 @@ export const HOME_FIELD_BY_KEY = new Map<string, Field<Home>>(HOME_FIELDS.map(f 
 /** Why a value is not accepted for a field, or null when it is. */
 export function fieldError<T>(f: Field<T>, v: unknown): 'type' | 'int' | 'min' | 'max' | null {
   if (f.kind === 'bool') return typeof v === 'boolean' ? null : 'type';
-  if (f.kind === 'sel') return f.options.some(([o]) => o === v) ? null : 'type';
+  if (f.kind === 'sel') return f.options.some(([k]) => k === v) ? null : 'type';
   if (f.kind === 'text') return typeof v === 'string' && v.trim().length > 0 && v.length <= f.maxLength ? null : 'type';
   if (f.kind === 'date') return !isIsoDate(v) ? 'type' : v < f.min ? 'min' : v > f.max ? 'max' : null;
   if (typeof v !== 'number' || !Number.isFinite(v)) return 'type';

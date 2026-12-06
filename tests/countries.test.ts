@@ -40,12 +40,15 @@ describe('taxes after a move', () => {
   it('a whole year abroad is taxed by that country\'s rules', () => {
     const I = base([{ from: '2030-01-01', country: 'flat' }]);
     expect(yr(I, 2029).incomeTax).toBeCloseTo(dkTax(I), 4);
-    expect(yr(I, 2030).incomeTax).toBeCloseTo(0.3 * S0 * 0.96, 4);
+    // no pension plan there by default: the employer's 8% is paid as salary, nothing goes into a pension
+    expect(yr(I, 2030).incomeTax).toBeCloseTo(0.3 * S0 * 1.08, 4);
+    // with a company pension plan there: own 4% out of the salary, the employer's 8% into the plan
+    expect(yr({ ...I, abroadPension: 'local' }, 2030).incomeTax).toBeCloseTo(0.3 * S0 * 0.96, 4);
     expect(yr(I, 2030).country).toBe('flat');
   });
   it('a year split by a move: each country taxes its months', () => {
     const I = base([{ from: '2030-07-01', country: 'flat' }]);
-    expect(yr(I, 2030).incomeTax).toBeCloseTo(dkTax(I, 0.5) + 0.3 * S0 * 0.96 / 2, 4);
+    expect(yr(I, 2030).incomeTax).toBeCloseTo(dkTax(I, 0.5) + 0.3 * S0 * 1.08 / 2, 4);
   });
   it('the move is a dated event', () => {
     const e = run(base([{ from: '2030-07-01', country: 'flat' }])).events.find(x => x.kind === 'move')!;

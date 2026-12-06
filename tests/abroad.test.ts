@@ -79,7 +79,7 @@ describe('state pensions by where you lived and worked', () => {
     // Months in Denmark: 300 from 15 to 40, 120 in the plan; with Spain's 120 that is 540 ≥ 462, so the claim is at 65 (1 January 2052, k = 12: the best 324 of the last 348 months over 378).
     // Window 2023–2051: 168 Danish months (nearest Spanish base, 25.000), 120 Spanish, then 60 months retired:
     // 48 at the minimum base, 12 at half. Best 324: 288 × 25.000 + 36 × minimum. 540 months: 100%.
-    const I = base({ salary: 300_000, salaryGrowth: 0, retireAge: 60, statePension: 0, career: [move('2037-01-01')] });
+    const I = base({ salary: 300_000, salaryGrowth: 0, retireAge: 60, statePension: 0, abroadPension: 'local', career: [move('2037-01-01')] });
     const minB = 1424.40 * I.eurDkk;
     const br = (288 * 25_000 + 36 * minB) / 378;
     const monthly = br * 120 / 540;
@@ -141,7 +141,7 @@ describe('saved plans', () => {
 
 describe('pension contributions while working abroad', () => {
   // 500.000 kr salary, 10% employer pension, no return or growth; Spain from 2028 to retiring at 45 (1 January 2032)
-  const I = base({ salary: 500_000, salaryGrowth: 0, pensionOwn: 0, pensionEmployer: 0.1, retireAge: 45, penReturn: 0, career: [move('2028-01-01')] });
+  const I = base({ salary: 500_000, salaryGrowth: 0, pensionOwn: 0, pensionEmployer: 0.1, retireAge: 45, penReturn: 0, abroadPension: 'local', career: [move('2028-01-01')] });
   it('go into a plan there by default, apart from the Danish pension, and pay out over the same period', () => {
     const r = run(I), y = (yr: number) => r.years.find(x => x.year === yr)!;
     // four years of 50.000 kr
@@ -155,6 +155,12 @@ describe('pension contributions while working abroad', () => {
     expect(hy.pensionAbroad).toBe(0);
     expect(y(2055).penPay).toBeCloseTo(hy.penPay, 4);
     expect(y(2055).dkSourceTax).toBeLessThan(hy.dkSourceTax);
+  });
+  it('with no plan there (the default), they are paid as salary: the same total pay, nothing into a pension', () => {
+    const r = run({ ...I, abroadPension: 'salary' }), y = r.years.find(x => x.year === 2029)!;
+    expect(y.pensionAbroad).toBe(0);
+    expect(y.gross).toBeCloseTo(550_000, 4);
+    expect(y.pensionContrib).toBe(0);
   });
   it("in Spain at most 10.000 € a year goes into the plan; the rest is paid as salary", () => {
     // 2 M kr salary, 10%: 200.000 kr, above 10.000 € × 7,46 = 74.600 kr a year (Spain's limit, not indexed)

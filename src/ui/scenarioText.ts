@@ -1,5 +1,5 @@
 // What a scenario changes, in words, and how its key figures differ from the baseline's. Pure.
-import type { Inputs, Milestones, RunResult } from '../engine';
+import { DEFAULTS, type Inputs, type Milestones, type RunResult } from '../engine';
 import { fmtDate, type Currency } from './format';
 import { CAREER_FIELD_BY_KEY, FIELD_BY_KEY, HOME_FIELD_BY_KEY, labelOf, type Field } from './schema';
 import { applyScenario, changedKeys, childChanges, itemChanges, removedItems, type ListKey, type ScalarKey, type Scenario } from './scenarios';
@@ -8,7 +8,7 @@ import { applyScenario, changedKeys, childChanges, itemChanges, removedItems, ty
 export function valueText<T>(f: Field<T>, v: unknown, cur: Currency, eurDkk: number): string {
   switch (f.kind) {
     case 'bool': return v ? 'Yes' : 'No';
-    case 'sel': return f.options.find(([k]) => k === v)?.[1] ?? String(v);
+    case 'sel': { const n = f.options.find(([k]) => k === v)?.[1]; return n === undefined ? String(v) : typeof n === 'function' ? n(DEFAULTS as T) : n; }
     case 'text': return String(v);
     case 'date': return fmtDate(String(v));
     case 'money': {
