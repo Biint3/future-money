@@ -89,7 +89,7 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
         facts.push(f(`In this plan, by ${I.endAge}: ${pct(repaid)} of it repaid as the investment account is sold${lapsed > 0.5 ? `, ${pct(lapsed)} lapsed (prices fell, or all those shares were sold)` : ''}, ${pct(owed)} still owed (not counted in net worth). Dividends, which also call for repayments, are not modelled.`));
       } else if ((a.exitTax ?? 0) > 0.5) facts.push(f('Exit tax: you leave with {0} in shares, so their unrealised gain is taxed as if sold: {1}, paid now. You could defer it instead (henstand, under Savings & investing), interest-free.', { dkk: a.shares ?? 0, row }, { dkk: a.exitTax!, row }));
       else if ((a.limit ?? 0) > 0 && (a.shares ?? 0) < a.limit!) facts.push(f('No exit tax: you leave with {0} in shares, under the {1} limit.', { dkk: a.shares ?? 0, row }, { dkk: a.limit!, row }));
-      else if ((a.limit ?? 0) > 0) facts.push(f(`No exit tax on your {0} in shares: they have no untaxed gain${I.depotMode === 'lager' ? ' (the investment account is taxed on its gains every year)' : ''}.`, { dkk: a.shares ?? 0, row }));
+      else if ((a.limit ?? 0) > 0) facts.push(f(`No exit tax on your {0} in shares: they have no untaxed gain${I.depotLager >= 1 ? ' (the investment account is taxed on its gains every year)' : ''}.`, { dkk: a.shares ?? 0, row }));
       const b = yearBefore(res, e.date), y = yearAfter(res, e.date);
       if (b && b.gross > 0 && y.gross > 0) facts.push(f(`Income tax: ${Math.round(b.incomeTax / b.gross * 100)}% of gross income in ${b.year}, ${Math.round(y.incomeTax / y.gross * 100)}% in ${y.year}.`));
       const k = stepAt(I, e);

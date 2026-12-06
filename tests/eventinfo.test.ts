@@ -25,7 +25,7 @@ describe('event consequences', () => {
   });
 
   it('a move from Denmark: exit tax and the plan staying', () => {
-    const J: Inputs = { ...DEFAULTS, homes: [], startDate: '2027-01-01', depot: 1_000_000, depotMode: 'realisation', eqVol: 0,
+    const J: Inputs = { ...DEFAULTS, homes: [], startDate: '2027-01-01', depot: 1_000_000, depotLager: 0, eqVol: 0,
       career: [{ ...CAREER_DEFAULTS, kind: 'move', name: 'Move', from: '2028-07-01', to: '2028-07-01', country: 'es' }] };
     const r = run(J), e = r.events.find(x => x.kind === 'move')!, info = eventInfo(r, e);
     expect(e.from).toBe('Denmark');

@@ -6,7 +6,7 @@
 // children. What is true today (the start date, dates of birth, balances, the value and loans of homes
 // owned today, children already born) always comes from the baseline: one today, many futures.
 // Pure: no DOM, unit-tested.
-import { DEFAULTS, ageOn, dayOf, type CareerStep, type Home, type Inputs } from '../engine';
+import { DEFAULTS, ageOn, dayOf, migrateInputs, type CareerStep, type Home, type Inputs } from '../engine';
 import { FIELD_BY_KEY, freeId, sanitizeCareerStep, sanitizeHome, sanitizeInputs } from './schema';
 
 /** The id that names the baseline in `active` and `compare`. */
@@ -453,7 +453,7 @@ export function sanitizeScenarios(raw: unknown, base: Inputs): ScenarioState {
     if (st.list.length >= MAX_SCENARIOS) break;
     const o = obj(x);
     if (!o || !str(o.id, 40) || o.id === BASE || findScenario(st, o.id)) continue;
-    const c = obj(o.changes) ?? {};
+    const c = migrateInputs(obj(o.changes) ?? {}); // a change saved by an older version (e.g. depotMode)
     const keys = SCALAR_KEYS.filter(k => k in c && !shared.has(k));
     const clean = sanitizeInputs({ ...base, ...Object.fromEntries(keys.map(k => [k, c[k]])) }, base);
     const changes = Object.fromEntries(keys.map(k => [k, clean[k]])) as Changes;

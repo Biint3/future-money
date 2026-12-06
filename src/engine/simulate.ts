@@ -171,9 +171,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   let pA = Math.min(Math.max(0, I.alderNow ?? 0), pen - pS), pL = I.pensionPayout === 'life' ? pen - pS - pA : 0;
   // contributions still in the tax-free pots (today's balances count as contributions), for a payout taxed on its growth
   let cS = pS, cA = pA;
-  // depotBasis: the cost the tax counts (Denmark's lager tax and exit tax step it up to the value); depotCost: what
+  // The investment account in two parts by `lagerShare`: one taxed each year on its gains (Denmark: ETFs,
+  // lagerbeskatning), the rest when sold (shares, realisation). Both earn the same return and every deposit and
+  // sale is split between them by the share, so each stays its share of the account; each has its own cost basis.
+  // basisL/basisR: the cost the tax counts (the lager tax and exit tax step it up to the value); depotCost: what
   // was paid, which a country taxing gains when sold counts after you move there (Spain: art. 35 LIRPF, no step-up)
-  let depotBasis = I.depot, depotCost = I.depot, askDepCum = I.ask;
+  const lagerShare = (sys: TaxSystem) => (sys.freeAccountMode === 'choice' ? Math.min(1, Math.max(0, I.depotLager ?? 1)) : sys.freeAccountMode === 'lager' ? 1 : 0);
+  let lag = lagerShare(T), basisL = I.depot * lag, basisR = I.depot * (1 - lag), depotCost = I.depot, askDepCum = I.ask;
+  const addBasis = (x: number) => { basisL += x * lag; basisR += x * (1 - lag); };
   let askLoss = 0, depotLoss = 0, palLoss = 0, loss53 = 0;
   // Denmark's deferred exit tax on shares, after a move abroad (henstand)
   let exitD: ExitDeferral = NO_DEFERRAL;
@@ -330,14 +335,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const putInvest = (amt: number) => {
       if (amt <= 0) return;
       const a = Math.min(amt, askRoom); askRoom -= a; ask += a; y0.askDep += a; askDepCum += a;
-      depot += amt - a; depotBasis += amt - a; depotCost += amt - a; y0.depotDep += amt - a; investedYear += amt;
+      depot += amt - a; addBasis(amt - a); depotCost += amt - a; y0.depotDep += amt - a; investedYear += amt;
     };
     const takeInvest = (need: number) => { // sell investment account first, then ASK
       let got = 0;
       if (depot > 0) {
         const s = Math.min(need, depot);
-        // gains are tracked either way; they are taxed when sold only where the investment account is taxed so
-        realisedGain += s * (1 - depotBasis / depot); depotBasis -= s * depotBasis / depot; depotCost -= s * depotCost / depot;
+        // the part taxed when sold realises its gain; the part taxed yearly is taxed on its value at the year's end
+        realisedGain += s * (1 - lag) - s * basisR / depot; basisR -= s * basisR / depot; basisL -= s * basisL / depot; depotCost -= s * depotCost / depot;
         // selling shares you left Denmark with repays the deferred exit tax on them
         if (exitD.balance > 0) { const r = repayOnSale(exitD, s, depot); exitD = r.next; cash -= r.repay; exitTaxYear += r.repay; }
         depot -= s; y0.depotDep -= s; got += s;
@@ -358,7 +363,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         else cb.penPay += took;
       }
       pen -= took; pS = 0; cS = 0; loss53 = 0; took53T += took;
-      depot += took; depotBasis += took; depotCost += took; y0.depotDep += took;
+      depot += took; addBasis(took); depotCost += took; y0.depotDep += took;
       penFreeR = Math.max(0, penFreeR - pen53R); pen53R = 0;
       return took;
     };
@@ -371,7 +376,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         if (R.wrapper && ask > 0) {
           const tax = R.wrapperTax(ask - y0.ask - y0.askDep - askLoss);
           ask -= tax; askTaxPaid += tax; closeTax = tax;
-          depot += ask; depotBasis += ask; depotCost += askDepCum; y0.depotDep += ask;
+          depot += ask; addBasis(ask); depotCost += askDepCum; y0.depotDep += ask;
           ask = 0; y0.ask = 0; y0.askDep = 0; askDepCum = 0; askLoss = 0;
         }
         // Denmark: leaving with shares worth 100.000 kr or more, their unrealised gains are taxed as if sold,
@@ -380,13 +385,15 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         let deferred = 0;
         if (R.id === 'dk' && to.id !== 'dk') limit = DK_2026.exitShareLimit * f;
         if (R.id === 'dk' && to.id !== 'dk' && depot >= limit) {
-          const gain = depot - depotBasis - depotLoss; exitGain = gain;
+          const gain = depot - basisL - basisR - depotLoss; exitGain = gain;
           exitTax = R.shareIncomeTax(Math.max(0, gain), married ? 2 * f : f, undefined, year);
           if (defers(I)) { deferred = exitTax; exitD = deferOnLeaving(exitD, exitTax, gain, depot); } else { cash -= exitTax; exitTaxYear += exitTax; }
-          depotBasis = depot; y0.depot = depot; y0.depotDep = 0; depotLoss = Math.max(0, -gain);
+          basisL = depot * lag; basisR = depot * (1 - lag); y0.depot = depot; y0.depotDep = 0; depotLoss = Math.max(0, -gain);
         }
         // a country that taxes gains when sold counts them from what you paid, not from Denmark's taxed values
-        if (to.freeAccountMode === 'realisation') depotBasis = Math.min(depot, depotCost);
+        // the new country's split: the cost basis is shared out again by its share
+        const basis = to.freeAccountMode === 'realisation' ? Math.min(depot, depotCost) : basisL + basisR;
+        lag = lagerShare(to); basisL = basis * lag; basisR = basis * (1 - lag);
         // as an option, the § 53 A pension is paid out the day before leaving, while still living in Denmark
         // (tax-free there; Spain does not tax it, as you were not yet resident), and invested in the investment account:
         // its value is what it cost, so later gains count from there
@@ -639,10 +646,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     // the account pays its tax; if it was emptied during the year, the rest is paid from cash
     const askTaxEnd = R.wrapperTax(askNet), fromAsk = Math.min(Math.max(0, ask), askTaxEnd); ask -= fromAsk; cash -= askTaxEnd - fromAsk;
     const askTax = askTaxEnd + askTaxPaid;
-    const mode = R.freeAccountMode === 'choice' ? I.depotMode : R.freeAccountMode;
-    const shareGain = mode === 'lager' ? depot - y0.depot - y0.depotDep : realisedGain;
+    // the part taxed yearly: its share of the year's growth (value less what was put in and taken out)
+    const shareGain = lag * (depot - y0.depot - y0.depotDep) + realisedGain;
     const sNet = shareGain - depotLoss; depotLoss = Math.max(0, -sNet);
-    if (mode === 'lager') depotBasis = depot; // taxed up to its value
+    basisL = depot * lag; // taxed up to its value
     // the § 53 A part's return: Danish capital income while you live in Denmark (losses carried forward, as
     // under the PAL method), paid with your income tax; elsewhere that country's rule on pension returns
     const ret53 = pS - y0.pS - dep53T + pay53T + took53T;

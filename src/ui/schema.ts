@@ -11,7 +11,11 @@ export type NumKind = 'int' | 'money' | 'pct' | 'num';
 
 /** A field of an object of type T. `label` and `show` may depend on the object (used for homes). */
 interface Base<T> { label: string | ((o: T) => string); show?: (o: T) => boolean; /** a line under the control; '' hides it */ help?: string | ((o: T) => string); /** a setting of this country's rules: shown in its card */ country?: TaxSystemId }
-export interface NumField<T = Inputs> extends Base<T> { key: KeysOfType<T, number>; kind: NumKind; min: number; max: number }
+export interface NumField<T = Inputs> extends Base<T> {
+  key: KeysOfType<T, number>; kind: NumKind; min: number; max: number;
+  /** drawn as a slider in steps of `step` (engine units), with `text` saying what the value means */
+  slider?: { step: number; text: (v: number, o: T) => string };
+}
 export interface BoolField<T = Inputs> extends Base<T> { key: KeysOfType<T, boolean>; kind: 'bool' }
 export interface SelField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'sel'; options: ReadonlyArray<readonly [string, string | ((o: T) => string)]> }
 export interface TextField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'text'; maxLength: number }
@@ -148,10 +152,9 @@ export const GROUPS: FieldGroup[] = [
     num('investGrowth', 'Increase in monthly investing per year', 'pct', -0.2, 0.5),
     { ...num('bufferMonths', 'Cash buffer (months of spending)', 'num', 0, 60), help: 'Kept in retirement too: investments are sold to refill it (investment account first, then ASK).' },
     bool('sweep', 'Invest cash above the buffer'),
-    { key: 'depotMode', label: I => (countriesLivedIn(I).has('dk') ? 'Investment account taxed as (Denmark)' : 'Investment account taxed as'), kind: 'sel', show: I => countriesLivedIn(I).has('dk') || countriesLivedIn(I).has('flat'), options: [
-      ['lager', 'Yearly on gains (ETFs, lagerbeskatning)'],
-      ['realisation', 'When sold (shares, realisation)'],
-    ] },
+    { ...num('depotLager', I => (countriesLivedIn(I).has('dk') ? 'Investment account: how its gains are taxed (Denmark)' : 'Investment account: how its gains are taxed'), 'pct', 0, 1, I => countriesLivedIn(I).has('dk') || countriesLivedIn(I).has('flat')),
+      slider: { step: 0.05, text: (v, I) => { const y = Math.round(v * 100), dk = countriesLivedIn(I).has('dk'); return `${y}% yearly on gains (ETFs${dk ? ', lagerbeskatning' : ''})\n${100 - y}% when sold (shares${dk ? ', realisation' : ''})`; } },
+      help: 'Set it to the mix you hold. ETFs and accumulating funds are taxed each year on their gains, sold or not; shares and distributing funds only when sold. Deposits and sales are split the same way.' },
     // only when the plan moves away from Denmark
     { ...bool('exitDefer', 'Moving away from Denmark: defer the exit tax on shares (henstand: interest-free, repaid as you sell them)'), show: I => countriesLivedIn(I).has('dk') && countriesLivedIn(I).size > 1 },
   ] },

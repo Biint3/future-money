@@ -266,6 +266,11 @@ describe('saved scenarios are checked on load', () => {
     expect(sanitizeScenarios(undefined, B)).toEqual(emptyScenarios());
   });
 
+  it('a what-if saved with the old investment account choice keeps it as a share taxed yearly', () => {
+    const st = sanitizeScenarios({ list: [{ id: 'a', name: 'Shares', changes: { depotMode: 'realisation' } }] }, base());
+    expect(st.list[0].changes).toEqual({ depotLager: 0 });
+  });
+
   it('checks list changes: unknown items, locked fields, bad values and the old whole-list form are dropped', () => {
     const B = base();
     const st = sanitizeScenarios({ list: [

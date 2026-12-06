@@ -62,7 +62,7 @@ function yearsToDates(raw: Raw): Raw {
 
 /** Brings saved inputs of any earlier version to the current shape. Current input passes unchanged. */
 export function migrateInputs(raw: Raw): Raw {
-  return take53Choice(yearsToDates(singlePurchaseToHomes(raw)));
+  return depotShare(take53Choice(yearsToDates(singlePurchaseToHomes(raw))));
 }
 
 /** The § 53 A payout was briefly a switch (take it out before moving); now a choice. */
@@ -71,5 +71,14 @@ function take53Choice(raw: Raw): Raw {
   const out: Raw = { ...raw };
   if (raw.take53OnMove === true && !('take53' in raw)) out.take53 = 'move';
   delete out.take53OnMove;
+  return out;
+}
+
+/** The investment account was taxed one way or the other (`depotMode`); now a share is taxed yearly. */
+function depotShare(raw: Raw): Raw {
+  if (!('depotMode' in raw)) return raw;
+  const out: Raw = { ...raw };
+  if (!('depotLager' in raw)) out.depotLager = raw.depotMode === 'realisation' ? 0 : 1;
+  delete out.depotMode;
   return out;
 }

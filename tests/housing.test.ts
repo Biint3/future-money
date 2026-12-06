@@ -181,3 +181,10 @@ describe('rentefradrag (interest deduction)', () => {
     expect(y.homes[1].interestRelief).toBeCloseTo(0.25 * y.interestRelief, 6);
   });
 });
+
+describe('saved inputs from before the investment account mix', () => {
+  it('"when sold" becomes 0% taxed yearly, "yearly" 100%', () => {
+    expect(migrateInputs({ depotMode: 'realisation' })).toEqual({ depotLager: 0 });
+    expect(migrateInputs({ depotMode: 'lager' })).toEqual({ depotLager: 1 });
+  });
+});

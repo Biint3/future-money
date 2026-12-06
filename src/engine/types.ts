@@ -70,7 +70,12 @@ export interface Inputs {
   // balances today
   cash: number; ask: number; depot: number; pension: number;
   // investing
-  invest: number; investGrowth: number; bufferMonths: number; sweep: boolean; depotMode: DepotMode;
+  invest: number; investGrowth: number; bufferMonths: number; sweep: boolean;
+  /**
+   * Where the investment account's gains can be taxed either way (Denmark): the share taxed each year on its gains
+   * (lagerbeskatning: ETFs, accumulating funds); the rest is taxed when sold (realisation: shares, distributing funds).
+   */
+  depotLager: number;
   /**
    * Denmark, moving abroad: defer the exit tax on shares (henstand, form 04.065: interest-free, repaid as the
    * shares you left with are sold). false: paid when you leave. Missing in older saves: true.

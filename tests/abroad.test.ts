@@ -49,7 +49,7 @@ describe('a Danish pension abroad', () => {
   it('Spain counts gains from what you paid, not from the values Denmark taxed (no step-up on arrival)', () => {
     // 10 M kr investment account at 10 % a year, lager-taxed in Denmark in 2027, then sold to live on in Spain from 2028.
     // Denmark taxed 2027's growth; Spain taxes it again when sold: 2028's sales carry a gain from the first sale on.
-    const I = base({ career: [move('2028-01-01')], pension: 0, eqReturn: 0.1, depot: 10_000_000, depotMode: 'lager', living: 60_000, rent: 0, bufferMonths: 0, exitDefer: false, esRegion: 'other' });
+    const I = base({ career: [move('2028-01-01')], pension: 0, eqReturn: 0.1, depot: 10_000_000, depotLager: 1, living: 60_000, rent: 0, bufferMonths: 0, exitDefer: false, esRegion: 'other' });
     const r = run(I).years;
     expect(r[0].country).toBe('dk');
     expect(r[0].shareTax).toBeGreaterThan(0);
