@@ -3,7 +3,7 @@ import './fonts.css';
 import { installDatePicker } from './datePicker';
 import * as echarts from 'echarts';
 import * as E from '../engine';
-import { esc, fmtDate, fmtMoneyExact, rulesAsOf } from './format';
+import { esc, fmtDate, fmtMoneyExact, goalName, rulesAsOf } from './format';
 import { fillFields, readField, refreshShown, renderFields, sliderText } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { spendingHtml, spendingYears } from './spending';
@@ -397,7 +397,7 @@ function scheduleSens(): void {
   if (sensTimer) clearTimeout(sensTimer);
   byId('c8cap').textContent = 'Working out which inputs matter most…';
   // 1.000 kr or 100 € a month, whichever the page shows
-  sensTimer = setTimeout(() => { sens = sensitivity(S.inp); ins = insights(S.inp, S.cur === 'EUR' ? 100 * S.inp.eurDkk : 1000); stopAge = earliestStop(S.inp); sensKey = key; drawSens(); if (last) setHeadline(last.res, last.ms, stopAge); }, 400);
+  sensTimer = setTimeout(() => { sens = sensitivity(S.inp); ins = insights(S.inp, S.cur === 'EUR' ? 100 * S.inp.eurDkk : 1000); stopAge = earliestStop(S.inp); sensKey = key; drawSens(); if (last) setHeadline(last.res, last.ms, stopAge, goalName(last.res.inputs, view())); }, 400);
 }
 function drawSens(): void {
   if (!sens) return;

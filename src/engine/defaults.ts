@@ -24,7 +24,7 @@ export const HOME_DEFAULTS: Home = {
 export const EXAMPLE_DEFAULTS: Inputs = {
   taxSystem: 'dk', eurDkk: 7.46,
   // The app replaces startDate with today. Dates on 1 January keep the example's years whole.
-  startDate: '2027-01-01', birthDate: '1997-01-01', retireAge: 65, endAge: 90,
+  startDate: '2027-01-01', birthDate: '1997-01-01', retireAge: 65, endAge: 90, goal: 0, goalAge: 0,
   salary: 600000, salaryGrowth: 0.03,
   pensionOwn: 0.04, pensionEmployer: 0.08, career: [],
   payoutAge: 67, payoutYears: 25, statePension: 7000, statePensionAge: 70,

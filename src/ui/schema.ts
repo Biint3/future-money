@@ -87,6 +87,8 @@ export const GROUPS: FieldGroup[] = [
     { key: 'birthDate', label: 'Date of birth', kind: 'date', min: DATE_MIN, max: DATE_MAX },
     num('retireAge', 'Stop working (retire) at age', 'int', 16, 110),
     num('endAge', 'Plan to age', 'int', 17, 110),
+    { ...num('goal', 'Net worth goal', 'money', 0, 1000 * M), help: '0 means 1 M€. In today\'s money when results are shown in today\'s money.' },
+    { ...num('goalAge', 'Reach the goal by age', 'int', 0, 110), help: 'Optional (0: none). The key figures then show the chance of making it in time.' },
   ] },
   { title: 'Income & pension', open: true, career: true, fields: [
     num('salary', 'Gross salary per year today', 'money', 0, 100 * M),
@@ -396,6 +398,7 @@ export function crossChecks(I: Inputs): Issue[] {
   else if (I.pensionScheme === '53a' && (I.alderNow ?? 0) > (I.ordinaryNow ?? 0)) out.push({ level: 'warn', keys: ['alderNow', 'ordinaryNow'], msg: 'Aldersopsparing is part of the ordinary scheme: only up to the ordinary part counts as aldersopsparing.' });
   if (I.retireAge > I.endAge) out.push({ level: 'error', keys: ['retireAge'], msg: `Enter an age up to ${I.endAge}, the plan's last age (or raise "Plan to age").` });
   else if (born <= today && I.retireAge <= ageOn(born, today)) out.push({ level: 'warn', keys: ['retireAge'], msg: `You are ${ageOn(born, today)} today, so a retirement age of ${I.retireAge} means you are already retired: no salary from today. Enter a later age if you still work.` });
+  if ((I.goalAge ?? 0) > 0 && born <= today && (I.goalAge <= ageOn(born, today) || I.goalAge > I.endAge)) out.push({ level: 'warn', keys: ['goalAge'], msg: `Enter an age between ${ageOn(born, today) + 1} and ${I.endAge} to reach the goal by (or 0 for none).` });
   if (I.payoutAge > I.endAge) out.push({ level: 'warn', keys: ['payoutAge'], msg: 'Pension payouts start after the end of the plan, so the pension is never paid out.' });
   I.homes.forEach((h, i) => out.push(...homeChecks(I, h, i)));
   const end = planEnd(I), retire = birthday(dayOf(I.birthDate), I.retireAge);

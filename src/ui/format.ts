@@ -111,6 +111,9 @@ export interface View {
   basisLabel: string;
 }
 
+/** The net worth goal's short name: "1 M€" unless set, else the amount ("5 M kr", "750 k €"). */
+export const goalName = (I: { goal?: number }, v: Pick<View, 'money'>): string => ((I.goal ?? 0) > 0 ? v.money(I.goal!).replace(/,0+ M/, ' M') : '1 M€');
+
 export function makeView(cur: Currency, real: boolean, eurDkk: number): View {
   const rate = unitRate(cur, eurDkk);
   const basis = (r: { deflator: number }, x: number) => (real ? x / r.deflator : x);

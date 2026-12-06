@@ -3,7 +3,7 @@
 // and interest rates follow the inputs.
 import type { Inputs } from './types';
 import { run } from './simulate';
-import { fiAgeOf } from './milestones';
+import { fiAgeOf, goalDkk } from './milestones';
 
 export const MC_RUNS = 1000;
 export const MC_PERCENTILES = [0.1, 0.25, 0.5, 0.75, 0.9] as const;
@@ -36,8 +36,10 @@ export interface McSummary {
    * (share of the plan) reached in the worst tenth of runs. 0 and 1 with the 'fixed' rule.
    */
   pCut: number; lowSpendP10: number;
-  /** Age net worth first reaches 1 M€ at the 10th / 50th / 90th percentile (nominal and in today's money); null = not by the end. */
+  /** Age net worth first reaches the goal (1 M€ unless set) at the 10th / 50th / 90th percentile (nominal and in today's money); null = not by the end. */
   million: { nominal: (number | null)[]; real: (number | null)[] };
+  /** Share of runs that reach the goal by the goal's age (by the end of the plan without one), nominal and in today's money. */
+  pGoal: { nominal: number; real: number };
 }
 
 /**
@@ -90,7 +92,7 @@ export class McAccumulator {
     }
     this.fi.push(fiAgeOf(res) ?? Infinity);
     this.low.push(Y.reduce((m, r) => Math.min(m, r.spendLevel), 1));
-    const million = 1e6 * this.inputs.eurDkk;
+    const million = goalDkk(this.inputs);
     this.mNom.push(Y.find(r => r.netWorth >= million)?.age ?? Infinity);
     this.mReal.push(Y.find(r => r.netWorth / r.deflator >= million)?.age ?? Infinity);
     if (res.ranOutRetired === null) this.lasts++;
@@ -134,11 +136,15 @@ export class McAccumulator {
       pCut: n ? this.low.filter(x => x < 1 - 1e-9).length / n : NaN,
       lowSpendP10: n ? nearestRank([...this.low].sort((a, b) => a - b), 0.1) : NaN,
       million: { nominal: ranks(this.mNom), real: ranks(this.mReal) },
+      pGoal: { nominal: share(this.mNom, this.inputs.goalAge || Infinity), real: share(this.mReal, this.inputs.goalAge || Infinity) },
     };
   }
 }
 
 /** 10th, 50th and 90th percentile of ages (Infinity = never), null where not reached. */
+/** Share of runs whose age is at most `by` (Infinity: never reached). */
+const share = (a: number[], by: number): number => (a.length ? a.filter(x => x <= by).length / a.length : NaN);
+
 function ranks(a: number[]): (number | null)[] {
   if (!a.length) return [null, null, null];
   const s = [...a].sort((x, y) => x - y);

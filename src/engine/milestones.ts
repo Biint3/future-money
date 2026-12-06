@@ -18,10 +18,13 @@ export function fiAgeOf(res: RunResult): number | null {
   return fi ? fi.age : null;
 }
 
+/** The net worth goal in DKK: the input, or 1 M€ when it is 0. */
+export const goalDkk = (I: { goal?: number; eurDkk: number }): number => ((I.goal ?? 0) > 0 ? I.goal! : 1e6 * I.eurDkk);
+
 export function milestones(res: RunResult, real: boolean): Milestones {
   const Y = res.years, I = res.inputs;
   const v = (r: YearRow, k: keyof YearRow) => (real ? (r[k] as number) / r.deflator : (r[k] as number));
-  const million = 1e6 * I.eurDkk;
+  const million = goalDkk(I);
   const m = Y.find(r => v(r, 'netWorth') >= million);
   const fi = fiAgeOf(res);
   const paid = Y.find((r, i) => i > 0 && Y[i - 1].debt > 0 && r.debt <= 1);

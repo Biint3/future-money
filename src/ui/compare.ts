@@ -1,5 +1,6 @@
 // Compare plans (scenarios, a saved plan re-run from today, the plan without an event): key figures side by side. Pure, unit-tested.
 import { milestones, run, type Inputs, type RunResult } from '../engine';
+import { goalName } from './format';
 
 /** A saved plan's inputs re-run from today's date, so both plans share the same axis. */
 export const rerunFrom = (saved: Inputs, startDate: string): RunResult => run({ ...saved, startDate }, { points: true });
@@ -78,7 +79,8 @@ export function sideBySide(plans: SidePlan[], atAge: number, real: boolean, mone
     // whose retirement age it is, when the plans retire at different ages
     moneyRow(`Net worth at ${atAge}${onAge && plans.some(p => p.res.inputs.retireAge !== atAge) ? ', when the plan you\'re on retires' : ''}`, i => nw(plans[i].res, atAge)),
     moneyRow(`Net worth at ${endAge}`, i => nw(plans[i].res, endAge)),
-    ageRow('Net worth reaches 1 M€ at', i => ms[i].millionEur, notBy),
+    // each plan's own goal; the first plan's names the row
+    ageRow(`Net worth reaches ${goalName(plans[0].res.inputs, { money })} at`, i => ms[i].millionEur, notBy),
     ageRow('Financially independent at', i => ms[i].fiAge, notBy),
     ageRow('Debt-free at', i => ms[i].debtFree, i => (debtNa(plans[i].res) === 'no debt' ? 'no loans' : notBy())),
     moneyRow(`Taxes paid, today to ${endAge}`, i => taxes(plans[i].res), true),
