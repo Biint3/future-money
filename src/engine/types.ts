@@ -31,6 +31,17 @@ export interface Inputs {
   statePension: number; statePensionAge: number; // monthly, today's money
   // spending (monthly unless stated)
   living: number; yearly: number; retireSpend: number;
+  /**
+   * A partner in the household: their own salary, pension and income tax, in the country you live in.
+   * Spending, homes, savings and investments are shared. Their job runs from today to their retirement.
+   */
+  partner: boolean;
+  partnerBirth: string; partnerSalary: number; partnerGrowth: number;
+  partnerPensionOwn: number; partnerPensionEmployer: number; partnerRetireAge: number;
+  /** Their pension savings today, and their state pension per month (today's money) from the state pension age. */
+  partnerPension: number; partnerStatePension: number;
+  /** Married (Denmark): the aktieindkomst threshold is shared (doubled) and each of you can have an ASK. */
+  married: boolean;
   /** Children's dates of birth (ISO; a future date is a planned child). Their costs run from birth to 18. */
   children: string[];
   /** Extra costs per child per month, today's money, from birth to 18 (not scaled down in retirement). */
@@ -222,6 +233,8 @@ export interface YearRow {
   gross: number; salary: number; pensionContrib: number; penPay: number; statePen: number;
   /** Of penPay: the tax-free part (aldersopsparing). */
   penPayFree: number;
+  /** Of salary, gross, pensionContrib, penPay, statePen and incomeTax: the partner's part. */
+  partnerSalary: number; partnerTax: number;
   /** Children's costs (part of living) and the tax-free child benefit received. */
   childCost: number; childBenefit: number;
   incomeTax: number; am: number; shareTax: number; askTax: number; palTax: number; propTax: number;

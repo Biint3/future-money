@@ -72,6 +72,18 @@ export const GROUPS: FieldGroup[] = [
     num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
     num('statePensionAge', 'State pension age', 'int', 60, 80),
   ] },
+  { title: 'Partner', open: false, note: () => 'Their salary, pension and income tax are added to the plan; spending, homes and savings are shared. Their job runs from today until their retirement age.', fields: [
+    bool('partner', 'I share my household with a partner'),
+    { key: 'partnerBirth', label: "Partner's date of birth", kind: 'date', min: DATE_MIN, max: DATE_MAX, show: I => I.partner },
+    num('partnerSalary', "Partner's gross salary per year today", 'money', 0, 100 * M, I => I.partner),
+    num('partnerGrowth', "Partner's raise per year", 'pct', -0.1, 0.3, I => I.partner),
+    num('partnerPensionOwn', "Partner's own pension contribution", 'pct', 0, 0.5, I => I.partner),
+    num('partnerPensionEmployer', "Partner's employer pension contribution", 'pct', 0, 0.5, I => I.partner),
+    num('partnerRetireAge', "Partner's retirement age", 'int', 30, 100, I => I.partner),
+    num('partnerPension', "Partner's pension savings today", 'money', 0, 1000 * M, I => I.partner),
+    num('partnerStatePension', "Partner's state pension per month (today's money)", 'money', 0, M, I => I.partner),
+    { ...bool('married', 'Married (Denmark: shared aktieindkomst threshold, an ASK each)'), show: I => I.partner && countriesLivedIn(I).has('dk') },
+  ] },
   { title: 'Spending', open: true, children: true, fields: [
     num('living', 'Living costs per month (excl. housing)', 'money', 0, M),
     num('yearly', 'Yearly costs (travel, sport)', 'money', 0, 10 * M),
@@ -287,6 +299,7 @@ export function crossChecks(I: Inputs): Issue[] {
   const born = dayOf(I.birthDate), today = dayOf(I.startDate);
   if (born > today) out.push({ level: 'error', keys: ['birthDate'], msg: 'The date of birth is after today.' });
   else if (I.endAge <= ageOn(born, today)) out.push({ level: 'error', keys: ['endAge', 'birthDate'], msg: `"Plan to age" must be later than your age today (${ageOn(born, today)}).` });
+  if (I.partner && dayOf(I.partnerBirth) > dayOf(I.startDate)) out.push({ level: 'error', keys: ['partnerBirth'], msg: "The partner's date of birth is after today." });
   if ((I.alderNow ?? 0) > I.pension) out.push({ level: 'error', keys: ['alderNow'], msg: 'The aldersopsparing part cannot be more than the pension savings.' });
   if (I.retireAge > I.endAge) out.push({ level: 'warn', keys: ['retireAge'], msg: 'Retirement age is after the end of the plan, so retirement is never modelled.' });
   else if (born <= today && I.retireAge <= ageOn(born, today)) out.push({ level: 'warn', keys: ['retireAge'], msg: `You are ${ageOn(born, today)} today, so a retirement age of ${I.retireAge} means you are already retired: no salary from today. Enter a later age if you still work.` });

@@ -42,3 +42,4 @@ Order:
 - 01:05 Export: the yearly table as CSV (every year, 29 columns, semicolon-separated, in the chosen currency and basis).
 - 01:15 Children: dates of birth (planned too), costs to 18, børne- og ungeydelse by age band with the income cut (tests by hand).
 - 01:25 Housing: each home's value range across the simulated markets (McSummary.homes), as a sentence in the housing card.
+- 01:40 Couples: a partner's salary, pension and taxes (own tax calculation), married in Denmark doubles the aktieindkomst threshold and the ASK cap.

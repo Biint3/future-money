@@ -32,7 +32,7 @@ export type Balances = Pick<CheckIn, 'cash' | 'ask' | 'depot' | 'pension' | 'hom
 export function balancesToday(I: Inputs): Balances {
   const owned = I.homes.filter(h => h.ownedNow);
   return {
-    cash: I.cash, ask: I.ask, depot: I.depot, pension: I.pension,
+    cash: I.cash, ask: I.ask, depot: I.depot, pension: I.pension + (I.partner ? I.partnerPension : 0),
     home: owned.reduce((s, h) => s + h.price, 0), debt: owned.reduce((s, h) => s + h.mortgageDebt + h.bankDebt, 0),
   };
 }

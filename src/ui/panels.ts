@@ -69,6 +69,7 @@ export function renderStaticPanels(): void {
    <li>Home purchase is now in the cash flow and in net worth (the old Asset block was disconnected).</li>
    <li>Starting balances are inputs, not hard-coded cells.</li>
    <li>Pension contributions are a share of each year's salary, paid before income tax with 8% AM-bidrag (labour market contribution), and returns pay 15,3% PAL-skat (pension return tax).</li>
+   <li>A partner's salary, pension and state pension are taxed on their own, by the rules of the country you live in; capital income and rent count as yours. Married: the aktieindkomst threshold is shared (2 × 79.400 kr) and each of you can have an ASK.</li>
    <li>Børne- og ungeydelse (child benefit), tax-free, per child: 5.370 kr a quarter at 0–2, 4.248 kr at 3–6, 3.342 kr at 7–14 and 1.114 kr a month at 15–17; cut by 2% of income above 961.100 kr. Half if you share it with the other parent.</li>
    <li>Ratepension (instalment pension) is deductible up to 68.700 kr a year; contributions above that go to a livrente (life annuity), paid until the plan ends. Choose "For life" to pay the whole pension as a livrente. Aldersopsparing (age savings) takes up to 9.900 kr a year of your own contribution (64.200 kr in the last 7 years before folkepension): no deduction, and paid out tax-free over the payout period.</li>
    <li>Income tax uses the 2026 brackets instead of a flat 37%.</li>

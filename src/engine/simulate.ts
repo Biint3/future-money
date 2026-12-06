@@ -132,6 +132,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const ageAt = (day: number) => yearsBetween(birth, day);
 
   let cash = I.cash, ask = I.ask, depot = I.depot, pen = I.pension;
+  // a partner: their job to their retirement, their own pension pot (paid out over the payout period from
+  // their payout age) and their state pension
+  const P = !!I.partner && Number.isFinite(dayOf(I.partnerBirth));
+  const pBirth = P ? dayOf(I.partnerBirth) : NaN;
+  const pRetireDay = P ? birthday(pBirth, I.partnerRetireAge) : NaN, pPayoutDay = P ? birthday(pBirth, I.payoutAge) : NaN;
+  const pPayoutEnd = P ? birthday(pBirth, I.payoutAge + I.payoutYears) : NaN, pStateDay = P ? birthday(pBirth, I.statePensionAge) : NaN;
+  let pen2 = P ? Math.max(0, I.partnerPension) : 0, palLoss2 = 0;
+  const married = P && !!I.married;
   // parts of the pension: aldersopsparing (tax-free payout) and livrente (paid until the plan ends); the rest is ratepension
   let pA = Math.min(Math.max(0, I.alderNow ?? 0), pen), pL = I.pensionPayout === 'life' ? pen - pA : 0;
   let depotBasis = I.depot, askDepCum = I.ask;
@@ -159,23 +167,26 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   // children: birth to 18, with the child benefit's age bands (3, 7, 15) as events
   const kids = (I.children ?? []).map(dayOf).filter(Number.isFinite);
   const kidDays = kids.flatMap(k => [k, birthday(k, 3), birthday(k, 7), birthday(k, 15), birthday(k, 18)]);
-  const eventDays = [...new Set([retireDay, payoutDay, stateDay, ...kidDays, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
+  const eventDays = [...new Set([retireDay, payoutDay, stateDay, pRetireDay, pPayoutDay, pStateDay, ...kidDays, ...homes.flatMap(s => [s.buyDay, s.sellDay, s.refiDay, ...resetDays(s.h, s.h.ownedNow ? start : s.buyDay, s.h.mortgageTerm * 12, end)]), ...segs.map(s => s.from), ...res.map(r => r.from)])]
     .filter(d => Number.isFinite(d) && d > start && d < end).sort((a, b) => a - b);
   const years: YearRow[] = [], points: Point[] = [], events: PlanEvent[] = [];
   let ei = 0; // next entry of eventDays
   const liquid = () => cash + ask + depot;
   // the withholding estimate only changes when the income behind it does: keep the last one
-  let eS = NaN, eC = NaN, eO = NaN, eY = NaN, eP = NaN, eSt = NaN, eN = NaN, eR = NaN, eF = NaN, eA = NaN, eT: TaxSystem | null = null, estVal = 0;
-  const estimate = (Tp: TaxSystem, salary: number, contrib: number, own: number, year: number, penPay: number, statePen: number, nki: number, rental: number, f: number, taxed: number) => {
-    if (Tp === eT && salary === eS && contrib === eC && own === eO && year === eY && penPay === eP && statePen === eSt && nki === eN && rental === eR && f === eF && taxed === eA) return estVal;
-    eT = Tp; eS = salary; eC = contrib; eO = own; eY = year; eP = penPay; eSt = statePen; eN = nki; eR = rental; eF = f; eA = taxed;
-    estVal = Tp.incomeTax({ salary, pensionContrib: contrib, pensionOwn: eO, pensionTaxed: taxed, year: eY, pensionPay: penPay, statePension: statePen, nki, rentalIncome: rental, kommune: I.kommune, kirke: I.kirke, f }).total;
-    return estVal;
+  const estimator = () => {
+    let eS = NaN, eC = NaN, eO = NaN, eY = NaN, eP = NaN, eSt = NaN, eN = NaN, eR = NaN, eF = NaN, eA = NaN, eT: TaxSystem | null = null, estVal = 0;
+    return (Tp: TaxSystem, salary: number, contrib: number, own: number, year: number, penPay: number, statePen: number, nki: number, rental: number, f: number, taxed: number) => {
+      if (Tp === eT && salary === eS && contrib === eC && own === eO && year === eY && penPay === eP && statePen === eSt && nki === eN && rental === eR && f === eF && taxed === eA) return estVal;
+      eT = Tp; eS = salary; eC = contrib; eO = own; eY = year; eP = penPay; eSt = statePen; eN = nki; eR = rental; eF = f; eA = taxed;
+      estVal = Tp.incomeTax({ salary, pensionContrib: contrib, pensionOwn: eO, pensionTaxed: taxed, year: eY, pensionPay: penPay, statePension: statePen, nki, rentalIncome: rental, kommune: I.kommune, kirke: I.kirke, f }).total;
+      return estVal;
+    };
   };
+  const estimate = estimator(), estimateP = estimator();
   const snapshot = (day: number, deflator: number) => {
     let home = 0, debt = 0;
     for (const s of homes) { home += s.value; debt += s.mort + s.bank; }
-    points.push({ date: isoOf(day), age: ageAt(day), deflator, cash, ask, depot, pension: pen, home, debt, netWorth: cash + ask + depot + pen + home - debt });
+    points.push({ date: isoOf(day), age: ageAt(day), deflator, cash, ask, depot, pension: pen + pen2, home, debt, netWorth: cash + ask + depot + pen + pen2 + home - debt });
   };
   if (opts.points) snapshot(start, 1);
   if (retireDay > start && retireDay < end) events.push({ date: isoOf(retireDay), age: I.retireAge, kind: 'retire', name: 'Retire' });
@@ -214,9 +225,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       penFreeR = pA / Math.max(1, yearsBetween(day, payoutEnd));
     };
     setPayout(yearStart);
+    let pPayR = 0;
+    const setPayoutP = (day: number) => { if (P && day >= pPayoutDay && pen2 > 0) pPayR = pen2 / Math.max(1, yearsBetween(day, pPayoutEnd)); };
+    setPayoutP(yearStart);
+    const pSalaryR = P ? I.partnerSalary * Math.pow(1 + I.partnerGrowth, g) : 0, pStateR = P ? I.partnerStatePension * 12 * pi : 0;
 
     // totals for the year
-    let kidCostT = 0, benefitT = 0;
+    let kidCostT = 0, benefitT = 0, pSalT = 0, pEmpT = 0, pOwnT = 0, pPayT = 0, pStateT = 0, pDepT = 0;
+    const y0p = pen2;
     let months = 0, salaryT = 0, ownT = 0, empT = 0, penDepT = 0, penPayT = 0, statePenT = 0, penFreeT = 0, livingT = 0, rentPaidT = 0;
     let housingFixedT = 0, propTaxT = 0, rentalT = 0, rentalSurplusT = 0, withheld = 0;
     let interestPaid = 0, cashInterest = 0, principalPaid = 0, investedYear = 0, withdrawnYear = 0, realisedGain = 0;
@@ -225,14 +241,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     // room left in the tax-advantaged account under the rules of the country you live in
     const room = () => {
       if (!R.wrapper) return 0;
-      const rule = R.wrapperCap(year, f27);
-      return Math.max(0, rule.cap - (rule.basis === 'value' ? ask : rule.basis === 'deposits' ? askDepCum : y0.askDep));
+      const rule = R.wrapperCap(year, f27), cap = rule.cap * (married && R.id === 'dk' ? 2 : 1); // each spouse has an ASK
+      return Math.max(0, cap - (rule.basis === 'value' ? ask : rule.basis === 'deposits' ? askDepCum : y0.askDep));
     };
     let askRoom = room(), askTaxPaid = 0;
     // income by country of residence, for taxing a year split by a move
-    interface Bucket { m: number; sal: number; own: number; emp: number; penPay: number; alder: number; statePen: number; rental: number; gain: number }
+    interface Bucket { m: number; sal: number; own: number; emp: number; penPay: number; alder: number; statePen: number; rental: number; gain: number; pSal: number; pOwn: number; pEmp: number; pPay: number; pState: number }
     const buckets = new Map<TaxSystemId, Bucket>();
-    const bucket = (id: TaxSystemId) => { let b = buckets.get(id); if (!b) { b = { m: 0, sal: 0, own: 0, emp: 0, penPay: 0, alder: 0, statePen: 0, rental: 0, gain: 0 }; buckets.set(id, b); } return b; };
+    const bucket = (id: TaxSystemId) => { let b = buckets.get(id); if (!b) { b = { m: 0, sal: 0, own: 0, emp: 0, penPay: 0, alder: 0, statePen: 0, rental: 0, gain: 0, pSal: 0, pOwn: 0, pEmp: 0, pPay: 0, pState: 0 }; buckets.set(id, b); } return b; };
     let cb = bucket(R.id);
 
     const putInvest = (amt: number) => {
@@ -308,6 +324,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         s.mortPay = annuity(s.mort, s.rate, Math.max(1, s.mLeft - s.ioLeft));
       });
       if (day === payoutDay) setPayout(day);
+      if (day === pPayoutDay) setPayoutP(day);
     };
 
     for (let m = 1; m <= 12; m++) {
@@ -369,12 +386,19 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         housingFixed += rentPaid;
         // withholding: this year's tax if this piece's income ran all year (last year's capital income)
         const est = estimate(R, cashSalary, own + emp, own, year, penPay, statePen, lastNki + saleGain, rentalSurplus, f, alder);
+        // the partner: own income, taxed on its own (capital income and rent are counted as yours)
+        const pSal = P && a < pRetireDay ? pSalaryR : 0, pOwn = pSal * I.partnerPensionOwn, pEmp = pSal * I.partnerPensionEmployer;
+        const pPay = P && a >= pPayoutDay ? pPayR : 0, pState = P && a >= pStateDay ? pStateR : 0;
+        const pEst = P ? estimateP(R, pSal - pOwn, pOwn + pEmp, pOwn, year, pPay, pState, 0, 0, f, 0) : 0;
+        const pDep = (pOwn + pEmp) * R.pensionDepositFactor();
 
         const q = fm / 12;
         cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penPay * q; cb.alder += alder * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
+        cb.pSal += pSal * q; cb.pOwn += pOwn * q; cb.pEmp += pEmp * q; cb.pPay += pPay * q; cb.pState += pState * q;
+        pSalT += pSal * q; pOwnT += pOwn * q; pEmpT += pEmp * q; pPayT += pPay * q; pStateT += pState * q; pDepT += pDep * q;
         salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFree * q; statePenT += statePen * q;
         livingT += living * q; kidCostT += kidCost * q; benefitT += benefit * q; rentPaidT += rentPaid * q; housingFixedT += housingFixed * q; propTaxT += propTax * q;
-        rentalT += rentalIncome * q; rentalSurplusT += rentalSurplus * q; withheld += est * q;
+        rentalT += rentalIncome * q; rentalSurplusT += rentalSurplus * q; withheld += (est + pEst) * q;
         for (let i = 0; i < homes.length; i++) {
           const s = homes[i];
           if (!s.owned) continue;
@@ -384,10 +408,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
 
         const z = shocks ? shocks() : null;
         const re = ret(eqRate, z ? z[0] : null, fm), rp = ret(penRate, z ? z[1] : null, fm);
-        ask *= 1 + re; depot *= 1 + re; pen *= 1 + rp; pL *= 1 + rp; pA *= 1 + rp;
+        ask *= 1 + re; depot *= 1 + re; pen *= 1 + rp; pL *= 1 + rp; pA *= 1 + rp; pen2 *= 1 + rp;
         if (cash > 0) { const ci = cash * I.cashRate / 12 * fm; cash += ci; cashInterest += ci; }
-        cash += (cashSalary + penPay + penFree + statePen + benefit - est) / 12 * fm - living / 12 * fm - housingFixed / 12 * fm + rentalIncome / 12 * fm;
+        cash += (cashSalary + penPay + penFree + statePen + benefit - est + pSal - pOwn + pPay + pState - pEst) / 12 * fm - living / 12 * fm - housingFixed / 12 * fm + rentalIncome / 12 * fm;
         pen += penDeposit / 12 * fm - (penPay + penFree) / 12 * fm;
+        pen2 = Math.max(0, pen2 + (pDep - pPay) / 12 * fm);
         const dF = R.pensionDepositFactor();
         pL = Math.max(0, pL + (toLife * dF - (a >= payoutDay ? penLifeR : 0)) / 12 * fm);
         pA = Math.max(0, pA + (alder * dF - penFree) / 12 * fm);
@@ -435,12 +460,15 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const mode = R.freeAccountMode === 'choice' ? I.depotMode : R.freeAccountMode;
     const shareGain = mode === 'lager' ? depot - y0.depot - y0.depotDep : realisedGain;
     const sNet = shareGain - depotLoss; depotLoss = Math.max(0, -sNet);
-    const shareTax = R.shareIncomeTax(sNet, f);
+    const shareTax = R.shareIncomeTax(sNet, married && R.id === 'dk' ? 2 * f : f); // spouses share a doubled threshold
     if (mode === 'lager') depotBasis = depot; // taxed up to its value
     const pNet = (pen - y0.pen - penDepT + penPayT) - palLoss; palLoss = Math.max(0, -pNet);
     const palTax = R.pensionReturnTax(pNet);
     if (pen > 0) { const keep = Math.max(0, 1 - palTax / pen); pL *= keep; pA *= keep; }
     pen -= palTax;
+    const pNet2 = (pen2 - y0p - pDepT + pPayT) - palLoss2; palLoss2 = Math.max(0, -pNet2);
+    const palTax2 = P ? R.pensionReturnTax(pNet2) : 0;
+    pen2 = Math.max(0, pen2 - palTax2);
     const nki = cashInterest - interestPaid; // recurring part; a sale gain is one-off
     // A short first year is taxed as if its income ran all year, then cut to the months covered
     // (the rest of the year's income came before the plan). A sale gain is added on top in full.
@@ -449,6 +477,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     // if it ran all year, then cut to its months (as a short first year is). Capital income is shared
     // by months; a sale gain goes to the country you lived in on the day of the sale.
     const act: IncomeTaxResult = { total: 0, am: 0, kommune: 0, state: 0, pi: 0 };
+    let pTax = 0;
     for (const [id, b] of buckets) {
       const k = Math.min(1, b.m / 12);
       if (k <= 0) continue;
@@ -462,6 +491,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         r = { total: sc('total'), am: sc('am'), kommune: sc('kommune'), state: sc('state'), pi: sc('pi') };
       }
       act.total += r.total; act.am += r.am; act.kommune += r.kommune; act.state += r.state; act.pi += r.pi;
+      if (P && b.pSal + b.pPay + b.pState > 0) {
+        const pc = { salary: (b.pSal - b.pOwn) / k, pensionContrib: (b.pOwn + b.pEmp) / k, pensionOwn: b.pOwn / k, year, pensionPay: b.pPay / k, statePension: b.pState / k, nki: 0, kommune: I.kommune, kirke: I.kirke, f };
+        const t = Tb.incomeTax(pc);
+        pTax += t.total * k; act.total += t.total * k; act.am += t.am * k; act.kommune += t.kommune * k; act.state += t.state * k;
+      }
     }
     cash -= shareTax + (act.total - withheld); lastNki = cover > 0 ? nki / cover : 0;
     if (cash < 0) cash += takeInvest(-cash);
@@ -479,12 +513,13 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const debt = mort + bank, equity = home - debt;
     years.push({
       year, age, working: yearStart < retireDay, country: R.id, months, priceIndex: pi, deflator,
-      gross: salaryT + empT, salary: salaryT, pensionContrib: ownT + empT, penPay: penPayT, penPayFree: penFreeT, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT,
-      incomeTax: act.total, am: act.am, shareTax, askTax, palTax, propTax: propTaxT,
+      gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT, penPayFree: penFreeT,
+      partnerSalary: pSalT, partnerTax: pTax, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT,
+      incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2, propTax: propTaxT,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
-      cash, ask, depot, pension: pen, home, mortgage: mort, bankLoan: bank, debt, equity,
-      netWorth: cash + ask + depot + pen + equity, liquid: cash + ask + depot, homes: hy,
+      cash, ask, depot, pension: pen + pen2, home, mortgage: mort, bankLoan: bank, debt, equity,
+      netWorth: cash + ask + depot + pen + pen2 + equity, liquid: cash + ask + depot, homes: hy,
     });
   }
   events.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
