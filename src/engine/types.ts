@@ -331,6 +331,8 @@ export interface YearRow {
   incomeTax: number; am: number; shareTax: number; askTax: number; palTax: number; propTax: number;
   /** Wealth tax where you live on 31 December (Spain: Impuesto sobre el Patrimonio and the solidarity tax), paid from cash. */
   wealthTax: number;
+  /** Of incomeTax: Denmark's tax on Danish pensions while you live in Spain (no treaty; Spain credits it). */
+  dkSourceTax: number;
   /** Rent + all owned homes' running costs, property taxes, interest, bidrag and repayments. */
   housing: number; interestPaid: number; principalPaid: number; rentPaid: number;
   /** Rent received from let homes. */

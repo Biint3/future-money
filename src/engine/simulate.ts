@@ -3,6 +3,7 @@ import { ageOn, birthday, dayFrom, dayOf, daysInMonth, isoOf, ymd, yearsBetween 
 import { DEFAULTS, HOME_DEFAULTS } from './defaults';
 import { getTaxSystem } from './tax';
 import { DK_2026 } from './tax/dk/rates-2026';
+import { dkNonResidentPensionTax } from './tax/dk';
 import { careerSegments, residence } from './career';
 import { NO_DEFERRAL, deferOnLeaving, defers, repayOnSale, type ExitDeferral } from './tax/dk/exitDeferral';
 
@@ -165,7 +166,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   let pA = Math.min(Math.max(0, I.alderNow ?? 0), pen - pS), pL = I.pensionPayout === 'life' ? pen - pS - pA : 0;
   // contributions still in the tax-free pots (today's balances count as contributions), for a payout taxed on its growth
   let cS = pS, cA = pA;
-  let depotBasis = I.depot, askDepCum = I.ask;
+  // depotBasis: the cost the tax counts (Denmark's lager tax and exit tax step it up to the value); depotCost: what
+  // was paid, which a country taxing gains when sold counts after you move there (Spain: art. 35 LIRPF, no step-up)
+  let depotBasis = I.depot, depotCost = I.depot, askDepCum = I.ask;
   let askLoss = 0, depotLoss = 0, palLoss = 0, loss53 = 0;
   // Denmark's deferred exit tax on shares, after a move abroad (henstand)
   let exitD: ExitDeferral = NO_DEFERRAL;
@@ -289,22 +292,22 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     };
     let askRoom = room(), askTaxPaid = 0;
     // income by country of residence, for taxing a year split by a move
-    interface Bucket { m: number; sal: number; own: number; emp: number; penPay: number; penGain: number; alder: number; statePen: number; rental: number; gain: number; pSal: number; pOwn: number; pEmp: number; pPay: number; pState: number }
+    interface Bucket { m: number; sal: number; own: number; emp: number; penPay: number; penGain: number; dkSrc: number; alder: number; statePen: number; rental: number; gain: number; pSal: number; pOwn: number; pEmp: number; pPay: number; pState: number }
     const buckets = new Map<TaxSystemId, Bucket>();
-    const bucket = (id: TaxSystemId) => { let b = buckets.get(id); if (!b) { b = { m: 0, sal: 0, own: 0, emp: 0, penPay: 0, penGain: 0, alder: 0, statePen: 0, rental: 0, gain: 0, pSal: 0, pOwn: 0, pEmp: 0, pPay: 0, pState: 0 }; buckets.set(id, b); } return b; };
+    const bucket = (id: TaxSystemId) => { let b = buckets.get(id); if (!b) { b = { m: 0, sal: 0, own: 0, emp: 0, penPay: 0, penGain: 0, dkSrc: 0, alder: 0, statePen: 0, rental: 0, gain: 0, pSal: 0, pOwn: 0, pEmp: 0, pPay: 0, pState: 0 }; buckets.set(id, b); } return b; };
     let cb = bucket(R.id);
 
     const putInvest = (amt: number) => {
       if (amt <= 0) return;
       const a = Math.min(amt, askRoom); askRoom -= a; ask += a; y0.askDep += a; askDepCum += a;
-      depot += amt - a; depotBasis += amt - a; y0.depotDep += amt - a; investedYear += amt;
+      depot += amt - a; depotBasis += amt - a; depotCost += amt - a; y0.depotDep += amt - a; investedYear += amt;
     };
     const takeInvest = (need: number) => { // sell free account first, then ASK
       let got = 0;
       if (depot > 0) {
         const s = Math.min(need, depot);
         // gains are tracked either way; they are taxed when sold only where the free account is taxed so
-        realisedGain += s * (1 - depotBasis / depot); depotBasis -= s * depotBasis / depot;
+        realisedGain += s * (1 - depotBasis / depot); depotBasis -= s * depotBasis / depot; depotCost -= s * depotCost / depot;
         // selling shares you left Denmark with repays the deferred exit tax on them
         if (exitD.balance > 0) { const r = repayOnSale(exitD, s, depot); exitD = r.next; cash -= r.repay; exitTaxYear += r.repay; }
         depot -= s; y0.depotDep -= s; got += s;
@@ -323,7 +326,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         if (R.wrapper && ask > 0) {
           const tax = R.wrapperTax(ask - y0.ask - y0.askDep - askLoss);
           ask -= tax; askTaxPaid += tax; closeTax = tax;
-          depot += ask; depotBasis += ask; y0.depotDep += ask;
+          depot += ask; depotBasis += ask; depotCost += askDepCum; y0.depotDep += ask;
           ask = 0; y0.ask = 0; y0.askDep = 0; askDepCum = 0; askLoss = 0;
         }
         // Denmark: leaving with shares worth 100.000 kr or more, their unrealised gains are taxed as if sold,
@@ -337,6 +340,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           if (defers(I)) { deferred = exitTax; exitD = deferOnLeaving(exitD, exitTax, gain, depot); } else { cash -= exitTax; exitTaxYear += exitTax; }
           depotBasis = depot; y0.depot = depot; y0.depotDep = 0; depotLoss = Math.max(0, -gain);
         }
+        // a country that taxes gains when sold counts them from what you paid, not from Denmark's taxed values
+        if (to.freeAccountMode === 'realisation') depotBasis = Math.min(depot, depotCost);
         ri++; R = to; cb = bucket(R.id); askRoom = room();
         events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name.replace(/ \(.*\)$/, ''), from, amounts: { askTax: closeTax, exitTax, deferred, shares, gain: exitGain, limit } });
       }
@@ -459,7 +464,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const pDep = (pOwn + pEmp) * R.pensionDepositFactor();
 
         const q = fm / 12;
-        cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penTaxable * q; cb.penGain += penGain * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
+        cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penTaxable * q; cb.penGain += penGain * q;
+        // Danish pensions Denmark also taxes while you live in Spain (no treaty): ratepension, livrente, folkepension
+        if (R.id === 'es' && T.id === 'dk') cb.dkSrc += (penPay + statePen) * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
         cb.pSal += pSal * q; cb.pOwn += pOwn * q; cb.pEmp += pEmp * q; cb.pPay += pPay * q; cb.pState += pState * q;
         pSalT += pSal * q; pOwnT += pOwn * q; pEmpT += pEmp * q; pPayT += pPay * q; pStateT += pState * q; pDepT += pDep * q;
         salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFreeHere * q; statePenT += statePen * q;
@@ -565,13 +572,13 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     // if it ran all year, then cut to its months (as a short first year is). Capital income is shared
     // by months; a sale gain goes to the country you lived in on the day of the sale.
     const act: IncomeTaxResult = { total: 0, am: 0, kommune: 0, state: 0, pi: 0 };
-    let pTax = 0, capBase = 0, capTax = 0, taxRoom: SavingsRoom | undefined;
+    let pTax = 0, capBase = 0, capTax = 0, dkSourceTax = 0, taxRoom: SavingsRoom | undefined;
     const ageEnd = ageOn(birth, dayFrom(year, 12, 31));
     for (const [id, b] of buckets) {
       const k = Math.min(1, b.m / 12);
       if (k <= 0) continue;
       const Tb = sys(id), nkiB = months > 0 ? nki * b.m / months : 0;
-      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionOwn: b.own / kk, pensionTaxed: b.alder / kk, year, pensionPay: b.penPay / kk, pensionGain: b.penGain / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, age: ageEnd, interest: (months > 0 ? cashInterest * b.m / months : 0) / kk, kommune: I.kommune, kirke: I.kirke, f });
+      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionOwn: b.own / kk, pensionTaxed: b.alder / kk, year, pensionPay: b.penPay / kk, pensionGain: b.penGain / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, age: ageEnd, interest: (months > 0 ? cashInterest * b.m / months : 0) / kk, foreignTax: b.dkSrc > 0 ? { tax: dkNonResidentPensionTax(b.dkSrc / kk, f, year), income: b.dkSrc / kk } : undefined, kommune: I.kommune, kirke: I.kirke, f });
       let r: IncomeTaxResult, full: IncomeTaxResult;
       if (k >= 1 - 1e-9) r = full = Tb.incomeTax(ctx(1, b.gain));
       else {
@@ -580,6 +587,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const sc = (x: 'total' | 'am' | 'kommune' | 'state' | 'pi' | 'capBase' | 'capTax') => (base[x] ?? 0) * k + ((withGain[x] ?? 0) - (base[x] ?? 0));
         r = { total: sc('total'), am: sc('am'), kommune: sc('kommune'), state: sc('state'), pi: sc('pi'), capBase: sc('capBase'), capTax: sc('capTax') };
       }
+      // Denmark's own tax on those pensions (Spain has credited it above, up to its average rate)
+      const dkSrcTax = b.dkSrc > 0 ? dkNonResidentPensionTax(b.dkSrc / k, f, year) * k : 0;
+      r.total += dkSrcTax; r.state += dkSrcTax; dkSourceTax += dkSrcTax;
       act.total += r.total; act.am += r.am; act.kommune += r.kommune; act.state += r.state; act.pi += r.pi;
       if (id === R.id) { capBase = r.capBase ?? 0; capTax = r.capTax ?? 0; taxRoom = full.savings; }
       if (P && b.pSal + b.pPay + b.pState > 0) {
@@ -626,7 +636,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       year, age, working: yearStart < retireDay, spendLevel: retiredYear ? guard : 1, country: R.id, months, priceIndex: pi, deflator,
       gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT, penPayFree: penFreeT, pension53: pS, pension53Return: nki53,
       partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, exitDeferred: exitD.balance, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT,
-      incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2, propTax: propTaxT, wealthTax,
+      incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2, propTax: propTaxT, wealthTax, dkSourceTax,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
       cash, ask, depot, pension: pen + pen2, home, mortgage: mort, bankLoan: bank, debt, equity,

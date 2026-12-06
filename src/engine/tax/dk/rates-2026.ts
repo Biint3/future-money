@@ -11,6 +11,8 @@ export const DK_2026 = {
   top: 0.075,               // new topskat from 2026
   toptop: 0.05,             // top-topskat
   personfradrag: 54100,
+  /** Limited tax liability: a tax in place of kommuneskat at the national average rate rounded down (PSL § 8 c), no kirkeskat. */
+  nonResidentKommune: 0.25,
   mellemGr: 641200,         // after AM-bidrag
   topGr: 777900,
   toptopGr: 2592700,

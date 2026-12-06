@@ -62,3 +62,15 @@ export const DK: TaxSystem = {
     return R.tinglysSkoede[0] + R.tinglysSkoede[1] * price + (loan > 0 ? R.tinglysPant[0] + R.tinglysPant[1] * loan : 0);
   },
 };
+
+/**
+ * Danish tax on Danish pensions paid to someone living abroad without a tax treaty (Spain): ratepension,
+ * livrente and folkepension are taxed under limited tax liability (KSL § 2, stk. 1, nr. 9 and 11) with the
+ * personfradrag, bundskat, mellem-/topskat and, in place of kommuneskat, 25% (PSL § 8 c); no AM-bidrag, no
+ * kirkeskat. Aldersopsparing and § 53 A payouts are outside it.
+ */
+export function dkNonResidentPensionTax(pension: number, f: number, year?: number): number {
+  if (pension <= 0) return 0;
+  return DK.incomeTax({ salary: 0, pensionContrib: 0, pensionPay: pension, statePension: 0, nki: 0, kommune: R.nonResidentKommune, kirke: 0, f, year }).total;
+}
+
