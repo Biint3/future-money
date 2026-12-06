@@ -100,4 +100,5 @@ file is the checklist for keeping them current. Last full review: **2026-12-06**
 | M1 | Returns, volatility, inflation, home price growth and their correlations are inputs (lognormal monthly draws in Monte Carlo) | Choice | `montecarlo.ts`, `defaults.ts` |
 | M2 | Monthly steps split on events, flows prorated by days, taxes settled each 31 December | Choice | `simulate.ts` |
 | M3 | Spare cash above 1,5 × the buffer is invested, also in retirement (option `sweep`) | Choice | `simulate.ts` |
+| M3b | Retired, the cash buffer is kept: investments are sold each month to refill it (free account first, then ASK). While working, pay refills it | Choice | `simulate.ts` |
 | M4 | Interest rates fixed except variable mortgages' resets | Choice | `simulate.ts` |
