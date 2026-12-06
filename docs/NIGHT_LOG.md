@@ -53,3 +53,4 @@ Order:
 - 04:44 Event panel: "Edit this" jumps to the input behind the event (home date, career card, age field, child), and previous / next event buttons keep focus for keyboard use.
 - 08:19 Headline is now the plan's milestones (1 M€ at, financially independent at, could stop working at); the 1 M€ age is back as a KPI with its age in good and bad markets.
 - 08:50 Scenarios step 1: scenarios kept as changes to the baseline, today's facts shared, saved with the plan (browser, account, export) and covered by Undo; no UI yet.
+- 09:20 Events move on the chart: drag the handle under an event line (dates snap to the 1st of a month, ages to a birthday; a break moves whole, or by its start and end when zoomed in); Move buttons in the event panel do the same from the keyboard.

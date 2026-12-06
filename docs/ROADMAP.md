@@ -57,6 +57,7 @@
 - ✅ **Guardrails** (Spending: "In retirement, when markets fall"): in simulated markets where the ASK and free account fall more than 20% below the median path, retirement living costs are cut by 10% a year down to a floor (80% by default), and go back up once they are within 10%. The range of outcomes says how often and how deep; the median path is unchanged (`spendRule`, `tests/guardrails.test.ts`).
 - ✅ With one event open, the plan without it is drawn on the net worth chart as the dashed line (in place of a compared saved plan while the panel is open).
 - ✅ The event panel has "Edit this" (jumps to the home date, career card or age field behind the event) and previous / next event buttons.
+- ✅ **Move events on the chart**: drag the handle at the foot of an event line to move it: purchases, sales, refinancing, job changes, moves, planned children (to the 1st of a month) and retirement, pension, state pension and a partner's retirement (to the nearest birthday). A break moves whole, or by its start and end once zoomed in far enough; the job you go back to moves with its end. A guide line and label show where it lands; one Undo step per move. The event panel has the same moves as buttons (by month or year; a break's length by month) for keyboard and touch (`src/ui/eventMove.ts`, `src/ui/charts/eventDrag.ts`).
 - Open: deferral of the exit tax.
 
 ## v5: scenarios (2026-12-06, in progress)

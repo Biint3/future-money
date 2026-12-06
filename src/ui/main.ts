@@ -15,6 +15,8 @@ import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, fieldError, wrapperShort } from 
 import { renderSummary, setHeadline, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
 import { circled, eventText, lineEvents, netWorthKeys, renderNetWorth } from './charts/netWorth';
+import { redrawGrips, setEventGrips } from './charts/eventDrag';
+import { edgeDay, moveEdges, moveEvent, movesByAge, nudgeEvent, type Edge, type Moved } from './eventMove';
 import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
 import { fanCaption, fanKeys, renderFan } from './charts/fan';
 import { SK, renderSankey, sankeyYears } from './charts/sankey';
@@ -41,6 +43,7 @@ let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts, c4: echarts.E
 function initCharts(): void {
   c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3')); c4 = echarts.init(byId('chart4')); c5 = echarts.init(byId('chart5')); c6 = echarts.init(byId('chart6')); c7 = echarts.init(byId('chart7')); c8 = echarts.init(byId('chart8')); c9 = echarts.init(byId('chart9'));
   c1.on('datazoom', onChartZoom);
+  c1.on('finished', redrawGrips);
   c1.on('click', (p: { componentType?: string; dataIndex?: number }) => { if (p.componentType === 'markLine' && p.dataIndex !== undefined && lineEvents[p.dataIndex]) openEvents(lineEvents[p.dataIndex]); });
   const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); c5.resize(); c6.resize(); c7.resize(); c8.resize(); c9.resize(); });
   ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'chart7', 'chart8', 'chart9'].forEach(id => ro.observe(byId(id)));
@@ -111,6 +114,8 @@ function update(): void {
   const ms = E.milestones(res, S.real);
   last = { res, ms };
   const key = JSON.stringify(S.inp);
+  // the "Moved" note stays until the inputs change some other way
+  if (movedKey && key !== movedKey) { movedKey = ''; byId('evMoved').hidden = true; }
   if (key !== pendingKey) {
     pendingKey = key;
     if (key !== mcKey) { status('Simulating…'); runner.request(S.inp); }
@@ -120,6 +125,7 @@ function update(): void {
   byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp)) + (cmp ? `<span><i style="background:repeating-linear-gradient(90deg,var(--ink) 0 5px,transparent 5px 8px);height:2px"></i>Compared: ${esc(cmp.name)} (dashed)</span>` : '');
   byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
   renderNetWorth(c1, res, ms, v, wrapperShort(S.inp), cmp);
+  setEventGrips(c1, res, dragHandlers);
   renderCompare(res, saved, v);
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
@@ -262,12 +268,50 @@ function renderEvInfo(): void {
       <tr><th scope="row">Money lasts</th><td>${lasts(info.alt.lastsA)}</td><td>${lasts(info.alt.lastsB)}</td><td>${info.alt.lastsA === info.alt.lastsB ? 'same' : ''}</td></tr></tbody></table></div>` : '';
     const target = editTarget(res.inputs, e);
     const edit = target ? `<button type="button" class="btn small" data-edit="${target}">Edit this</button>` : '';
-    return `<section class="evcard" aria-label="${esc(eventText(e))}"><h3><span class="evnum">${num}</span> ${esc(eventText(e))} <span class="evwhen">${fmtDate(e.date)}, age ${Math.floor(e.age)}</span></h3><ul>${facts}</ul>${alt}${edit ? `<p class="evedit">${edit}</p>` : ''}</section>`;
+    return `<section class="evcard" aria-label="${esc(eventText(e))}"><h3><span class="evnum">${num}</span> ${esc(eventText(e))} <span class="evwhen">${fmtDate(e.date)}, age ${Math.floor(e.age)}</span></h3><ul>${facts}</ul>${alt}${moveRows(res, e, n)}${edit ? `<p class="evedit">${edit}</p>` : ''}</section>`;
   }).join('') + `<div class="evnav">${evs.length === 1 ? (() => {
     const n = res.events.indexOf(evs[0]), N = res.events.length;
     return `<button type="button" class="btn small" data-evstep="${n - 1}"${n === 0 ? ' disabled' : ''}>‹ Previous event</button><button type="button" class="btn small" data-evstep="${n + 1}"${n === N - 1 ? ' disabled' : ''}>Next event ›</button>`;
   })() : ''}<button type="button" class="btn small" id="evClose">Close</button></div>`;
   box.hidden = false;
+}
+// ---- moving events: drag a handle on the chart, or the Move buttons in the event panel ----
+/** Applies a move: one Undo step, and a note saying where the event went. */
+function applyMove(e: E.PlanEvent, m: Moved): void {
+  pushHistory(`moving ${eventText(e)}`);
+  S.inp = inputsFrom(m.inputs);
+  save(); fillFields(); update();
+  const note = byId('evMoved');
+  note.textContent = `Moved: ${m.text}. Undo brings it back.`;
+  note.hidden = false;
+  movedKey = JSON.stringify(S.inp);
+}
+let movedKey = '';
+const dragHandlers = {
+  preview: (k: number, edge: Edge, iso: string) => {
+    const e = last?.res.events[k], m = e ? moveEvent(last!.res.inputs, e, edge, E.dayOf(iso)) : null;
+    return m ? { days: m.days, text: m.text } : null;
+  },
+  commit: (k: number, edge: Edge, iso: string) => {
+    const e = last?.res.events[k], m = e ? moveEvent(last!.res.inputs, e, edge, E.dayOf(iso)) : null;
+    if (e && m && m.day !== edgeDay(last!.res.inputs, e, edge)) applyMove(e, m);
+  },
+  open: (k: number) => openEvents([k], evButton(String(k))),
+};
+/** The Move buttons of an event: by months and years, or years for an age; a break moves whole or changes length. */
+function moveRows(res: E.RunResult, e: E.PlanEvent, k: number): string {
+  const edges = moveEdges(res.inputs, e);
+  if (!edges.length) return '';
+  const btn = (edge: Edge, months: number, text: string, label: string) => {
+    const m = nudgeEvent(res.inputs, e, edge, months), off = !m || m.day === edgeDay(res.inputs, e, edge);
+    return `<button type="button" class="btn small" data-nudge="${k}|${edge}|${months}" aria-label="${esc(label)}"${off ? ' disabled' : ''}>${text}</button>`;
+  };
+  const what = eventText(e);
+  const row = (edge: Edge, title: string) => `<div class="evmove" role="group" aria-label="${esc(title)}"><span>${title}</span>`
+    + (movesByAge(e) ? btn(edge, -12, '‹ 1 year earlier', `${what} 1 year earlier`) + btn(edge, 12, '1 year later ›', `${what} 1 year later`)
+      : btn(edge, -12, '‹ 1 year', `${what} 1 year earlier`) + btn(edge, -1, '‹ 1 month', `${what} 1 month earlier`) + btn(edge, 1, '1 month ›', `${what} 1 month later`) + btn(edge, 12, '1 year ›', `${what} 1 year later`)) + '</div>';
+  if (e.kind === 'break') return row('span', 'Move the break') + `<div class="evmove" role="group" aria-label="Length of the break"><span>Length</span>${btn('to', -1, '1 month shorter', `${what} 1 month shorter`)}${btn('to', 1, '1 month longer', `${what} 1 month longer`)}</div>`;
+  return row('at', 'Move');
 }
 function openEvents(ks: number[], from: HTMLElement | null = null): void {
   if (!last) return;
@@ -297,6 +341,16 @@ byId('evInfo').addEventListener('click', e => {
     const [a, b] = [...byId('evInfo').querySelectorAll<HTMLButtonElement>('[data-evstep]')];
     const want = fwd ? b : a, other = fwd ? a : b;
     (want && !want.disabled ? want : other)?.focus();
+    return;
+  }
+  const nb = t.closest<HTMLButtonElement>('[data-nudge]');
+  if (nb && last) {
+    const [k, edge, months] = nb.dataset.nudge!.split('|'), e = last.res.events[+k];
+    const m = e ? nudgeEvent(last.res.inputs, e, edge as Edge, +months) : null;
+    if (e && m) applyMove(e, m);
+    // the panel is redrawn: keep focus on the same button (the event's number may have changed)
+    const again = [...byId('evInfo').querySelectorAll<HTMLButtonElement>('[data-nudge]')].find(b => b.dataset.nudge!.endsWith(`|${edge}|${months}`));
+    (again && !again.disabled ? again : byId('evInfo').querySelector<HTMLButtonElement>('[data-nudge]:not([disabled])'))?.focus();
     return;
   }
   const ed = t.closest<HTMLElement>('[data-edit]');
