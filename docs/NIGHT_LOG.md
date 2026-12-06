@@ -44,3 +44,4 @@ Order:
 - 01:25 Housing: each home's value range across the simulated markets (McSummary.homes), as a sentence in the housing card.
 - 01:40 Couples: a partner's salary, pension and taxes (own tax calculation), married in Denmark doubles the aktieindkomst threshold and the ASK cap.
 - 01:55 Design review of the new parts applied: phone import dialog and compare table, pension select wording, aldersopsparing limit warning, children list order and dates, 44px touch targets, European axis labels (1,5 M), stacked milestone labels, tornado step sizes, insight wording, rent-only Sankey, CSV unit once.
+- (day) v4: clickable timeline events with their consequences, Danish exit tax on moving abroad, earliest age to stop working and live from investments.

@@ -49,3 +49,9 @@
 - ✅ Done (2026-12-06): **Children**: dates of birth (planned ones too), a monthly cost per child to 18 (in living costs, not scaled down in retirement) and, in Denmark, børne- og ungeydelse by age band with the income cut, all, half or none. Tests in `tests/children.test.ts`.
 - Export: ✅ CSV of the yearly table (2026-12-06, `src/ui/csv.ts`; Table tab). Still open: PNG of charts, PDF summary (printing from the browser works outside Claude).
 - Installable PWA with offline support.
+
+## v4: events and stopping work (2026-12-06)
+- ✅ **Clickable events**: purchases, sales, refinancing, moves, job changes, breaks, retirement, pension and state pension starts, children and a partner stopping work are numbered on the net worth chart and listed under it. Clicking a line or an item explains what the event does that day and compares the plan with a re-run without it (`src/ui/eventInfo.ts`).
+- ✅ **Exit tax** on moving from Denmark (shares worth 100.000 kr or more): recorded on the move and in the year's share tax.
+- ✅ **Stop working early**: the earliest age the money carries you to the end in median markets, with a button to use it (`src/ui/stopWork.ts`); the retirement event shows how withdrawals, pensions and state pension pay for living after you stop.
+- Open: deferral of the exit tax; a withdrawal rule other than "sell what you need" (e.g. a fixed share of investments a year).

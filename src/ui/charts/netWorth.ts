@@ -31,22 +31,30 @@ export const eventText = (e: PlanEvent) =>
  * Dashed lines for retirement, purchases, sales, job changes and moves, numbered ①②… in date order
  * (events in the same month share a line), with a key line listing them under the legend.
  */
-export function eventLines(res: RunResult): { lines: { xAxis: number; label: { formatter: string } }[]; key: string } {
-  const at = new Map<number, string[]>();
-  for (const e of res.events) {
-    if (e.kind === 'break') continue; // breaks are shaded bands
+export function eventLines(res: RunResult): { lines: { xAxis: number; label: { formatter: string } }[]; key: string; groups: number[][] } {
+  const at = new Map<number, number[]>();
+  res.events.forEach((e, k) => {
     const i = pointAt(res.points, e.date);
-    at.set(i, [...(at.get(i) ?? []), `${eventText(e)} ${fmtDate(e.date)}`]);
-  }
-  const groups = [...at].sort((a, b) => a[0] - b[0]);
-  let n = 0;
-  const key: string[] = [];
-  const lines = groups.map(([i, texts]) => {
-    const nums = texts.map(t => { n++; key.push(`<b>${circled(n)}</b> ${esc(t)}`); return circled(n); });
-    return { xAxis: i, label: { formatter: nums.join('') } };
+    at.set(i, [...(at.get(i) ?? []), k]);
   });
-  return { lines, key: key.join('\u2002·\u2002') };
+  const sorted = [...at].sort((a, b) => a[0] - b[0]);
+  let n = 0;
+  const key: string[] = [], lines: { xAxis: number; label: { formatter: string } }[] = [], groups: number[][] = [];
+  for (const [i, ks] of sorted) {
+    const nums = ks.map(k => {
+      const e = res.events[k]; n++;
+      key.push(`<button type="button" class="evbtn" data-ev="${k}" aria-label="What ${esc(eventText(e))} on ${fmtDate(e.date)} does"><b>${circled(n)}</b> ${esc(eventText(e))} ${fmtDate(e.date)}</button>`);
+      return circled(n);
+    });
+    // breaks are shaded bands: numbered in the key, no line of their own
+    const shown = ks.filter(k => res.events[k].kind !== 'break');
+    if (shown.length) { lines.push({ xAxis: i, label: { formatter: nums.filter((_, j) => res.events[ks[j]].kind !== 'break').join('') } }); groups.push(shown); }
+  }
+  return { lines, key: key.join(''), groups };
 }
+
+/** The events behind each dashed line of the last net worth chart drawn, for clicks on a line. */
+export let lineEvents: number[][] = [];
 
 /** Shaded bands for breaks without salary, from the first day to the return to work. */
 function breakAreas(res: RunResult): [{ xAxis: number; name: string }, { xAxis: number }][] {
@@ -85,7 +93,8 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
   const cmpAt = new Map((cmp?.res.points ?? []).map(q => [q.date, q]));
   const ev = eventLines(res);
   const key = document.getElementById('ev1');
-  if (key) { key.innerHTML = ev.key; key.hidden = !ev.key; }
+  if (key) { key.innerHTML = ev.key ? `<span class="evhint">Events, click one to see what it does:</span>${ev.key}` : ''; key.hidden = !ev.key; }
+  lineEvents = ev.groups;
   const years = P.map(pointYear), span = zoomSpan(years);
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
@@ -114,7 +123,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
       {
         name: 'Total', type: 'line', symbol: 'none', lineStyle: { width: 2.5, color: C.ink }, itemStyle: { color: C.ink }, data: total,
         markPoint: { symbol: 'circle', symbolSize: 10, itemStyle: { color: C.route, borderColor: C.bg, borderWidth: 2 }, label: { position: 'top', distance: 8, color: C.ink, fontSize: 12, backgroundColor: C.panel, borderColor: C.rule, borderWidth: 1, borderRadius: 4, padding: [2, 5], formatter: (q: { name: string }) => q.name }, data: mkData },
-        markLine: { symbol: 'none', silent: true, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.ink, fontSize: 14, position: 'end', rotate: 0, distance: 4 }, data: ev.lines },
+        markLine: { symbol: 'none', silent: false, emphasis: { lineStyle: { color: C.ink, width: 2 } }, lineStyle: { color: C.mute, type: 'dashed' }, label: { color: C.ink, fontSize: 14, position: 'end', rotate: 0, distance: 4 }, data: ev.lines },
         markArea: { silent: true, itemStyle: { color: C.mute, opacity: 0.12 }, label: { color: C.mute, fontSize: 12, position: 'insideTop', distance: 6 }, data: breakAreas(res) },
       },
       ...(cmp ? [{

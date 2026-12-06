@@ -45,6 +45,15 @@ dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
 @media(max-width:560px){.cmptab{font-size:13px;width:100%}.cmptab th,.cmptab td{padding:4px 4px}.cmptab td:first-child{white-space:normal}}
 #f_pensionPayout{grid-column:1/-1}
 .f:has(#f_pensionPayout){grid-template-columns:minmax(0,1fr)}
+.evhint{display:block;margin-bottom:2px}
+.evbtn{font:inherit;font-size:13px;color:var(--mute);background:none;border:1px solid transparent;border-radius:6px;padding:4px 6px;margin:0 2px 2px 0;cursor:pointer;min-height:32px;text-align:left}
+.evbtn:hover{border-color:var(--rule);color:var(--ink)}
+@media(pointer:coarse){.evbtn{min-height:44px}}
+.evinfo{border:1px solid var(--rule);border-radius:10px;background:var(--panel);padding:12px 14px;margin:4px 0 12px}
+.evcard+.evcard{border-top:1px solid var(--rule);margin-top:10px;padding-top:10px}
+.evcard h3{font-size:16px;margin:0 0 6px}.evwhen{font-weight:400;color:var(--mute);font-size:14px}.evnum{font-weight:700}
+.evcard ul{margin:0 0 8px;padding-left:20px;font-size:15px}.evcard li{margin:3px 0}
+.evcmp{margin:6px 0 2px;font-size:14px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -212,7 +221,8 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <p class="cap" id="c1cap">Stacked by where the money sits. Home equity is value minus mortgage and bank loan.</p>
     <div class="zoombar" id="zoombar" role="group" aria-label="Years to show in the charts"></div>
     <div class="keys" id="keys1"></div>
-    <p class="evkey" id="ev1" hidden></p>
+    <div class="evkey" id="ev1" hidden></div>
+    <div class="evinfo" id="evInfo" aria-live="polite" hidden></div>
     <div class="fig"><div id="chart1" role="img" aria-label="Stacked area chart of net worth by account and age"></div></div>
     <label class="cmpsel" id="cmpPick" hidden>Compare with a saved plan <select id="cmpSel"></select></label>
     <div id="cmpTable"></div>

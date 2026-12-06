@@ -57,7 +57,7 @@ const inUse = <F extends Field>(id: TaxSystemId, f: F, live = false): F => ({ ..
 export const GROUPS: FieldGroup[] = [
   { title: 'Timeline', open: true, note: I => `The plan starts today, ${fmtDate(I.startDate)}: enter balances as of today. It runs to 31 December of the year you reach the last age.`, fields: [
     { key: 'birthDate', label: 'Date of birth', kind: 'date', min: DATE_MIN, max: DATE_MAX },
-    num('retireAge', 'Retirement age', 'int', 16, 110),
+    num('retireAge', 'Stop working (retire) at age', 'int', 16, 110),
     num('endAge', 'Plan to age', 'int', 17, 110),
   ] },
   { title: 'Income & pension', open: true, career: true, fields: [

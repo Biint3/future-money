@@ -64,7 +64,7 @@ describe('dated events', () => {
     expect(r.propTax).toBeCloseTo(evs(2_000_000) / 2, 6); // 4,080 kr: half of 8,160
     expect(r.saleNet).toBe(2_000_000);
     expect(r.cash).toBeCloseTo(1_000_000 - 54_000 - 4080 + 2_000_000, 6);
-    expect(res.events).toEqual([{ date: '2027-07-01', age: 60.5, kind: 'sell', name: 'Home 1' }]);
+    expect(res.events.map(({ amounts: _a, ...e }) => e)).toEqual([{ date: '2027-07-01', age: 60.5, kind: 'sell', name: 'Home 1' }]);
   });
   it('buys on the purchase date at the price grown to that day', () => {
     const home = H({ ownedNow: false, buyDate: '2027-03-16', appreciation: 0.03, downPct: 0.2, mortgagePct: 0.8, mortgageRate: 0.04, bidrag: 0 });

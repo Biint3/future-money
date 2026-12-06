@@ -190,6 +190,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   };
   if (opts.points) snapshot(start, 1);
   if (retireDay > start && retireDay < end) events.push({ date: isoOf(retireDay), age: I.retireAge, kind: 'retire', name: 'Retire' });
+  const inPlan = (d: number) => Number.isFinite(d) && d > start && d < end;
+  if (inPlan(payoutDay) && (I.pension > 0 || I.pensionOwn + I.pensionEmployer > 0)) events.push({ date: isoOf(payoutDay), age: I.payoutAge, kind: 'payout', name: 'Pension payouts start' });
+  if (inPlan(stateDay) && I.statePension > 0) events.push({ date: isoOf(stateDay), age: I.statePensionAge, kind: 'state', name: 'State pension starts' });
+  kids.forEach((k, i) => { if (inPlan(k)) events.push({ date: isoOf(k), age: ageOn(birth, k), kind: 'child', name: `Child ${i + 1}` }); });
+  if (P && inPlan(pRetireDay)) events.push({ date: isoOf(pRetireDay), age: ageOn(birth, pRetireDay), kind: 'partner', name: 'Partner stops working' });
   for (let k = 1; k < segs.length; k++) {
     const sg = segs[k], prev = segs[k - 1], c = I.career[sg.step];
     if (sg.from >= retireDay || sg.from >= end || !c) continue;
@@ -231,6 +236,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const pSalaryR = P ? I.partnerSalary * Math.pow(1 + I.partnerGrowth, g) : 0, pStateR = P ? I.partnerStatePension * 12 * pi : 0;
 
     // totals for the year
+    let exitTaxYear = 0;
     let kidCostT = 0, benefitT = 0, pSalT = 0, pEmpT = 0, pOwnT = 0, pPayT = 0, pStateT = 0, pDepT = 0;
     const y0p = pen2;
     let months = 0, salaryT = 0, ownT = 0, empT = 0, penDepT = 0, penPayT = 0, statePenT = 0, penFreeT = 0, livingT = 0, rentPaidT = 0;
@@ -273,24 +279,36 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       // moving country: the old country's tax-advantaged account is closed into the free account
       if (ri + 1 < res.length && res[ri + 1].from === day) {
         const to = sys(res[ri + 1].id);
+        const from = R.name.replace(/ \(.*\)$/, '');
+        let closeTax = 0, exitTax = 0, exitGain = 0, limit = 0;
         if (R.wrapper && ask > 0) {
           const tax = R.wrapperTax(ask - y0.ask - y0.askDep - askLoss);
-          ask -= tax; askTaxPaid += tax;
+          ask -= tax; askTaxPaid += tax; closeTax = tax;
           depot += ask; depotBasis += ask; y0.depotDep += ask;
           ask = 0; y0.ask = 0; y0.askDep = 0; askDepCum = 0; askLoss = 0;
         }
+        // Denmark: leaving with shares worth 100.000 kr or more, their unrealised gains are taxed as if sold
+        // (paid now; the deferral you can apply for is not modelled)
+        const shares = depot;
+        if (R.id === 'dk' && to.id !== 'dk') limit = DK_2026.exitShareLimit * f;
+        if (R.id === 'dk' && to.id !== 'dk' && depot >= limit) {
+          const gain = depot - depotBasis - depotLoss; exitGain = gain;
+          exitTax = R.shareIncomeTax(Math.max(0, gain), married ? 2 * f : f);
+          cash -= exitTax; exitTaxYear += exitTax;
+          depotBasis = depot; y0.depot = depot; y0.depotDep = 0; depotLoss = Math.max(0, -gain);
+        }
         ri++; R = to; cb = bucket(R.id); askRoom = room();
-        events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name.replace(/ \(.*\)$/, '') });
+        events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name.replace(/ \(.*\)$/, ''), from, amounts: { askTax: closeTax, exitTax, shares, gain: exitGain, limit } });
       }
       homes.forEach((s, i) => {
         const h = s.h;
         if (!s.owned || s.sellDay !== day) return;
-        const net = s.value * (1 - h.sellCostPct);
-        hy[i].saleNet += net - s.mort - s.bank; hy[i].sold = true;
-        saleNet += net - s.mort - s.bank; cash += net - s.mort - s.bank;
+        const net = s.value * (1 - h.sellCostPct), saleCash = net - s.mort - s.bank;
+        hy[i].saleNet += saleCash; hy[i].sold = true;
+        saleNet += saleCash; cash += saleCash;
         const tg = R.taxableSaleGain(h.use, net - s.basis, yearsBetween(Number.isFinite(s.buyDay) ? s.buyDay : start, day)); saleGain += tg; cb.gain += tg;
         Object.assign(s, { owned: false, value: 0, mort: 0, bank: 0, mortPay: 0, bankPay: 0, ioLeft: 0, evs: 0, grund: 0, running: 0, rent: 0 });
-        events.push({ date: isoOf(day), age: ageAt(day), kind: 'sell', name: h.name });
+        events.push({ date: isoOf(day), age: ageAt(day), kind: 'sell', name: h.name, amounts: { net: saleCash, price: net / (1 - h.sellCostPct), gain: tg } });
       });
       homes.forEach((s, i) => {
         const h = s.h;
@@ -306,7 +324,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         s.basis = price + costs;
         purchaseCash += r.purchaseCash; cash -= r.purchaseCash;
         setCosts(s);
-        events.push({ date: isoOf(day), age: ageAt(day), kind: 'buy', name: h.name });
+        events.push({ date: isoOf(day), age: ageAt(day), kind: 'buy', name: h.name, amounts: { price, cashOut: r.purchaseCash, loans: s.mort + s.bank } });
       });
       // realkredit rate changes: a variable rate's reset, or refinancing to a new fixed rate
       homes.forEach(s => {
@@ -317,7 +335,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           s.rate = s.h.refiRate; s.resets.clear();
           const cost = s.h.refiCost * priceAt(day);
           cash -= cost; refiCostYear += cost;
-          events.push({ date: isoOf(day), age: ageAt(day), kind: 'refi', name: s.h.name });
+          events.push({ date: isoOf(day), age: ageAt(day), kind: 'refi', name: s.h.name, amounts: { cost } });
         } else {
           s.rate = rateRand ? Math.max(-0.005, s.h.rateLater + I.rateVol * rateRand()) : s.h.rateLater;
         }
@@ -460,7 +478,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const mode = R.freeAccountMode === 'choice' ? I.depotMode : R.freeAccountMode;
     const shareGain = mode === 'lager' ? depot - y0.depot - y0.depotDep : realisedGain;
     const sNet = shareGain - depotLoss; depotLoss = Math.max(0, -sNet);
-    const shareTax = R.shareIncomeTax(sNet, married && R.id === 'dk' ? 2 * f : f); // spouses share a doubled threshold
+    const shareTax = R.shareIncomeTax(sNet, married && R.id === 'dk' ? 2 * f : f) + exitTaxYear; // spouses share a doubled threshold; exit tax already paid
     if (mode === 'lager') depotBasis = depot; // taxed up to its value
     const pNet = (pen - y0.pen - penDepT + penPayT) - palLoss; palLoss = Math.max(0, -pNet);
     const palTax = R.pensionReturnTax(pNet);
@@ -497,7 +515,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         pTax += t.total * k; act.total += t.total * k; act.am += t.am * k; act.kommune += t.kommune * k; act.state += t.state * k;
       }
     }
-    cash -= shareTax + (act.total - withheld); lastNki = cover > 0 ? nki / cover : 0;
+    cash -= shareTax - exitTaxYear + (act.total - withheld); lastNki = cover > 0 ? nki / cover : 0;
     if (cash < 0) cash += takeInvest(-cash);
     if (purchaseCash > 0 && cash < 0 && -cash > buyShortfall) { buyShortfall = -cash; buyShortfallYear = year; }
     if (pen < 0) pen = 0;
@@ -514,7 +532,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     years.push({
       year, age, working: yearStart < retireDay, country: R.id, months, priceIndex: pi, deflator,
       gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT, penPayFree: penFreeT,
-      partnerSalary: pSalT, partnerTax: pTax, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT,
+      partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT,
       incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2, propTax: propTaxT,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,

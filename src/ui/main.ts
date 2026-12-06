@@ -14,7 +14,7 @@ import { findInputs, type Found } from './sheetImport';
 import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, fieldError, wrapperShort } from './schema';
 import { renderSummary, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
-import { netWorthKeys, renderNetWorth } from './charts/netWorth';
+import { circled, eventText, lineEvents, netWorthKeys, renderNetWorth } from './charts/netWorth';
 import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
 import { fanCaption, fanKeys, renderFan } from './charts/fan';
 import { SK, renderSankey, sankeyYears } from './charts/sankey';
@@ -25,6 +25,8 @@ import { sensitivity } from './sensitivity';
 import { rerunFrom, scenarioDiff } from './scenario';
 import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
+import { earliestStop } from './stopWork';
+import { eventInfo } from './eventInfo';
 import { renderWaterfall, waterfallKeys } from './charts/waterfall';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
@@ -38,6 +40,7 @@ let c1: echarts.ECharts, c2: echarts.ECharts, c3: echarts.ECharts, c4: echarts.E
 function initCharts(): void {
   c1 = echarts.init(byId('chart1')); c2 = echarts.init(byId('chart2')); c3 = echarts.init(byId('chart3')); c4 = echarts.init(byId('chart4')); c5 = echarts.init(byId('chart5')); c6 = echarts.init(byId('chart6')); c7 = echarts.init(byId('chart7')); c8 = echarts.init(byId('chart8')); c9 = echarts.init(byId('chart9'));
   c1.on('datazoom', onChartZoom);
+  c1.on('click', (p: { componentType?: string; dataIndex?: number }) => { if (p.componentType === 'markLine' && p.dataIndex !== undefined && lineEvents[p.dataIndex]) openEvents(lineEvents[p.dataIndex]); });
   const ro = new ResizeObserver(() => { c1.resize(); c2.resize(); c3.resize(); c4.resize(); c5.resize(); c6.resize(); c7.resize(); c8.resize(); c9.resize(); });
   ['chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'chart7', 'chart8', 'chart9'].forEach(id => ro.observe(byId(id)));
 }
@@ -99,6 +102,7 @@ function update(): void {
   byId('c6cap').innerHTML = taxLine(S.inp, v);
   renderTaxes(c6, res, v);
   renderHs(res, v);
+  renderEvInfo();
   scheduleSens();
   renderWf(res, v);
   renderHomeReadouts(res, v);
@@ -151,13 +155,14 @@ function renderWf(res: E.RunResult, v: ReturnType<typeof view>): void {
 
 // ---- what moves the needle: ~15 extra runs, after the inputs settle ----
 let sensTimer: ReturnType<typeof setTimeout> | null = null, sensKey = '', sens: ReturnType<typeof sensitivity> | null = null, ins: Insight[] = [];
+let stopAge: number | null = null;
 function scheduleSens(): void {
   const key = JSON.stringify(S.inp);
   if (key === sensKey && sens) { drawSens(); return; }
   if (sensTimer) clearTimeout(sensTimer);
   byId('c8cap').textContent = 'Working out which inputs matter most…';
   // 1.000 kr or 100 € a month, whichever the page shows
-  sensTimer = setTimeout(() => { sens = sensitivity(S.inp); ins = insights(S.inp, S.cur === 'EUR' ? 100 * S.inp.eurDkk : 1000); sensKey = key; drawSens(); }, 400);
+  sensTimer = setTimeout(() => { sens = sensitivity(S.inp); ins = insights(S.inp, S.cur === 'EUR' ? 100 * S.inp.eurDkk : 1000); stopAge = earliestStop(S.inp); sensKey = key; drawSens(); }, 400);
 }
 function drawSens(): void {
   if (!sens) return;
@@ -165,8 +170,60 @@ function drawSens(): void {
   byId('keys8').innerHTML = tornadoKeys();
   byId('c8cap').textContent = `Change in net worth at ${sens.age} (${v.money(sens.base)} in today's money in the plan) when one input moves and everything else stays: rates by 1 percentage point, living costs by 10%. Median markets; largest effect at the top.`;
   renderTornado(c8, sens.nudges, v);
-  byId('insights').innerHTML = ins.map(x => `<li>${esc(insightText(x, d => v.money(d), d => fmtMoneyExact(d, S.cur, S.inp.eurDkk)))}</li>`).join('');
+  const I = S.inp;
+  const stopLine = stopAge === null
+    ? `<li>Even stopping work at ${I.retireAge}, the money does not last to ${I.endAge} in median markets: spend less, save more or work longer.</li>`
+    : stopAge < I.retireAge
+      ? `<li>You could stop working at <b>${stopAge}</b> instead of ${I.retireAge} and live from your savings, investment withdrawals and later pensions until ${I.endAge} (median markets). <button type="button" class="btn small" data-retire="${stopAge}">Stop working at ${stopAge}</button></li>`
+      : stopAge > I.retireAge
+        ? `<li>To have the money last to ${I.endAge}, work until <b>${stopAge}</b> (median markets). <button type="button" class="btn small" data-retire="${stopAge}">Stop working at ${stopAge}</button></li>`
+        : `<li>${I.retireAge} is the earliest age you can stop working and still have the money last to ${I.endAge} (median markets).</li>`;
+  byId('insights').innerHTML = stopLine + ins.map(x => `<li>${esc(insightText(x, d => v.money(d), d => fmtMoneyExact(d, S.cur, S.inp.eurDkk)))}</li>`).join('');
 }
+
+// ---- timeline events: click one to see what it does ----
+let evOpen: string[] = []; // kind|name|date of the events shown
+const evId = (e: E.PlanEvent) => `${e.kind}|${e.name}`;
+function renderEvInfo(): void {
+  const box = byId('evInfo');
+  const res = last?.res, evs = res ? evOpen.map(id => res.events.find(e => evId(e) === id)).filter((e): e is E.PlanEvent => !!e) : [];
+  if (!res || !evs.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const v = view();
+  const amount = (a: { dkk: number; row: E.YearRow }) => `<b>${esc(Math.abs(a.dkk) < 20_000 * v.rate ? v.exact(v.basis(a.row, a.dkk)) : v.money(v.basis(a.row, a.dkk)))}</b>`;
+  const diffCell = (r: { a: number | null; b: number | null; kind: 'money' | 'age' }) => {
+    if (r.a === null || r.b === null) return r.a === r.b ? 'same' : '–';
+    const x = r.a - r.b;
+    if (r.kind === 'age') return x === 0 ? 'same' : `${Math.abs(x)} year${Math.abs(x) === 1 ? '' : 's'} ${x < 0 ? 'earlier' : 'later'}`;
+    return Math.abs(x) < 0.5 ? 'same' : `<span class="${x >= 0 ? 'pos' : 'neg'}">${x >= 0 ? '+' : '−'}${esc(v.money(Math.abs(x)))}</span>`;
+  };
+  const val = (x: number | null, kind: 'money' | 'age') => (x === null ? '–' : kind === 'money' ? esc(v.money(x)) : String(x));
+  const lasts = (x: number | null) => (x === null ? `to ${S.inp.endAge}` : `runs out at ${x}`);
+  box.innerHTML = evs.map(e => {
+    const info = eventInfo(res, e, S.real), n = res.events.indexOf(e);
+    const num = circled(n + 1); // the key numbers events in date order
+    const facts = info.facts.map(fa => `<li>${esc(fa.text).replace(/\{(\d)\}/g, (_, i: string) => (fa.amounts[+i] ? amount(fa.amounts[+i]) : ''))}</li>`).join('');
+    const alt = info.alt ? `<p class="evcmp">Compared with ${esc(info.alt.label)}${S.real ? " (today's money)" : ''}:</p>
+      <table class="cmptab"><thead><tr><th></th><th>This plan</th><th>${esc(info.alt.label[0].toUpperCase() + info.alt.label.slice(1))}</th><th>Difference</th></tr></thead><tbody>
+      ${info.alt.diff.map(r => `<tr><td>${esc(r.label)}</td><td>${val(r.a, r.kind)}</td><td>${val(r.b, r.kind)}</td><td>${diffCell(r)}</td></tr>`).join('')}
+      <tr><td>Money lasts</td><td>${lasts(info.alt.lastsA)}</td><td>${lasts(info.alt.lastsB)}</td><td>${info.alt.lastsA === info.alt.lastsB ? 'same' : ''}</td></tr></tbody></table>` : '';
+    return `<section class="evcard" aria-label="${esc(eventText(e))}"><h3><span class="evnum">${num}</span> ${esc(eventText(e))} <span class="evwhen">${fmtDate(e.date)}, age ${Math.floor(e.age)}</span></h3><ul>${facts}</ul>${alt}</section>`;
+  }).join('') + '<button type="button" class="btn small" id="evClose">Close</button>';
+  box.hidden = false;
+}
+function openEvents(ks: number[]): void {
+  if (!last) return;
+  evOpen = ks.map(k => last!.res.events[k]).filter(Boolean).map(evId);
+  renderEvInfo();
+  byId('evInfo').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+byId('ev1').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ev]'); if (b) openEvents([+b.dataset.ev!]); });
+byId('evInfo').addEventListener('click', e => { if ((e.target as HTMLElement).id === 'evClose') { evOpen = []; renderEvInfo(); } });
+byId('insights').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-retire]');
+  if (!b) return;
+  pushHistory('stopping work earlier');
+  S.inp = { ...S.inp, retireAge: +b.dataset.retire! }; save(); fillFields(); update();
+});
 
 // ---- housing: one home at a time ----
 function renderHs(res: E.RunResult, v: ReturnType<typeof view>): void {

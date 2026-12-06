@@ -233,6 +233,8 @@ export interface YearRow {
   gross: number; salary: number; pensionContrib: number; penPay: number; statePen: number;
   /** Of penPay: the tax-free part (aldersopsparing). */
   penPayFree: number;
+  /** Of shareTax: tax on unrealised share gains when moving abroad (Denmark: 100.000 kr or more in shares). */
+  exitTax: number;
   /** Of salary, gross, pensionContrib, penPay, statePen and incomeTax: the partner's part. */
   partnerSalary: number; partnerTax: number;
   /** Children's costs (part of living) and the tax-free child benefit received. */
@@ -259,7 +261,19 @@ export interface Point {
   cash: number; ask: number; depot: number; pension: number; home: number; debt: number; netWorth: number;
 }
 
-export interface PlanEvent { date: string; age: number; kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi'; name: string }
+export interface PlanEvent {
+  date: string; age: number;
+  kind: 'buy' | 'sell' | 'retire' | 'break' | 'job' | 'move' | 'refi' | 'payout' | 'state' | 'child' | 'partner';
+  name: string;
+  /**
+   * What happened that day, DKK nominal. buy: price, cashOut (deposit and costs), loans. sell: net (after
+   * costs and loans), gain (taxable). move: askTax (closing the tax-advantaged account), exitTax (on
+   * unrealised share gains), shares (their value when leaving), gain (untaxed), limit (Denmark's share limit, 0 elsewhere). refi: cost.
+   */
+  amounts?: Record<string, number>;
+  /** move: the country you leave. */
+  from?: string;
+}
 
 export interface RunResult {
   years: YearRow[];

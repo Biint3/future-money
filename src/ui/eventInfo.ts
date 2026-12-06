@@ -1,0 +1,125 @@
+// What a timeline event does: facts about the day itself and, where it makes sense, the plan re-run
+// without it. Pure (no DOM), unit-tested; main.ts renders the result.
+import { careerSegments, dayOf, planEnd, run, type Inputs, type PlanEvent, type RunResult, type YearRow } from '../engine';
+import { scenarioDiff, type DiffRow } from './scenario';
+import { retirementView } from './stopWork';
+
+/** A money amount in DKK nominal, and the year row it belongs to (for today's money). */
+export interface Amount { dkk: number; row: YearRow }
+export type Fact = { text: string; amounts: Amount[] };
+
+export interface EventInfo {
+  facts: Fact[];
+  /** The other plan and what it is called ("without buying Home 1"). */
+  alt: { label: string; diff: DiffRow[]; lastsA: number | null; lastsB: number | null } | null;
+}
+
+const rowOf = (res: RunResult, date: string) => res.years.find(r => r.year === +date.slice(0, 4)) ?? res.years[0];
+/** The first full year after the event's year, or the last year. */
+const yearAfter = (res: RunResult, date: string) => res.years.find(r => r.year === +date.slice(0, 4) + 1 && r.months >= 12 - 1e-9) ?? res.years.at(-1)!;
+const yearBefore = (res: RunResult, date: string) => res.years.find(r => r.year === +date.slice(0, 4) - 1) ?? null;
+/** "{0}" placeholders in `text` are filled with formatted amounts by the caller. */
+const f = (text: string, ...amounts: Amount[]): Fact => ({ text, amounts });
+
+/** The career step behind a job, break or move event: the one that starts that day. */
+function stepAt(I: Inputs, e: PlanEvent): number {
+  const d = dayOf(e.date);
+  return I.career.findIndex(c => (e.kind === 'move' ? c.kind === 'move' || (c.kind === 'job' && !!c.country) : e.kind === 'break' ? c.kind === 'break' : c.kind === 'job')
+    && Math.max(dayOf(I.startDate), dayOf(c.from)) === d && (e.kind === 'move' || c.name === e.name));
+}
+
+export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo {
+  const I = res.inputs, row = rowOf(res, e.date), a = e.amounts ?? {};
+  const facts: Fact[] = [];
+  let alt: { label: string; inputs: Inputs } | null = null;
+  const home = I.homes.findIndex(h => h.name === e.name);
+  switch (e.kind) {
+    case 'buy': {
+      facts.push(f('Price {0}; you pay {1} on the day (deposit and buying costs) and borrow {2}.', { dkk: a.price ?? 0, row }, { dkk: a.cashOut ?? 0, row }, { dkk: a.loans ?? 0, row }));
+      const y = yearAfter(res, e.date), hy = home >= 0 ? y.homes[home] : null;
+      if (hy?.owned) {
+        const cost = hy.interest + hy.bidrag + hy.evs + hy.grund + hy.running;
+        facts.push(f(`In ${y.year} it costs {0} a month in interest, fees, property taxes and upkeep, plus {1} a month of repayments that build equity.`, { dkk: cost / 12, row: y }, { dkk: hy.principal / 12, row: y }));
+      }
+      if (home >= 0) alt = { label: `without buying ${e.name}`, inputs: { ...I, homes: I.homes.filter((_, j) => j !== home) } };
+      break;
+    }
+    case 'sell': {
+      facts.push(f('You receive {0} after selling costs and repaying the loans.', { dkk: a.net ?? 0, row }));
+      facts.push((a.gain ?? 0) > 0.5 ? f('Taxable gain {0}, taxed at year end.', { dkk: a.gain!, row }) : f('The gain is tax-free (or there is none).'));
+      if (home >= 0) alt = { label: `keeping ${e.name}`, inputs: { ...I, homes: I.homes.map((h, j) => (j === home ? { ...h, sell: false } : h)) } };
+      break;
+    }
+    case 'refi': {
+      facts.push(f('Refinancing costs {0}; the loan continues at the new rate.', { dkk: a.cost ?? 0, row }));
+      if (home >= 0) alt = { label: `without refinancing ${e.name}`, inputs: { ...I, homes: I.homes.map((h, j) => (j === home ? { ...h, refi: false } : h)) } };
+      break;
+    }
+    case 'move': {
+      facts.push(f(`From ${e.from ?? 'here'} to ${e.name}: income, investments and homes are taxed by ${e.name}'s rules from this day.`));
+      if ((a.askTax ?? 0) > 0.5) facts.push(f('The tax-advantaged account is closed into the free account; tax on its gain this year: {0}.', { dkk: a.askTax!, row }));
+      if ((a.exitTax ?? 0) > 0.5) facts.push(f('Exit tax: you leave with {0} in shares, so their unrealised gain is taxed as if sold: {1} (paid now; Denmark lets you apply for a deferral, not modelled).', { dkk: a.shares ?? 0, row }, { dkk: a.exitTax!, row }));
+      else if ((a.limit ?? 0) > 0 && (a.shares ?? 0) < a.limit!) facts.push(f('No exit tax: you leave with {0} in shares, under the {1} limit.', { dkk: a.shares ?? 0, row }, { dkk: a.limit!, row }));
+      else if ((a.limit ?? 0) > 0) facts.push(f(`No exit tax on your {0} in shares: they have no untaxed gain${I.depotMode === 'lager' ? ' (the free account is taxed on its gains every year)' : ''}.`, { dkk: a.shares ?? 0, row }));
+      const b = yearBefore(res, e.date), y = yearAfter(res, e.date);
+      if (b && b.gross > 0 && y.gross > 0) facts.push(f(`Income tax: ${Math.round(b.incomeTax / b.gross * 100)}% of gross income in ${b.year}, ${Math.round(y.incomeTax / y.gross * 100)}% in ${y.year}.`));
+      const k = stepAt(I, e);
+      if (k >= 0) alt = { label: `staying in ${e.from ?? 'the country you leave'}`, inputs: { ...I, career: I.career.filter((_, j) => j !== k) } };
+      break;
+    }
+    case 'job': {
+      const b = yearBefore(res, e.date), y = yearAfter(res, e.date);
+      if (b && y) facts.push(f(`Salary {0} in ${b.year}, {1} in ${y.year} (yearly, before tax, with a partner's included).`, { dkk: b.salary, row: b }, { dkk: y.salary, row: y }));
+      const k = stepAt(I, e);
+      if (k >= 0) alt = { label: `without ${e.name}`, inputs: { ...I, career: I.career.filter((_, j) => j !== k) } };
+      break;
+    }
+    case 'break': {
+      const k = stepAt(I, e), sg = careerSegments(I, planEnd(I)).find(s => s.step === k && !s.paid);
+      if (sg) facts.push(f(`No salary for about ${Math.round((sg.to - sg.from) / 30.44)} months; living costs go on, investing and pension contributions pause.`));
+      if (k >= 0) alt = { label: `without ${e.name}`, inputs: { ...I, career: I.career.filter((_, j) => j !== k) } };
+      break;
+    }
+    case 'retire': {
+      const rv = retirementView(res);
+      if (rv) {
+        const y = res.years.find(r => r.year === rv.year)!, b = res.years.find(r => r.age === I.retireAge - 1) ?? y;
+        facts.push(f('You stop working with {0} in cash and investments.', { dkk: rv.liquidStart, row: b }));
+        const pct = `${(rv.rate * 100).toFixed(1).replace('.', ',')}%`;
+        const src = [`{1} of investment withdrawals (${pct} of your investments)`, rv.pension > 0.5 ? '{2} of pension' : '', rv.statePension > 0.5 ? '{3} of state pension' : ''].filter(Boolean);
+        facts.push(f(`In ${rv.year} you spend {0} on living and housing, plus taxes. It comes from ${src.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`,
+          { dkk: rv.spending, row: y }, { dkk: rv.withdrawn, row: y }, { dkk: rv.pension, row: y }, { dkk: rv.statePension, row: y }));
+        const later = [I.payoutAge > I.retireAge + 1 && I.pension + I.pensionOwn + I.pensionEmployer > 0 ? `pension payouts at ${I.payoutAge}` : '', I.statePensionAge > I.retireAge + 1 && I.statePension > 0 ? `state pension at ${I.statePensionAge}` : ''].filter(Boolean);
+        if (later.length) facts.push(f(`Until then the investments carry you alone; ${later.join(' and ')} start later and lower the withdrawals.`));
+        facts.push(f(rv.runsOut === null ? `The money lasts to ${I.endAge} in median markets.` : `The money runs out at ${rv.runsOut} in median markets.`));
+      }
+      if (I.retireAge + 1 <= I.endAge) alt = { label: 'working one more year', inputs: { ...I, retireAge: I.retireAge + 1 } };
+      break;
+    }
+    case 'partner': {
+      const b = yearBefore(res, e.date);
+      if (b) facts.push(f(`Their salary was {0} in ${b.year}; from now the household lives on your income, savings and pensions.`, { dkk: b.partnerSalary, row: b }));
+      alt = { label: 'your partner working one more year', inputs: { ...I, partnerRetireAge: I.partnerRetireAge + 1 } };
+      break;
+    }
+    case 'child': {
+      const i = +e.name.replace(/\D/g, '') - 1;
+      facts.push(f(`Costs {0} a month until 18${I.childBenefit !== 'none' ? ', less any child benefit' : ''} (today's money, rising with prices).`, { dkk: I.childCost, row: res.years[0] }));
+      if (i >= 0) alt = { label: `without ${e.name.toLowerCase()}`, inputs: { ...I, children: I.children.filter((_, j) => j !== i) } };
+      break;
+    }
+    case 'payout': {
+      const y = yearAfter(res, e.date);
+      facts.push(f(`Your pension pays {0} in ${y.year}${y.penPayFree > 0.5 ? ', of which {1} tax-free (aldersopsparing)' : ''}, taxed as personal income.`, { dkk: y.penPay, row: y }, { dkk: y.penPayFree, row: y }));
+      break;
+    }
+    case 'state': {
+      const y = yearAfter(res, e.date);
+      facts.push(f(`State pension: {0} in ${y.year}, taxed as personal income.`, { dkk: y.statePen, row: y }));
+      break;
+    }
+  }
+  if (!alt) return { facts, alt: null };
+  const other = run(alt.inputs);
+  return { facts, alt: { label: alt.label, diff: scenarioDiff(res, other, real), lastsA: res.ranOutRetired, lastsB: other.ranOutRetired } };
+}

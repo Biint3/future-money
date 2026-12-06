@@ -27,6 +27,8 @@ export const DK_2026 = {
   alderCapLate: 64200,      // aldersopsparing when at most 7 years remain to folkepension age
   // børne- og ungeydelse (child benefit), kr a year per child by age: 5.370 / 4.248 / 3.342 kr a quarter,
   // 1.114 kr a month from 15 to 17. Tax-free; cut by 2% of income above 961.100 kr.
+  // fraflytningsbeskatning: moving abroad with shares worth at least this, unrealised gains are taxed as sold (ABL § 38)
+  exitShareLimit: 100000,
   childBenefit: { y0: 21480, y3: 16992, y7: 13368, y15: 13368, limit: 961100, cut: 0.02 },
   evsLow: 0.0051, evsHigh: 0.014, evsGr: 10018000, // ejendomsværdiskat (on assessed value)
   assessFactor: 0.8,        // tax base = 80% of the public valuation
