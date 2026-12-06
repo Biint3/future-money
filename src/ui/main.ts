@@ -907,3 +907,12 @@ initKontoro(m => { taxSel.value = S.inp.taxSystem; fillFields(); renderCheckInFo
 setSeg(); renderFields(); renderStaticPanels(); renderCheckInForm();
 initCharts(); update();
 void cloud.start();
+
+// plan.kontoro.app only: installable, and usable offline once visited (public/sw.js, public/manifest.webmanifest).
+// Not inside Claude, nor in a copy opened from a file, where neither file exists.
+if (/(^|\.)kontoro\.app$/.test(location.hostname) && location.protocol === 'https:') {
+  const link = document.createElement('link');
+  link.rel = 'manifest'; link.href = 'manifest.webmanifest';
+  document.head.appendChild(link);
+  if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* private mode, blocked: the page works without it */ }); });
+}

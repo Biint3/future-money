@@ -1,7 +1,7 @@
 // After a build: writes dist/_headers, the security headers a static host that reads that file serves with the
 // page (Cloudflare Workers / Pages, Netlify). The content policy allows only this page's own inline scripts, by
 // their hash (worked out here, so an edit can't silently break the page), the Monte Carlo worker (a blob: URL,
-// src/ui/mc.ts) and the bundled font (data:). The page sends nothing anywhere: no connections out.
+// src/ui/mc.ts), the service worker of the offline copy (sw.js) and the bundled font (data:). The page sends nothing anywhere: no connections out.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -14,7 +14,8 @@ const hashes = inline.map(code => `'sha256-${createHash('sha256').update(code.re
 const csp = [
   "default-src 'none'",
   `script-src ${hashes.join(' ')}`,
-  "worker-src blob:",
+  // the Monte Carlo worker (blob:) and the offline copy's service worker (public/sw.js)
+  "worker-src blob: 'self'",
   "style-src 'unsafe-inline'",
   "font-src data:",
   "img-src 'self' data: blob:",

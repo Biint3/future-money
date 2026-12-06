@@ -28,7 +28,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
   - `datePicker.ts`: every date field (dd.mm.yyyy text box + calendar: month and year menus, ±1 and ±10 years, keyboard; a bottom sheet on phones), in place of the browser's date input; `dateText.ts`: typed short forms, arrow-key steps and the month grid (pure, tested). Render date fields with `dateInputHtml` and set them with `setDateValue`.
   - `charts/*.ts`: one file per chart; `charts/theme.ts` resolves CSS colours so both themes work.
   - `mc.ts` + `mc.worker.ts`: Monte Carlo in an inline Web Worker (`?worker&inline`, so `build:single` stays one file), falling back to main-thread chunks if workers are blocked.
-  - `main.ts`: wiring only.
+  - `main.ts`: wiring only. On plan.kontoro.app it also adds the manifest and registers `public/sw.js` (the offline copy; keep its cache name in step when its file list changes).
 - `index.html`: markup and CSS.
 
 ## Conventions
