@@ -1,6 +1,6 @@
 # future-money
 
-Net worth projection web app: a monthly simulation of salary, spending, investing, pension and a home purchase under Danish tax rules, with charts and insights. Started from the owner's Money_check spreadsheet ("Future calculation" sheet). Roadmap: `docs/ROADMAP.md`. Rates and sources: `docs/RATES.md`.
+Net worth projection web app: a monthly simulation of salary, spending, investing, pension and a home purchase under Danish tax rules, with charts and insights. Started from the owner's Money_check spreadsheet ("Future calculation" sheet). Roadmap: `docs/ROADMAP.md`. Rates and sources: `docs/RATES.md`. Going public (hosting, privacy, readiness): `docs/PUBLIC.md`.
 
 ## Commands
 - `npm run dev`: local dev server
