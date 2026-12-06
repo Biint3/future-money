@@ -104,6 +104,8 @@ export interface Inputs {
   /** How a § 53 A pension pays out: over the payout period, all at once the day before first moving away from
    * Denmark, or all at once on `take53Date`. Taken out, it is invested in the free account. */
   take53: 'payout' | 'move' | 'date';
+  /** Pension contributions while working abroad: into a plan there (`local`), or into today's country's scheme. */
+  abroadPension: 'local' | 'home';
   take53Date: string;
   /** Years lived outside Denmark between your 15th birthday and today (folkepension is earned by years in Denmark). */
   yearsAbroad: number;
@@ -319,6 +321,8 @@ export interface YearRow {
   statePenEs: number;
   /** Of penPay: the tax-free part (aldersopsparing). */
   penPayFree: number;
+  /** Balance at 31 December of the pension earned working abroad (part of `pension`). */
+  pensionAbroad: number;
   /** Balance at 31 December of the pension held under § 53 A (part of `pension`). */
   pension53: number;
   /** Its return this year taxed as Danish capital income, after losses carried forward (0 while abroad). */

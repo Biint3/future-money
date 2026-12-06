@@ -160,6 +160,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const pRetireDay = P ? birthday(pBirth, I.partnerRetireAge) : NaN, pPayoutDay = P ? birthday(pBirth, I.payoutAge) : NaN;
   const pPayoutEnd = P ? birthday(pBirth, I.payoutAge + I.payoutYears) : NaN, pStateDay = P ? birthday(pBirth, I.statePensionAge) : NaN;
   let pen2 = P ? Math.max(0, I.partnerPension) : 0, palLoss2 = 0;
+  // a pension earned working abroad (an employer plan in the country you live and work in), apart from today's
+  // country's scheme: paid out over the same period, taxed as pension income where you live
+  let penF = 0;
   const married = P && !!I.married;
   // parts of the pension: a § 53 A scheme (no deduction, return taxed as capital income, tax-free payout),
   // aldersopsparing (tax-free payout) and livrente (paid until the plan ends); the rest is ratepension
@@ -233,7 +236,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const snapshot = (day: number, deflator: number) => {
     let home = 0, debt = 0;
     for (const s of homes) { home += s.value; debt += s.mort + s.bank; }
-    points.push({ date: isoOf(day), age: ageAt(day), deflator, cash, ask, depot, pension: pen + pen2, home, debt, netWorth: cash + ask + depot + pen + pen2 + home - debt });
+    points.push({ date: isoOf(day), age: ageAt(day), deflator, cash, ask, depot, pension: pen + pen2 + penF, home, debt, netWorth: cash + ask + depot + pen + pen2 + penF + home - debt });
   };
   if (opts.points) snapshot(start, 1);
   if (retireDay > start && retireDay < end) events.push({ date: isoOf(retireDay), age: I.retireAge, kind: 'retire', name: 'Retire' });
@@ -280,9 +283,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     };
     homes.forEach(s => { if (s.owned) setCosts(s); });
     // yearly payout rates: ratepension, aldersopsparing and § 53 A over the payout period, livrente until the plan ends
-    let penPayR = 0, penLifeR = 0, penFreeR = 0, pen53R = 0;
+    let penPayR = 0, penLifeR = 0, penFreeR = 0, pen53R = 0, penFR = 0;
     const setPayout = (day: number) => {
-      if (day < payoutDay || pen <= 0) return;
+      if (day < payoutDay) return;
+      penFR = penF / Math.max(1, yearsBetween(day, payoutEnd));
+      if (pen <= 0) return;
       penPayR = Math.max(0, pen - pS - pL - pA) / Math.max(1, yearsBetween(day, payoutEnd));
       penLifeR = pL / Math.max(1, yearsBetween(day, end));
       pen53R = pS / Math.max(1, yearsBetween(day, payoutEnd));
@@ -297,7 +302,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     // totals for the year
     let exitTaxYear = 0;
     let kidCostT = 0, benefitT = 0, pSalT = 0, pEmpT = 0, pOwnT = 0, pPayT = 0, pStateT = 0, pDepT = 0;
-    const y0p = pen2;
+    const y0p = pen2, y0F = penF;
+    let depFT = 0, payFT = 0;
     let months = 0, salaryT = 0, ownT = 0, empT = 0, penDepT = 0, penPayT = 0, statePenT = 0, statePenEsT = 0, penFreeT = 0, livingT = 0, rentPaidT = 0;
     let housingFixedT = 0, propTaxT = 0, rentalT = 0, rentalSurplusT = 0, withheld = 0;
     let interestPaid = 0, cashInterest = 0, principalPaid = 0, investedYear = 0, withdrawnYear = 0, realisedGain = 0;
@@ -455,11 +461,16 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         if (employed && segYear !== year) { segYear = year; segSalary = sg.B * Math.pow(1 + sg.g, yearsBetween(sg.anchor, Math.max(sg.anchor, yearStart))); }
         const salary = employed ? segSalary : 0, own = salary * sg.own, emp = salary * sg.emp;
         const cashSalary = salary - own;
-        const penDeposit = (own + emp) * R.pensionDepositFactor();
+        // working abroad: contributions go to a plan there, or (an option) stay in today's country's scheme
+        const homeAbroad = R.id !== T.id && I.abroadPension === 'home', planThere = R.id !== T.id && !homeAbroad;
+        const depAll = (own + emp) * R.pensionDepositFactor();
+        // Spain: plans take at most 10.000 € a year, own and employer together (art. 5.3 TRLPFP); the rest is paid as salary
+        const capF = planThere && R.id === 'es' ? ES_2026.planCapEmployer * I.eurDkk * Math.pow(1 + (I.esIndex ?? 0), Math.max(0, year - 2026)) : Infinity;
+        const penDeposit = planThere ? 0 : depAll, depF = planThere ? Math.min(depAll, capF) : 0, spill = planThere ? depAll - depF : 0;
         // Denmark: a § 53 A scheme takes all contributions, taxed as salary; otherwise aldersopsparing out of
         // your own contribution (capped), the ratepension cap, livrente
         let alder = 0, toLife = 0, to53 = 0;
-        if (R.id === 'dk' && own + emp > 0 && s53) to53 = own + emp;
+        if ((R.id === 'dk' || (homeAbroad && T.id === 'dk')) && own + emp > 0 && s53) to53 = own + emp;
         else if (R.id === 'dk' && own + emp > 0) {
           const capA = (yearsBetween(a, stateDay) <= 7 ? DK_2026.alderCapLate : DK_2026.alderCap) * f;
           alder = Math.min(own, capA, Math.max(0, I.alderYearly ?? 0) * pi);
@@ -507,7 +518,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         // Spain, as an option: only their growth, as savings income
         const gainOnly = R.id === 'es' && I.esFreePayout === 'gain', p53 = Math.min(pen53R, penFree);
         const penGain = gainOnly ? (penFree - p53) * (pA > 0 ? Math.max(0, 1 - cA / pA) : 0) + p53 * (pS > 0 ? Math.max(0, 1 - cS / pS) : 0) : 0;
-        const penTaxable = penPay + (R.id === 'dk' || gainOnly ? 0 : penFree), penFreeHere = R.id === 'dk' ? penFree : 0;
+        const payF = a >= payoutDay ? penFR : 0;
+        const penTaxable = penPay + payF + (R.id === 'dk' || gainOnly ? 0 : penFree), penFreeHere = R.id === 'dk' ? penFree : 0;
         // children at home: their costs, and (living in Denmark) the child benefit by age band
         let kidCost = 0, benefit = 0;
         for (const k of kids) {
@@ -546,7 +558,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         if (R.id === 'es' && T.id === 'dk') cb.dkSrc += (penPay + folkePen) * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
         cb.pSal += pSal * q; cb.pOwn += pOwn * q; cb.pEmp += pEmp * q; cb.pPay += pPay * q; cb.pState += pState * q;
         pSalT += pSal * q; pOwnT += pOwn * q; pEmpT += pEmp * q; pPayT += pPay * q; pStateT += pState * q; pDepT += pDep * q;
-        salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFreeHere * q; statePenT += statePen * q; statePenEsT += esPen * q;
+        salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; depFT += depF * q; payFT += payF * q; penFreeT += penFreeHere * q; statePenT += statePen * q; statePenEsT += esPen * q;
         livingT += living * q; kidCostT += kidCost * q; benefitT += benefit * q; rentPaidT += rentPaid * q; housingFixedT += housingFixed * q; propTaxT += propTax * q;
         rentalT += rentalIncome * q; rentalSurplusT += rentalSurplus * q; withheld += (est + pEst) * q;
         for (let i = 0; i < homes.length; i++) {
@@ -559,10 +571,11 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const z = shocks ? shocks() : null;
         const re = ret(eqRate, z ? z[0] : null, fm), rp = ret(penRate, z ? z[1] : null, fm);
         ask *= 1 + re; depot *= 1 + re;
-        if (exitD.balance > 0) exitD = { ...exitD, part: exitD.part * (1 + re), growth: exitD.growth * (1 + re) }; pen *= 1 + rp; pL *= 1 + rp; pA *= 1 + rp; pS *= 1 + rp; pen2 *= 1 + rp;
+        if (exitD.balance > 0) exitD = { ...exitD, part: exitD.part * (1 + re), growth: exitD.growth * (1 + re) }; pen *= 1 + rp; pL *= 1 + rp; pA *= 1 + rp; pS *= 1 + rp; pen2 *= 1 + rp; penF *= 1 + rp;
         if (cash > 0) { const ci = cash * I.cashRate / 12 * fm; cash += ci; cashInterest += ci; }
-        cash += (cashSalary + penPay + penFree + statePen + benefit - est + pSal - pOwn + pPay + pState - pEst) / 12 * fm - living / 12 * fm - housingFixed / 12 * fm + rentalIncome / 12 * fm;
+        cash += (cashSalary + spill + penPay + payF + penFree + statePen + benefit - est + pSal - pOwn + pPay + pState - pEst) / 12 * fm - living / 12 * fm - housingFixed / 12 * fm + rentalIncome / 12 * fm;
         pen += penDeposit / 12 * fm - (penPay + penFree) / 12 * fm;
+        penF = Math.max(0, penF + (depF - payF) / 12 * fm);
         pen2 = Math.max(0, pen2 + (pDep - pPay) / 12 * fm);
         const dF = R.pensionDepositFactor();
         pL = Math.max(0, pL + (toLife * dF - (a >= payoutDay ? penLifeR : 0)) / 12 * fm);
@@ -641,6 +654,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const pNet2 = (pen2 - y0p - pDepT + pPayT) - palLoss2; palLoss2 = Math.max(0, -pNet2);
     const palTax2 = P && !palFree ? T.pensionReturnTax(pNet2) : 0;
     pen2 = Math.max(0, pen2 - palTax2);
+    // the plan abroad: its return is taxed by the country you live in (Denmark: PAL-skat on foreign schemes; Spain: none)
+    const taxF = Math.max(0, R.pensionReturnTax(penF - y0F - depFT + payFT));
+    penF = Math.max(0, penF - taxF);
     const nki = cashInterest - interestPaid + nki53; // recurring part; a sale gain is one-off
     // A short first year is taxed as if its income ran all year, then cut to the months covered
     // (the rest of the year's income came before the plan). A sale gain is added on top in full.
@@ -711,13 +727,13 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     const debt = mort + bank, equity = home - debt;
     years.push({
       year, age, working: yearStart < retireDay, spendLevel: retiredYear ? guard : 1, country: R.id, months, priceIndex: pi, deflator,
-      gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT, penPayFree: penFreeT, pension53: pS, pension53Return: nki53,
+      gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT + payFT, pensionAbroad: penF, penPayFree: penFreeT, pension53: pS, pension53Return: nki53,
       partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, exitDeferred: exitD.balance, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT, statePenEs: statePenEsT,
-      incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2, propTax: propTaxT, wealthTax, dkSourceTax,
+      incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2 + taxF, propTax: propTaxT, wealthTax, dkSourceTax,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
-      cash, ask, depot, pension: pen + pen2, home, mortgage: mort, bankLoan: bank, debt, equity,
-      netWorth: cash + ask + depot + pen + pen2 + equity, liquid: cash + ask + depot, homes: hy,
+      cash, ask, depot, pension: pen + pen2 + penF, home, mortgage: mort, bankLoan: bank, debt, equity,
+      netWorth: cash + ask + depot + pen + pen2 + penF + equity, liquid: cash + ask + depot, homes: hy,
     });
   }
   events.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));

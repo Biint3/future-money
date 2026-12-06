@@ -138,3 +138,32 @@ describe('saved plans', () => {
     expect(migrateInputs({ take53OnMove: false })).toEqual({});
   });
 });
+
+describe('pension contributions while working abroad', () => {
+  // 500.000 kr salary, 10% employer pension, no return or growth; Spain from 2028 to retiring at 45 (1 January 2032)
+  const I = base({ salary: 500_000, salaryGrowth: 0, pensionOwn: 0, pensionEmployer: 0.1, retireAge: 45, penReturn: 0, career: [move('2028-01-01')] });
+  it('go into a plan there by default, apart from the Danish pension, and pay out over the same period', () => {
+    const r = run(I), y = (yr: number) => r.years.find(x => x.year === yr)!;
+    // four years of 50.000 kr
+    expect(y(2031).pensionAbroad).toBeCloseTo(200_000, 4);
+    // 2027 in Denmark: 50.000 kr less 8% AM-bidrag
+    expect(y(2031).pension).toBeCloseTo(1_000_000 + 46_000 + 200_000, 4);
+    // payouts from 67 (2054) over 10 years: 20.000 kr a year from it
+    expect(y(2055).pensionAbroad).toBeCloseTo(160_000, 4);
+    // the same payouts in all as keeping them in the Danish pension, but Denmark taxes only its own at source
+    const h = run({ ...I, abroadPension: 'home' }), hy = h.years.find(x => x.year === 2055)!;
+    expect(hy.pensionAbroad).toBe(0);
+    expect(y(2055).penPay).toBeCloseTo(hy.penPay, 4);
+    expect(y(2055).dkSourceTax).toBeLessThan(hy.dkSourceTax);
+  });
+  it("in Spain at most 10.000 € a year goes into the plan; the rest is paid as salary", () => {
+    // 2 M kr salary, 10%: 200.000 kr, above 10.000 € × 7,46 = 74.600 kr a year (Spain's limit, not indexed)
+    const r = run({ ...I, salary: 2_000_000 });
+    expect(r.years.find(x => x.year === 2031)!.pensionAbroad).toBeCloseTo(4 * 74_600, 4);
+  });
+  it('a § 53 A scheme keeps them under § 53 A at home', () => {
+    const h = run({ ...I, pensionScheme: '53a', abroadPension: 'home' });
+    // the 1 M kr today and 46.000 kr in 2027 (after AM-bidrag), then 200.000 kr from Spain
+    expect(h.years.find(x => x.year === 2031)!.pension53).toBeCloseTo(1_246_000, 4);
+  });
+});

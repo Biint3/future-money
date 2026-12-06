@@ -25,7 +25,7 @@ export function tableCsv(res: RunResult, v: View): string {
     f('Pension return tax', r => r.palTax), f('Property taxes', r => r.propTax), f('Wealth tax', r => r.wealthTax ?? 0), f('Danish tax on pensions while abroad (in income tax)', r => r.dkSourceTax ?? 0),
     f('Housing', r => r.housing), f('Loan interest', r => r.interestPaid), f('Loan repayments', r => r.principalPaid), f('Rent paid', r => r.rentPaid),
     f('Living costs', r => r.living), f('of which children', r => r.childCost), ['Retirement spending level (% of plan)', r => Math.round(r.spendLevel * 100)], f('Invested', r => r.invested), f('Withdrawn', r => r.withdrawn),
-    b('Cash', r => r.cash), b(wrapperShort(res.inputs), r => r.ask), b('Free account', r => r.depot), b('Pension', r => r.pension),
+    b('Cash', r => r.cash), b(wrapperShort(res.inputs), r => r.ask), b('Free account', r => r.depot), b('Pension', r => r.pension), b('of which earned abroad', r => r.pensionAbroad ?? 0),
     b('Homes', r => r.home), b('Loans', r => r.debt), b('Net worth', r => r.netWorth),
   ];
   // flows are totals for the year, balances at 31 December, on the median market path

@@ -4,7 +4,7 @@ import { IN, yearFlows } from '../src/ui/flows';
 
 const row = (o: Partial<YearRow>): YearRow => ({
   year: 2030, age: 40, working: true, country: 'dk', months: 12, priceIndex: 1, deflator: 1,
-  gross: 0, salary: 0, pensionContrib: 0, penPay: 0, penPayFree: 0, childCost: 0, childBenefit: 0, partnerSalary: 0, partnerTax: 0, exitTax: 0, exitDeferred: 0, pension53: 0, pension53Return: 0, spendLevel: 1, statePen: 0, incomeTax: 0, am: 0, shareTax: 0, askTax: 0, palTax: 0, propTax: 0, wealthTax: 0, dkSourceTax: 0, statePenEs: 0,
+  gross: 0, salary: 0, pensionContrib: 0, penPay: 0, penPayFree: 0, childCost: 0, childBenefit: 0, partnerSalary: 0, partnerTax: 0, exitTax: 0, exitDeferred: 0, pension53: 0, pension53Return: 0, spendLevel: 1, statePen: 0, incomeTax: 0, am: 0, shareTax: 0, askTax: 0, palTax: 0, propTax: 0, wealthTax: 0, dkSourceTax: 0, statePenEs: 0, pensionAbroad: 0,
   housing: 0, interestPaid: 0, principalPaid: 0, rentPaid: 0, rentalIncome: 0, living: 0, invested: 0, withdrawn: 0, purchaseCash: 0, saleNet: 0,
   cash: 0, ask: 0, depot: 0, pension: 0, home: 0, mortgage: 0, bankLoan: 0, debt: 0, equity: 0, netWorth: 0, liquid: 0, homes: [], ...o,
 });

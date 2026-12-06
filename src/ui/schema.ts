@@ -81,6 +81,12 @@ export const GROUPS: FieldGroup[] = [
         ? 'Taken out while you still live in Denmark: tax-free there, and before Spain could tax it. Nothing happens if the plan never moves abroad.'
         : 'Tax-free while you live in Denmark; on a date when you live abroad, that country taxes it as a payout.'} Check that your contract allows a full payout, and its fees. Spain has no pension plan that takes a lump sum (contributions are capped at 1.500 € a year).` },
     { key: 'take53Date', label: 'Take the § 53 A pension out on', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: I => I.pensionScheme === '53a' && I.take53 === 'date' },
+    { key: 'abroadPension', label: 'Pension contributions while working abroad', kind: 'sel', show: I => [...countriesLivedIn(I)].some(c => c !== I.taxSystem), options: [
+      ['local', 'Into a plan there'],
+      ['home', 'Into your plan at home'],
+    ], help: I => I.abroadPension === 'home'
+      ? `Your own scheme keeps the contributions you and your employer pay while you work abroad${I.pensionScheme === '53a' ? ' (what a § 53 A scheme is for)' : ': your employer and pension company must agree'}. The country you work in taxes your salary; the plan does not check whether it lets you deduct contributions to a foreign scheme.`
+      : 'A separate pension in the country you live and work in. In Spain, an employer plan: its returns are not taxed and it is exempt from wealth tax, but it takes at most 10.000 € a year (the rest is paid as salary). It pays out over the same payout period, taxed as pension income where you live.' },
     { key: 'pensionPayout', label: 'Pension paid out as (Denmark; above 68.700 kr a year goes to livrente either way)', kind: 'sel', show: I => countriesLivedIn(I).has('dk') && ordinaryPart(I), options: [['rate', 'Ratepension (instalments over the payout period)'], ['life', 'Livrente (life annuity, for life)']] },
     num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
     { ...num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
