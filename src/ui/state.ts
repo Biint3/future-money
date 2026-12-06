@@ -20,7 +20,8 @@ const HISTORY_MAX = 50;
 /** The plan always starts today: balances are entered as of today. */
 export const TODAY = todayIso();
 export const freshInputs = (): Inputs => ({ ...DEFAULTS, homes: DEFAULTS.homes.map(h => ({ ...h })), startDate: TODAY });
-const inputsFrom = (raw: unknown): Inputs => sanitizeInputs({ ...(raw && typeof raw === 'object' ? raw : {}), startDate: TODAY }, freshInputs());
+/** Valid inputs from anything, starting today. */
+export const inputsFrom = (raw: unknown): Inputs => sanitizeInputs({ ...(raw && typeof raw === 'object' ? raw : {}), startDate: TODAY }, freshInputs());
 
 /** A valid saved state from anything (localStorage, the cloud). */
 export function sanitizeSaved(raw: unknown): Saved {

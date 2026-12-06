@@ -20,7 +20,7 @@ const withTimeout = <T>(p: Promise<T>, ms = TIMEOUT): Promise<T> =>
   Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
 /** window.claude.use, once the host has put it there (it may arrive after this script starts). */
-async function claudeUse(waitMs = 3000): Promise<Use | null> {
+export async function claudeUse(waitMs = 3000): Promise<Use | null> {
   const get = () => {
     const c = (window as unknown as { claude?: { use?: Use } }).claude;
     return c && typeof c.use === 'function' ? c.use.bind(c) : null;

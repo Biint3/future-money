@@ -93,9 +93,11 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 <div class="wrap main">
 <aside class="legend" id="legend" aria-label="Assumptions">
   <div class="firstrun" id="firstRun" hidden><b>These are example figures.</b> Start with your date of birth, salary, living costs and today's balances; everything updates as you type. <button type="button" class="btn small" id="firstRunOk">Got it</button></div>
-  <p class="note savenote" id="saveNote" data-s="connecting" aria-live="polite"><span class="dot"></span><span id="saveText">Saved in this browser.</span></p>
   <div id="fields"></div>
   <div class="btns"><button class="btn" id="undo" disabled>Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
+  <p class="note savenote" id="saveNote" data-s="local" aria-live="polite"><span class="dot"></span><span id="saveText">Saved in this browser</span></p>
+  <div class="btns"><button type="button" class="btn small" id="exportBtn" title="A file with your inputs, check-ins and saved plans, to keep or open elsewhere">Export to a file</button><button type="button" class="btn small" id="importBtn" title="Open a file exported from this app">Import a file</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+  <p class="note" id="ioMsg" aria-live="polite"></p>
 </aside>
 
 <style>
@@ -129,7 +131,7 @@ tr.ret td{border-top:2px solid var(--ink)}
 .ckgrid label{display:grid;gap:3px;font-size:13px;color:var(--mute)}.ckgrid input{text-align:right}.ckgrid input[type=date]{text-align:left}
 .pos{color:light-dark(#0b6b3a,#5fd08f)}.neg{color:var(--route)}
 td .btn.small{min-height:32px;padding:4px 8px}
-.savenote{display:flex;gap:6px;align-items:flex-start}.savenote .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--mute)}
+.savenote{display:flex;gap:6px;align-items:flex-start;margin:6px 0 2px}#ioMsg:empty{display:none}.savenote .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--mute)}
 .savenote[data-s=synced] .dot{background:light-dark(#0b6b3a,#5fd08f)}.savenote[data-s=error] .dot{background:var(--route)}
 .zoombar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;margin:6px 0 4px}.zoombar .zl{color:var(--mute)}.zoombar label{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}.zoombar select{font:inherit;padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink)}.zoombar .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .ctry{display:inline-flex;gap:6px;align-items:center}.ctry span{color:var(--mute);font-size:14px}

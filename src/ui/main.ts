@@ -1,11 +1,12 @@
 // Page entry: wires controls to state, runs the engine and renders.
 import * as echarts from 'echarts';
 import * as E from '../engine';
-import { esc } from './format';
+import { esc, fmtDate } from './format';
 import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
-import { S, canUndo, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
+import { S, canUndo, inputsFrom, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
+import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { COUNTRY_OPTIONS, wrapperShort } from './schema';
 import { renderSummary, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
@@ -13,7 +14,7 @@ import { netWorthKeys, renderNetWorth } from './charts/netWorth';
 import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
 import { fanCaption, fanKeys, renderFan } from './charts/fan';
 import { McRunner } from './mc';
-import { Cloud, type CloudStatus } from './cloud';
+import { Cloud, claudeUse, type CloudStatus } from './cloud';
 import { renderCheckInForm, renderTrack, trackClick } from './trackPanel';
 import { renderToday } from './today';
 import { Z, pointYear, rangeFromIndices, renderZoomBar, renderZoomNotes, saveRange, zoomControl } from './zoom';
@@ -153,20 +154,59 @@ byId('firstRunOk').onclick = markSeen;
 // ---- save status and the cloud copy ----
 const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 function showSave(st: CloudStatus): void {
-  const who = st.email ? esc(st.email) : 'your Claude account';
-  const text: Record<CloudStatus['state'], string> = {
-    local: 'Saved in this browser only. Open the app in Claude, signed in, to keep a private copy in your account.',
-    connecting: 'Saved in this browser. Connecting to your account…',
-    synced: `Saved privately to ${who} and this browser${st.at ? `, ${fmtTime(st.at)}` : ''}.`,
-    saving: `Saving to ${who}…`,
-    error: 'Saved in this browser. Could not reach your account just now; it will try again on your next change.',
-    signedOut: 'Saved in this browser only. Sign in to Claude to keep a private copy in your account.',
+  // one short line; the longer explanation is in the tooltip. The account's email is never shown.
+  const text: Record<CloudStatus['state'], [string, string]> = {
+    local: ['Saved in this browser', 'Open the app in Claude, signed in, to also keep a private copy in your account.'],
+    connecting: ['Saved in this browser', 'Looking for your Claude account to keep a private copy there.'],
+    synced: [`Saved to your account${st.at ? `, ${fmtTime(st.at)}` : ''}`, 'A private copy in your Claude account, and one in this browser. Only you can see them.'],
+    saving: ['Saving to your account…', 'Saving a private copy in your Claude account.'],
+    error: ['Saved in this browser only', 'Could not reach your account just now; it will try again on your next change.'],
+    signedOut: ['Saved in this browser only', 'Sign in to Claude to keep a private copy in your account.'],
   };
+  const [t, tip] = text[st.state];
   byId('saveNote').dataset.s = st.state;
-  byId('saveText').innerHTML = text[st.state];
+  byId('saveNote').title = tip;
+  byId('saveText').textContent = t;
 }
 const cloud = new Cloud(showSave, () => {
   taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
+});
+
+// ---- export and import: everything saved, as one file ----
+interface Downloads { save(r: { filename: string; data: string }): Promise<unknown> }
+let downloads: Downloads | null = null;
+void claudeUse().then(u => (u ? u('downloads') : null)).then(d => { downloads = d as Downloads | null; }).catch(() => { /* not in Claude */ });
+const ioMsg = (t: string) => { byId('ioMsg').textContent = t; };
+byId('exportBtn').onclick = async () => {
+  const today = new Date().toISOString().slice(0, 10), name = backupName(today), data = backupText(S, today);
+  if (downloads) {
+    try { await downloads.save({ filename: name, data }); ioMsg(`Saved ${name}.`); }
+    catch (e) {
+      const code = (e as { code?: string })?.code;
+      ioMsg(code === 'declined' ? 'Not saved.' : code === 'rate_limited' ? 'A save is already waiting for you to confirm.' : code === 'host_unavailable' ? 'This app cannot save files here; open it in a browser or on a computer.' : 'Could not save the file here.');
+    }
+    return;
+  }
+  // outside Claude: an ordinary browser download
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  ioMsg(`Saved ${name}.`);
+};
+byId('importBtn').onclick = () => byId<HTMLInputElement>('importFile').click();
+byId('importFile').addEventListener('change', async e => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = '';
+  if (!f) return;
+  if (f.size > 5_000_000) { ioMsg('That file is too large to be an export from this app.'); return; }
+  const b = parseBackup(await f.text(), inputsFrom);
+  if ('error' in b) { ioMsg(b.error); return; }
+  const before = { c: S.track.checkins.length, p: S.track.plans.length };
+  pushHistory();
+  S.cur = b.cur; S.real = b.real; S.inp = b.inp; S.track = mergeTrack(S.track, b.track);
+  save(); taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
+  const nc = S.track.checkins.length - before.c, np = S.track.plans.length - before.p;
+  ioMsg(`Imported ${b.exported ? `the export of ${fmtDate(b.exported)}` : 'the file'}: its inputs replace yours (Undo brings yours back)${nc > 0 || np > 0 ? `; ${[nc > 0 ? `${nc} check-in${nc === 1 ? '' : 's'}` : '', np > 0 ? `${np} plan${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} added` : ''}.`);
 });
 
 setSeg(); renderFields(); renderStaticPanels(); renderCheckInForm();
