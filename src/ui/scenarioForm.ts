@@ -64,13 +64,15 @@ const MARK = '.chg, .addbadge, .stub';
  * "Only the changes": hides everything in a box that shows no change. Headings (group and country
  * summaries, a card's name) and the decorations stay; a changed input or an added card stays whole.
  */
-function prune(box: Element): void {
+function prune(box: Element, keep: Element | null): void {
   if (box instanceof HTMLDetailsElement) box.open = true;
   for (const c of [...box.children]) {
+    // the row being edited stays, even once it is back to the baseline's, so the focus is not lost
+    if (keep && c.contains(keep)) { if (c !== keep) prune(c, keep); continue; }
     if (c.matches('summary, .hhead') || (c.matches(`.${DEC}`) && !c.matches('.locknote'))) continue;
     if (c.matches('.chg') || (c.matches('.hcard') && c.querySelector(':scope > .addbadge'))) continue;
     if (c.matches('.f, .chk')) { if (!c.querySelector('.addbadge')) hide(c); continue; }
-    if (c.querySelector(MARK)) prune(c); else hide(c);
+    if (c.querySelector(MARK)) prune(c, keep); else hide(c);
   }
 }
 
@@ -82,6 +84,7 @@ const LIST = {
 let lastOpened: string | null = null;
 
 export function decorateForm(): void {
+  const keep = document.activeElement?.closest('#fields .f, #fields .chk') ?? null;
   clear();
   const s = findScenario(S.scen, S.scen.active);
   if (!s || !inScenario()) { lastOpened = null; return; }
@@ -154,7 +157,7 @@ export function decorateForm(): void {
     if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg"><span class="vh">, </span>${n} changed</span>`);
     if (n && opening) sum.parentElement?.setAttribute('open', '');
   });
-  if (onlyChanges()) document.querySelectorAll('#fields > details').forEach(g => { if (g.querySelector(MARK)) prune(g); else hide(g); });
+  if (onlyChanges()) document.querySelectorAll('#fields > details').forEach(g => { if (g.querySelector(MARK) || (keep && g.contains(keep))) prune(g, keep); else hide(g); });
 }
 
 /** Opens the form where a change is (its group, country card) and puts the focus on its input. */
@@ -175,6 +178,14 @@ export function goToChange(r: Revert): void {
   // a setting this plan does not use (another country's) is hidden: its group's heading instead
   const to = el.offsetParent ? el : el.closest('#fields > details')?.querySelector<HTMLElement>(':scope > summary');
   if (!to) return;
+  // on a touch screen, focusing a text box would open the keyboard: the row gets the focus instead
+  const row = to === el ? el.closest<HTMLElement>('.f, .chk') : null;
+  if (row && matchMedia('(pointer: coarse)').matches && el instanceof HTMLInputElement && el.type !== 'checkbox') {
+    row.tabIndex = -1;
+    row.scrollIntoView({ block: 'center' });
+    row.focus({ preventScroll: true });
+    return;
+  }
   to.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   to.focus({ preventScroll: true });
 }

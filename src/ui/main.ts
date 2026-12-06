@@ -171,8 +171,9 @@ function renderFootNote(): void {
 byId('buildInfo').textContent = `Version ${fmtDate(__BUILD__.date)}${__BUILD__.commit ? ` (${__BUILD__.commit})` : ''}`;
 byId('footRules').onclick = () => { selectTab('tabA'); byId('tabA').scrollIntoView({ block: 'start' }); byId('tabA').focus(); };
 
-/** The plan last drawn, and whether the user took the baseline off the chart (for this visit). */
-let lastActive = '', baseOff = false;
+/** The plan last drawn (from the start the one saved: opening the page ticks nothing), and whether the
+ * user took the baseline off the chart (for this visit). */
+let lastActive = S.scen.active, baseOff = false;
 
 function update(): void {
   // entering a scenario: the baseline is drawn next to it, so the difference shows on the chart
@@ -633,8 +634,20 @@ byId('basisNom').onclick = () => { S.real = false; setSeg(); save(); update(); }
 byId('fields').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement | null;
   if (t && lockedControl(t)) { fillFields(); update(); return; }
-  if (t?.id && /^(f_|h\d+_|c\d+_|k\d+$)/.test(t.id) && readField(t)) update();
+  if (t?.id && /^(f_|h\d+_|c\d+_|k\d+$)/.test(t.id) && readField(t)) { update(); keepFocusAfter(t); }
 });
+/**
+ * Tab out of an input put back to the baseline's: the "Baseline ↺" chip it was moving to is gone, so
+ * the focus would fall to the page. It goes on to the next control in the form instead.
+ */
+function keepFocusAfter(from: HTMLElement): void {
+  setTimeout(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const all = [...byId('fields').querySelectorAll<HTMLElement>('input, select, button, summary, [tabindex="0"]')].filter(e => e.offsetParent !== null && !(e as HTMLButtonElement).disabled);
+    const i = all.indexOf(from);
+    (i >= 0 ? all[i + 1] ?? from : from).focus();
+  }, 0);
+}
 byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (lockedControl(t) && (t as HTMLInputElement).type === 'checkbox') { e.preventDefault(); return; } if (scenarioFormClick(t)) return; if (homeClick(t) || careerClick(t) || childClick(t)) update(); });
 byId('fields').addEventListener('toggle', e => homeToggle(e.target as HTMLElement), true);
 byId('undo').onclick = () => { if (undo()) { taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); } };

@@ -21,7 +21,7 @@ let changed: () => void = () => {};
 let goTo: (r: Revert) => void = () => {};
 /** The form shows only what the scenario changes (for this visit). */
 let only = false;
-export const onlyChanges = () => only && inScenario() && !!S.scen.list.length;
+export const onlyChanges = () => { const s = findScenario(S.scen, S.scen.active); return only && !!s && changeCount(S.base, s) > 0; };
 
 const changesText = (n: number) => `${n} change${n === 1 ? '' : 's'}`;
 
@@ -93,9 +93,9 @@ export function renderStrip(): void {
   if (!s) { el.innerHTML = '<p>Editing the <b>baseline</b>. Changes here reach every scenario that hasn\'t changed the same input.</p>'; return; }
   const L = changeLines(S.base, s, S.cur), open = el.querySelector('details')?.open ?? false;
   const mk = marketChanges(S.base, s).map(k => { const f = FIELD_BY_KEY.get(k)!; return `${labelOf(f, S.inp).toLowerCase()} ${L.find(l => l.revert.kind === 'input' && l.revert.key === k)?.text.split(': ').slice(1).join(': ') ?? ''}`; });
-  el.innerHTML = `<p>Editing <b>${esc(s.name)}</b>. Changes apply to this scenario only; today's balances and dates come from the baseline.</p>`
+  el.innerHTML = `<p>Editing <b>${esc(s.name)}</b>. Changes apply to this scenario only; today's balances and dates come from the baseline.${S.scen.compare.includes(BASE) ? ' The baseline is the dashed line on the net worth chart; untick it under Compare with.' : ''}</p>`
     + (mk.length ? `<p class="sbmk">⚠ This scenario changes market assumptions (${esc(mk.join('; '))}). Its results differ partly because of the markets, not only your choices.</p>` : '')
-    + (L.length ? `<details${open ? ' open' : ''}><summary>Show the ${changesText(L.length)}</summary><ul class="chglist">${L.map((l, i) => `<li><button type="button" class="linkb chgo" data-go="${i}" title="Go to this input">${esc(l.text)}</button><button type="button" class="chipb" data-rv="${i}" aria-label="Put back the baseline's: ${esc(l.text)}">↺</button></li>`).join('')}</ul></details>`
+    + (L.length ? `<details${open ? ' open' : ''}><summary>Show the ${changesText(L.length)}</summary><ul class="chglist">${L.map((l, i) => `<li><button type="button" class="linkb chgo" data-go="${i}" title="Go to this input"><span class="vh">Go to </span>${esc(l.text)}</button><button type="button" class="chipb" data-rv="${i}" aria-label="Put back the baseline's: ${esc(l.text)}">↺</button></li>`).join('')}</ul></details>`
       + `<div class="btns"><button type="button" class="btn small" id="onlyChg" aria-pressed="${only}">Show only the changes</button>${only ? '<span class="note">Other inputs are hidden.</span>' : ''}</div>`
       : '<p class="note">No changes yet: edit any input below. Today\'s balances stay the baseline\'s.</p>');
 }
@@ -120,6 +120,7 @@ const FULL = `You have ${MAX_SCENARIOS} scenarios, the most kept. Delete one to 
 function create(name: string, from = BASE, dup = false, changes?: Changes, told?: () => string, undo = false): void {
   const fresh = addScenario(S.scen, freeId('s', S.scen.list.map(s => s.id)), name, from, changes);
   if (!fresh) { say(FULL); return; }
+  only = false;
   pushHistory(dup ? `duplicating "${planNameOf(from)}"` : 'adding a scenario', false);
   S.scen = fresh; reapply(); save();
   mode = 'idle'; menuOpen = false;
@@ -188,7 +189,7 @@ function action(a: string): void {
 /** Shows another plan: no Undo step, since switching changes nothing. */
 export function showPlan(id: string): void {
   if (id === S.scen.active) return;
-  mode = 'idle'; menuOpen = false; say('');
+  mode = 'idle'; menuOpen = false; only = false; say('');
   switchPlan(id); changed(); focusChip();
 }
 
@@ -254,7 +255,6 @@ export function initScenarioBar(onChange: () => void, onGo: (r: Revert) => void)
     if (t.closest('#onlyChg')) {
       only = !only; changed();
       byId('onlyChg')?.focus();
-      if (only) say('Showing only the inputs this scenario changes.');
       return;
     }
     const go = t.closest<HTMLElement>('[data-go]'), sc = findScenario(S.scen, S.scen.active);
@@ -263,7 +263,7 @@ export function initScenarioBar(onChange: () => void, onGo: (r: Revert) => void)
     if (!b || !s) return;
     const l = changeLines(S.base, s, S.cur)[+b.dataset.rv!];
     if (l) revert(l.revert, l.text.split(':')[0]);
-    byId('editStrip').querySelector<HTMLElement>('summary')?.focus();
+    (byId('editStrip').querySelector<HTMLElement>('summary') ?? byId('onlyChg') ?? byId('editStrip')).focus();
   });
   new ResizeObserver(measure).observe(bar);
   renderScenarioBar();
