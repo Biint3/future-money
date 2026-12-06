@@ -20,7 +20,7 @@ export const TAX_SYSTEM_NAMES: Record<TaxSystemId, string> = {
 export function getTaxSystem(inp: Inputs, id: TaxSystemId = inp.taxSystem): TaxSystem {
   switch (id) {
     case 'flat': return makeFlat(inp.flatIncome, inp.flatGains, inp.flatProperty ?? 0.005, inp.flatBuyCost ?? 0);
-    case 'es': return makeES({ fx: inp.eurDkk, region: inp.esRegion ?? 'madrid' });
+    case 'es': return makeES({ fx: inp.eurDkk, region: inp.esRegion ?? 'madrid', pensionInWealth: inp.esPensionWealth !== false });
     case 'us': return makeUS({ fx: inp.usdDkk ?? 6.4, stateTax: inp.usStateTax ?? 0.05, propertyTax: inp.usPropertyTax ?? 0.01, thresholdIndex: inp.thresholdIndex });
     case 'ch': return makeCH({ fx: inp.chfDkk ?? 8, mult: inp.chMultiplier ?? 2.14 });
     case 'dk':

@@ -76,6 +76,7 @@ export const GROUPS: FieldGroup[] = [
     num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
     num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
     num('statePensionAge', 'State pension age', 'int', 60, 80),
+    { ...num('yearsAbroad', 'Years lived outside Denmark since your 15th birthday (until today)', 'num', 0, 80, I => I.taxSystem === 'dk'), help: 'Folkepension is earned by years lived in Denmark: in full with 9/10 of the years from 15 to pension age, else in proportion. Years abroad in the plan count too.' },
   ] },
   { title: 'Partner', open: false, note: () => 'Their salary, pension and income tax are added to the plan; spending, homes and savings are shared. Their job runs from today until their retirement age.', fields: [
     bool('partner', 'I share my household with a partner'),
@@ -142,6 +143,9 @@ export const GROUPS: FieldGroup[] = [
     inUse('dk', num('kommune', 'Kommuneskat (municipal tax)', 'pct', 0, 0.4), true),
     inUse('dk', num('kirke', 'Kirkeskat (church tax; 0 if not a member)', 'pct', 0, 0.03), true),
     inUse('es', { key: 'esRegion', label: 'Region (comunidad autónoma): sets the income tax scale and transfer tax', kind: 'sel', options: [['madrid', 'Madrid'], ['catalonia', 'Catalonia'], ['other', 'Other region (state scale used for both halves)']] }),
+    { ...inUse('es', bool('esPensionWealth', 'Wealth tax: count your Danish pension'), true), show: I => countriesLivedIn(I).has('es') && I.taxSystem !== 'es', help: 'Only Spanish pension plans are exempt; Spain\'s tax authority (DGT) has ruled that foreign schemes are not. No ruling on Danish ones: counting it is the cautious reading.' },
+    { ...inUse('es', { key: 'esFreePayout', label: 'Aldersopsparing and § 53 A payouts in Spain', kind: 'sel', options: [['all', 'Taxed in full as income (cautious)'], ['gain', 'Only their growth, as savings income']] }, true), show: I => countriesLivedIn(I).has('es') && I.taxSystem === 'dk' && (I.pensionScheme === '53a' || I.alderNow > 0 || (I.alderYearly ?? 0) > 0), help: 'Tax-free in Denmark; Spain has no ruling on them. Its rulings on other Nordic pensions tax the whole payout as income.' },
+    { ...bool('palExemptAbroad', 'Living abroad: exempt from PAL-skat on your Danish pension (apply with form 07.058)'), show: I => I.taxSystem === 'dk' && countriesLivedIn(I).size > 1 && [...countriesLivedIn(I)].some(c => c !== 'dk') },
     inUse('us', num('usStateTax', 'State income tax (flat, on taxable income)', 'pct', 0, 0.15), true),
     inUse('us', num('usPropertyTax', 'Property tax per year (of value)', 'pct', 0, 0.05)),
     inUse('us', num('usdDkk', 'DKK per US$', 'num', 1, 20)),

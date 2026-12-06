@@ -13,13 +13,17 @@ const base = (over: Partial<Inputs> = {}): Inputs => ({
 const year = (I: Inputs, y: number) => run(I).years.find(r => r.year === y)!;
 
 describe('a Danish pension abroad', () => {
-  it('PAL-skat on the return goes on in Spain: the pension company pays it', () => {
+  it('PAL-skat on the return goes on in Spain unless you apply for the exemption', () => {
     // 1 M kr at 5 %: 50.000 kr return in 2027 (Denmark), 15,3 % PAL; in 2028 (Spain) on 1.042.350 kr
-    const I = base({ career: [move('2028-01-01')] });
+    const I = base({ career: [move('2028-01-01')], palExemptAbroad: false });
     const a = year(I, 2027), b = year(I, 2028);
     expect(b.country).toBe('es');
     expect(a.palTax).toBeCloseTo(50_000 * R.pal, 4);
     const after = 1_000_000 + 50_000 * (1 - R.pal);
     expect(b.palTax).toBeCloseTo(after * 0.05 * R.pal, 4);
+    // exempt (form 07.058): no PAL from the move
+    const c = year({ ...I, palExemptAbroad: true }, 2028);
+    expect(c.palTax).toBe(0);
+    expect(year({ ...I, palExemptAbroad: true }, 2027).palTax).toBeCloseTo(50_000 * R.pal, 4);
   });
 });

@@ -91,6 +91,16 @@ export interface Inputs {
   /** Other countries: exchange rates (DKK per unit), Spain's region, a US state's income and property tax, Zürich's Steuerfuss. */
   usdDkk: number; chfDkk: number; esRegion: 'madrid' | 'catalonia' | 'other';
   usStateTax: number; usPropertyTax: number; chMultiplier: number;
+  /**
+   * Spain: whether a Danish (foreign) pension counts in the wealth tax (the DGT has held foreign schemes are not
+   * exempt), and whether Danish tax-free payouts (aldersopsparing, § 53 A) are taxed whole as work income or
+   * only on their growth as savings income (no ruling: whole is the cautious reading).
+   */
+  esPensionWealth: boolean; esFreePayout: 'all' | 'gain';
+  /** Living outside Denmark: PAL-skat exemption applied for (form 07.058), so a Danish pension's return is untaxed. */
+  palExemptAbroad: boolean;
+  /** Years lived outside Denmark between your 15th birthday and today (folkepension is earned by years in Denmark). */
+  yearsAbroad: number;
   // housing
   /** Rent + utilities per month (today's money), paid on the days you live in no home you own. */
   rent: number;
@@ -196,6 +206,10 @@ export interface IncomeTaxContext {
   age?: number;
   /** Interest received, before any interest paid (Spain: mortgage interest is not deductible). */
   interest?: number;
+  /** Spain, an option: the growth part of Danish tax-free pension payouts, taxed as savings income. */
+  pensionGain?: number;
+  /** Tax another country (Denmark) charged on `income` that is also in this country's general base: credited. */
+  foreignTax?: { tax: number; income: number };
   kommune: number; kirke: number;
   f: number;               // threshold indexation factor vs. the rates' base year
 }
@@ -209,7 +223,7 @@ export interface IncomeTaxResult {
 }
 
 /** Savings income already taxed in the year, and an allowance still free to set against more of it. */
-export interface SavingsRoom { savings: number; allowance: number }
+export interface SavingsRoom { savings: number; allowance: number; /** Spain: the regional half's own unused mínimo. */ allowance2?: number }
 
 /** value: cap on the account's value; deposits: on total deposits; yearly: on each year's deposits. */
 export interface AskCapRule { cap: number; basis: 'value' | 'deposits' | 'yearly' }

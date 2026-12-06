@@ -18,17 +18,18 @@ describe('progressive brackets', () => {
 
 describe('Spain', () => {
   const ES = makeES({ fx: 1, region: 'madrid' });
-  it('salary of 40.000 € in Madrid: social security 6,5% and the combined scale minus the mínimo', () => {
+  it('salary of 40.000 € in Madrid: social security 6,5%, each half of the scale less its own mínimo', () => {
     // SS 2.600; net work 40.000 − 2.600 − 2.000 = 35.400 (no reduction above 19.747,50)
-    // scale(35.400) = 2.241 + 187,0051 + 1.280,82707 + 296,45176 + 4.170 + 62,6 = 8.237,88393; scale(5.550) = 999
+    // state half: 1.182,75 + 930 + 2.250 + 37 = 4.399,75 less 5.550 × 9,5% = 527,25 → 3.872,50
+    // Madrid half: 1.135,7887 + 603,73787 + 2.098,60736 = 3.838,13393 less Madrid's mínimo 5.956,65 × 8,5% = 506,31525
     const r = ES.incomeTax(ctx({ salary: 40000 }));
     expect(r.am).toBeCloseTo(2600, 6);
-    expect(r.state).toBeCloseTo(8237.88393 - 999, 4);
-    expect(r.total).toBeCloseTo(2600 + 7238.88393, 4);
+    expect(r.state).toBeCloseTo(3872.5 + 3331.81868, 4);
+    expect(r.total).toBeCloseTo(2600 + 7204.31868, 4);
   });
   it('scales with the exchange rate', () => {
     const r = makeES({ fx: 7.46, region: 'madrid' }).incomeTax(ctx({ salary: 40000 * 7.46 }));
-    expect(r.total).toBeCloseTo((2600 + 7238.88393) * 7.46, 2);
+    expect(r.total).toBeCloseTo((2600 + 7204.31868) * 7.46, 2);
   });
   it('work-income reduction (art. 20) by net work income', () => {
     expect(esWorkReduction(14000)).toBe(7302);

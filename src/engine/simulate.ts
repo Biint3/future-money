@@ -163,6 +163,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const s53 = I.pensionScheme === '53a';
   let pS = s53 ? Math.max(0, pen - Math.min(Math.max(0, I.ordinaryNow ?? 0), pen)) : 0;
   let pA = Math.min(Math.max(0, I.alderNow ?? 0), pen - pS), pL = I.pensionPayout === 'life' ? pen - pS - pA : 0;
+  // contributions still in the tax-free pots (today's balances count as contributions), for a payout taxed on its growth
+  let cS = pS, cA = pA;
   let depotBasis = I.depot, askDepCum = I.ask;
   let askLoss = 0, depotLoss = 0, palLoss = 0, loss53 = 0;
   // Denmark's deferred exit tax on shares, after a move abroad (henstand)
@@ -287,9 +289,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     };
     let askRoom = room(), askTaxPaid = 0;
     // income by country of residence, for taxing a year split by a move
-    interface Bucket { m: number; sal: number; own: number; emp: number; penPay: number; alder: number; statePen: number; rental: number; gain: number; pSal: number; pOwn: number; pEmp: number; pPay: number; pState: number }
+    interface Bucket { m: number; sal: number; own: number; emp: number; penPay: number; penGain: number; alder: number; statePen: number; rental: number; gain: number; pSal: number; pOwn: number; pEmp: number; pPay: number; pState: number }
     const buckets = new Map<TaxSystemId, Bucket>();
-    const bucket = (id: TaxSystemId) => { let b = buckets.get(id); if (!b) { b = { m: 0, sal: 0, own: 0, emp: 0, penPay: 0, alder: 0, statePen: 0, rental: 0, gain: 0, pSal: 0, pOwn: 0, pEmp: 0, pPay: 0, pState: 0 }; buckets.set(id, b); } return b; };
+    const bucket = (id: TaxSystemId) => { let b = buckets.get(id); if (!b) { b = { m: 0, sal: 0, own: 0, emp: 0, penPay: 0, penGain: 0, alder: 0, statePen: 0, rental: 0, gain: 0, pSal: 0, pOwn: 0, pEmp: 0, pPay: 0, pState: 0 }; buckets.set(id, b); } return b; };
     let cb = bucket(R.id);
 
     const putInvest = (amt: number) => {
@@ -420,7 +422,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const penPay = a >= payoutDay ? penPayR + penLifeR : 0, penFree = a >= payoutDay ? penFreeR : 0;
         // aldersopsparing and § 53 A pay out tax-free in Denmark only; living abroad, the country you live in
         // taxes them as pension income (the app does not model Danish withholding or treaties: docs/RATES.md)
-        const penTaxable = penPay + (R.id === 'dk' ? 0 : penFree), penFreeHere = R.id === 'dk' ? penFree : 0;
+        // Spain, as an option: only their growth, as savings income
+        const gainOnly = R.id === 'es' && I.esFreePayout === 'gain', p53 = Math.min(pen53R, penFree);
+        const penGain = gainOnly ? (penFree - p53) * (pA > 0 ? Math.max(0, 1 - cA / pA) : 0) + p53 * (pS > 0 ? Math.max(0, 1 - cS / pS) : 0) : 0;
+        const penTaxable = penPay + (R.id === 'dk' || gainOnly ? 0 : penFree), penFreeHere = R.id === 'dk' ? penFree : 0;
         // children at home: their costs, and (living in Denmark) the child benefit by age band
         let kidCost = 0, benefit = 0;
         for (const k of kids) {
@@ -454,7 +459,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const pDep = (pOwn + pEmp) * R.pensionDepositFactor();
 
         const q = fm / 12;
-        cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penTaxable * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
+        cb.m += fm; cb.sal += salary * q; cb.own += own * q; cb.emp += emp * q; cb.penPay += penTaxable * q; cb.penGain += penGain * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
         cb.pSal += pSal * q; cb.pOwn += pOwn * q; cb.pEmp += pEmp * q; cb.pPay += pPay * q; cb.pState += pState * q;
         pSalT += pSal * q; pOwnT += pOwn * q; pEmpT += pEmp * q; pPayT += pPay * q; pStateT += pState * q; pDepT += pDep * q;
         salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFreeHere * q; statePenT += statePen * q;
@@ -478,6 +483,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const dF = R.pensionDepositFactor();
         pL = Math.max(0, pL + (toLife * dF - (a >= payoutDay ? penLifeR : 0)) / 12 * fm);
         const pay53 = a >= payoutDay ? Math.min(pen53R, penFree) : 0;
+        const outA = (penFree - pay53) / 12 * fm, out53 = pay53 / 12 * fm;
+        if (pA > 0) cA *= Math.max(0, 1 - outA / pA);
+        if (pS > 0) cS *= Math.max(0, 1 - out53 / pS);
+        cA += alder * dF / 12 * fm; cS += to53 * dF / 12 * fm;
         pA = Math.max(0, pA + (alder * dF - (penFree - pay53)) / 12 * fm);
         pS = Math.max(0, pS + (to53 * dF - pay53) / 12 * fm);
         dep53T += to53 * dF / 12 * fm; pay53T += pay53 / 12 * fm;
@@ -538,13 +547,15 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       else { tax53 = R.pensionReturnTax(net); pS -= tax53; }
     }
     const pNet = (pen - y0.pen - penDepT + penPayT) - ret53 - palLoss; palLoss = Math.max(0, -pNet);
-    // PAL-skat is collected by the pension company, so it follows the scheme's country (today's), not where you live
-    const palTax = T.pensionReturnTax(pNet);
+    // PAL-skat is collected by the pension company, so it follows the scheme's country (today's), not where you
+    // live; living outside Denmark you can be exempted from it (form 07.058, an option)
+    const palFree = T.id === 'dk' && R.id !== 'dk' && I.palExemptAbroad !== false;
+    const palTax = palFree ? 0 : T.pensionReturnTax(pNet);
     const ord = pen - (pS + tax53);
     if (ord > 0) { const keep = Math.max(0, 1 - palTax / ord); pL *= keep; pA *= keep; }
     pen -= palTax + tax53;
     const pNet2 = (pen2 - y0p - pDepT + pPayT) - palLoss2; palLoss2 = Math.max(0, -pNet2);
-    const palTax2 = P ? T.pensionReturnTax(pNet2) : 0;
+    const palTax2 = P && !palFree ? T.pensionReturnTax(pNet2) : 0;
     pen2 = Math.max(0, pen2 - palTax2);
     const nki = cashInterest - interestPaid + nki53; // recurring part; a sale gain is one-off
     // A short first year is taxed as if its income ran all year, then cut to the months covered
@@ -560,7 +571,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       const k = Math.min(1, b.m / 12);
       if (k <= 0) continue;
       const Tb = sys(id), nkiB = months > 0 ? nki * b.m / months : 0;
-      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionOwn: b.own / kk, pensionTaxed: b.alder / kk, year, pensionPay: b.penPay / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, age: ageEnd, interest: (months > 0 ? cashInterest * b.m / months : 0) / kk, kommune: I.kommune, kirke: I.kirke, f });
+      const ctx = (kk: number, gain: number) => ({ salary: (b.sal - b.own) / kk, pensionContrib: (b.own + b.emp) / kk, pensionOwn: b.own / kk, pensionTaxed: b.alder / kk, year, pensionPay: b.penPay / kk, pensionGain: b.penGain / kk, statePension: b.statePen / kk, nki: nkiB / kk, capGain: gain, rentalIncome: b.rental / kk, age: ageEnd, interest: (months > 0 ? cashInterest * b.m / months : 0) / kk, kommune: I.kommune, kirke: I.kirke, f });
       let r: IncomeTaxResult, full: IncomeTaxResult;
       if (k >= 1 - 1e-9) r = full = Tb.incomeTax(ctx(1, b.gain));
       else {
@@ -601,6 +612,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     if (purchaseCash > 0 && cash < 0 && -cash > buyShortfall) { buyShortfall = -cash; buyShortfallYear = year; }
     if (pen < 0) pen = 0;
     pS = Math.min(pS, pen); pL = Math.min(pL, pen - pS); pA = Math.min(pA, pen - pS - pL);
+    cS = Math.min(cS, pS); cA = Math.min(cA, pA);
 
     const yearEnd = Math.min(end, dayFrom(year + 1, 1, 1)), deflator = priceAt(yearEnd);
     if (opts.points) snapshot(yearEnd, deflator);
