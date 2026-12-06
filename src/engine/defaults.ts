@@ -28,7 +28,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   salary: 600000, salaryGrowth: 0.03,
   pensionOwn: 0.04, pensionEmployer: 0.08, career: [],
   payoutAge: 67, payoutYears: 25, statePension: 7000, statePensionAge: 70,
-  pensionPayout: 'rate', alderYearly: 0, alderNow: 0,
+  pensionPayout: 'rate', alderYearly: 0, alderNow: 0, pensionScheme: 'ordinary', ordinaryNow: 0,
   children: [], childCost: 3000, childBenefit: 'full',
   partner: false, partnerBirth: '1995-01-01', partnerSalary: 450000, partnerGrowth: 0.025, partnerPensionOwn: 0.04, partnerPensionEmployer: 0.08,
   partnerRetireAge: 67, partnerPension: 0, partnerStatePension: 7000, married: false,

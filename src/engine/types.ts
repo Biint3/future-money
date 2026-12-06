@@ -28,6 +28,15 @@ export interface Inputs {
   alderYearly: number;
   /** The part of today's pension balance held in aldersopsparing. */
   alderNow: number;
+  /**
+   * Denmark: the kind of pension scheme. 'ordinary': contributions deductible, returns pay PAL-skat, payouts
+   * taxed. '53a': a scheme under pensionsbeskatningsloven § 53 A without deduction (often chosen by people
+   * who expect to move abroad): contributions are taxed as salary, the yearly return is capital income while
+   * you live in Denmark (no PAL-skat), payouts are tax-free. Applies to your own pension, not a partner's.
+   */
+  pensionScheme: 'ordinary' | '53a';
+  /** With '53a': the part of today's pension balance still in an ordinary scheme (from before). */
+  ordinaryNow: number;
   statePension: number; statePensionAge: number; // monthly, today's money
   // spending (monthly unless stated)
   living: number; yearly: number; retireSpend: number;
@@ -252,6 +261,10 @@ export interface YearRow {
   gross: number; salary: number; pensionContrib: number; penPay: number; statePen: number;
   /** Of penPay: the tax-free part (aldersopsparing). */
   penPayFree: number;
+  /** Balance at 31 December of the pension held under § 53 A (part of `pension`). */
+  pension53: number;
+  /** Its return this year taxed as Danish capital income, after losses carried forward (0 while abroad). */
+  pension53Return: number;
   /**
    * Of shareTax: exit tax paid this year on share gains when moving abroad (Denmark: 100.000 kr or more in
    * shares): all of it when you leave, or with the deferral, the repayments as the shares are sold.
