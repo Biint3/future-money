@@ -6,7 +6,7 @@ import { otherRule } from './stopWork';
 const post = (m: McResponse) => (self as unknown as Worker).postMessage(m);
 
 self.onmessage = (e: MessageEvent<McRequest>) => {
-  const { id, inputs, runs } = e.data;
+  const { id, inputs, runs, alt } = e.data;
   const t0 = performance.now();
   const acc = new McAccumulator(inputs as Inputs, runs);
   for (let i = 0; i < runs; i++) {
@@ -15,6 +15,7 @@ self.onmessage = (e: MessageEvent<McRequest>) => {
   }
   post({ id, type: 'done', summary: acc.summary(), ms: performance.now() - t0 });
   // the other retirement spending rule, for "with guardrails X% (Y% without)"
+  if (!alt) return;
   const other = new McAccumulator(otherRule(inputs as Inputs), runs);
   for (let i = 0; i < runs; i++) other.add(i + 1);
   post({ id, type: 'alt', pLasts: other.summary().pLasts });

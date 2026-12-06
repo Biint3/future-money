@@ -5,7 +5,8 @@ import { McAccumulator, MC_RUNS, type Inputs, type McSummary } from '../engine';
 import McWorker from './mc.worker?worker&inline';
 import { otherRule } from './stopWork';
 
-export interface McRequest { id: number; inputs: Inputs; runs: number }
+/** `alt`: also run the other retirement spending rule (not needed for plans simulated in the background). */
+export interface McRequest { id: number; inputs: Inputs; runs: number; alt: boolean }
 export type McResponse =
   | { id: number; type: 'progress'; done: number; runs: number }
   | { id: number; type: 'done'; summary: McSummary; ms: number }
@@ -28,6 +29,8 @@ export class McRunner {
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private cb: McCallbacks, private runs = MC_RUNS, private debounceMs = 150) {}
+  /** Whether a run also does the other spending rule: only when someone listens for it. */
+  private get alt(): boolean { return !!this.cb.alt; }
 
   /** Schedules a run for these inputs, replacing any pending or running one. */
   request(inputs: Inputs): void {
@@ -50,7 +53,7 @@ export class McRunner {
         if (this.busy) { this.worker?.terminate(); this.worker = null; } // drop the stale run
         if (!this.worker) this.worker = this.spawn();
         this.busy = true;
-        this.worker.postMessage({ id, inputs, runs: this.runs } satisfies McRequest);
+        this.worker.postMessage({ id, inputs, runs: this.runs, alt: this.alt } satisfies McRequest);
         return;
       } catch {
         this.workerOk = false; this.worker = null;
@@ -65,7 +68,7 @@ export class McRunner {
       const m = e.data;
       if (m.id !== this.seq) return;
       if (m.type === 'progress') this.cb.progress(m.done, m.runs);
-      else if (m.type === 'done') this.cb.done(m.summary, m.ms, 'worker');
+      else if (m.type === 'done') { if (!this.alt) this.busy = false; this.cb.done(m.summary, m.ms, 'worker'); }
       else { this.busy = false; this.cb.alt?.(m.pLasts); }
     };
     w.onerror = ev => {
@@ -86,7 +89,7 @@ export class McRunner {
       const end = Math.min(this.runs, acc.count + CHUNK);
       while (acc.count < end) acc.add(acc.count + 1);
       if (acc.count < this.runs) { this.cb.progress(acc.count, this.runs); setTimeout(step, 0); }
-      else { this.cb.done(acc.summary(), performance.now() - t0, 'main thread'); setTimeout(alt, 0); }
+      else { this.cb.done(acc.summary(), performance.now() - t0, 'main thread'); if (this.alt) setTimeout(alt, 0); }
     };
     // then the other spending rule, in the same slices
     const other = new McAccumulator(otherRule(inputs), this.runs);

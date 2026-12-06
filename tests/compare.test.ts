@@ -44,10 +44,10 @@ describe('plans side by side', () => {
 
   it('taxes: summed in today\'s money from each year\'s prices; the difference is neither better nor worse', () => {
     const P = [plan('base'), plan('earlier', { retireAge: 60 })];
-    const R = sideBySide(P, 60, true, money, 'earlier');
+    const R = sideBySide(P, 60, true, money, true);
     // the plans retire at different ages: the label says whose age 60 is
-    expect(R[0].label).toBe("Net worth at 60 (earlier's retirement age)");
-    expect(sideBySide(P.slice(0, 1), 65, true, money, 'base')[0].label).toBe('Net worth at 65');
+    expect(R[0].label).toBe("Net worth at 60, when the plan you're on retires");
+    expect(sideBySide(P.slice(0, 1), 65, true, money, true)[0].label).toBe('Net worth at 65');
     const sum = (res: typeof P[0]['res']) => res.years.reduce((t, r) => t + (r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax) / r.priceIndex, 0);
     expect(R[5].cells[0].text).toBe(money(sum(P[0].res)));
     const less = sum(P[1].res) < sum(P[0].res);

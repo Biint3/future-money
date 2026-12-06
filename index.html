@@ -45,13 +45,14 @@ dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
 .cardhead{display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap;justify-content:space-between}
 .cmpwith{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px;margin:4px 0 6px}.cmpwith[hidden]{display:none}
 .cmplab{color:var(--mute)}.cmpck{display:inline-flex;gap:6px;align-items:center;min-height:36px;cursor:pointer}.cmpck input{width:20px;min-height:20px;margin:0;accent-color:var(--ink)}
-.cmpck input[aria-disabled=true]+span{color:var(--mute)}.cmpmsg:empty{display:none}
+.cmpck:has(input[aria-disabled=true]){opacity:.55}.cmpmsg:empty{display:none}
 .dashsw{color:var(--ink);vertical-align:middle;flex:none}.dashsw.mute{color:var(--mute)}
 .keys .dashkey{display:inline-flex;gap:6px;align-items:center}
 .sidetab{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
 .sidetab th,.sidetab td{padding:8px 12px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;vertical-align:top}
 .sidetab thead th{font-size:14px;position:static;background:none;white-space:normal;max-width:11em;min-width:7em}.sidetab thead th .dashsw{margin-right:6px}
 .sidetab tbody th{text-align:left;font-weight:400;color:var(--ink);padding-left:0;white-space:normal;position:sticky;left:0;z-index:1;background:var(--bg)}
+.sidetab thead th:first-child{position:sticky;left:0;z-index:2;background:var(--bg)}.sidetab tbody th,.sidetab thead th:first-child{box-shadow:inset -1px 0 0 var(--rule)}
 .sidetab .on{background:light-dark(#eef6f9,#16323f)}
 .sbstart{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.sbstart.line{flex-basis:100%;order:9}.sbstart .note{margin:0}.sbst{font-weight:500}
 .promote{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}.promote .btn{font-weight:700;border-width:2px;border-color:var(--ink)}.promote .note{margin:6px 0 0}
@@ -313,7 +314,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <p class="cap" id="c3cap"></p>
     <p class="note zoomnote" data-zn hidden></p>
     <div class="keys" id="keys3"></div>
-    <p class="note" id="mcStatus" aria-live="polite"></p>
+    <p class="note mcline"><span id="mcStatus" aria-live="polite"></span> <span id="mcProg"></span></p>
     <div class="fig" id="fig3"><div id="chart3" role="img" aria-label="Fan chart of total net worth by age: 10th, 25th, 50th, 75th and 90th percentile of simulated markets"></div></div>
     <p class="note" id="mcSpend" hidden></p>
   </div>

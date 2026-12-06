@@ -23,7 +23,7 @@ import { circled, eventText, lineEvents, netWorthKeys, renderNetWorth } from './
 import { redrawGrips, setEventGrips } from './charts/eventDrag';
 import { edgeDay, moveEdges, moveEvent, movesByAge, nudgeEvent, type Edge, type Moved } from './eventMove';
 import { incomeUseKeys, renderIncomeUse } from './charts/incomeUse';
-import { fanCaption, fanKeys, renderFan } from './charts/fan';
+import { fanCaption, fanCompareNote, fanKeys, renderFan } from './charts/fan';
 import { SK, renderSankey, sankeyYears } from './charts/sankey';
 import { renderTaxes, taxKeys, taxLine } from './charts/taxes';
 import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
@@ -84,9 +84,10 @@ let pendingKey = ''; // inputs of the latest request
 let last: { res: E.RunResult; ms: E.Milestones } | null = null;
 /** In a scenario, the baseline's deterministic run, for the KPI comparison. */
 let baseLast: { res: E.RunResult; ms: E.Milestones } | null = null;
-const status = (t: string) => { byId('mcStatus').textContent = t; };
+// announced once when a run starts and when it ends; the percentage is shown, not read out
+const status = (t: string) => { if (byId('mcStatus').textContent !== t) byId('mcStatus').textContent = t; byId('mcProg').textContent = ''; };
 const runner = new McRunner({
-  progress: (done, runs) => status(`Simulating ${runs.toLocaleString('da-DK')} markets… ${Math.round(done / runs * 100)}%`),
+  progress: (done, runs) => { const t = `Simulating ${runs.toLocaleString('da-DK')} markets…`; if (byId('mcStatus').textContent !== t) byId('mcStatus').textContent = t; byId('mcProg').textContent = `${Math.round(done / runs * 100)}%`; },
   done: (summary, ms, where) => {
     mc = summary; mcKey = pendingKey;
     mcCache.delete(mcKey); mcCache.set(mcKey, { summary, alt: null }); trimCache();
@@ -146,7 +147,10 @@ function renderMc(): void {
   if (mc) {
     // compared plans whose markets are done: their medians, in their line patterns
     const others = comparedPlans().map(p => ({ name: p.name, k: p.k, mc: mcCache.get(keyOf(p.inputs))?.summary })).filter((o): o is { name: string; k: number; mc: E.McSummary } => !!o.mc);
-    byId('keys3').innerHTML = fanKeys() + others.map(o => `<span class="dashkey">${dashSwatch(o.k)}Median, ${esc(o.name)}</span>`).join('');
+    const on = others.length ? (S.scen.list.length ? activeName() : 'This plan') : '';
+    byId('keys3').innerHTML = fanKeys(on) + others.map(o => `<span class="dashkey">${dashSwatch(o.k)}Median, ${esc(o.name)}</span>`).join('');
+    byId('c3cap').textContent = fanCaption(S.inp, E.MC_RUNS) + (others.length ? ` ${fanCompareNote}` : '');
+    byId('chart3').setAttribute('aria-label', `Fan chart of total net worth by age: 10th, 25th, 50th, 75th and 90th percentile of simulated markets${on ? ` for ${on}, with the median of ${others.map(o => o.name).join(', ')}` : ''}`);
     renderFan(c3, mc, S.inp, v, others);
   }
   { const g = mc && !stale ? guardrailLine(S.inp, mc, mcAlt) : null, el = byId('mcSpend'); el.hidden = !g; el.textContent = g ?? ''; }
@@ -173,7 +177,7 @@ function update(): void {
     pendingKey = key;
     const hit = mcCache.get(key);
     if (hit) { runner.cancel(); mc = hit.summary; mcKey = key; mcAlt = hit.alt; status(''); }
-    else if (key !== mcKey) { bgRunner.cancel(); bgKey = ''; status('Simulating…'); runner.request(S.inp); }
+    else if (key !== mcKey) { bgRunner.cancel(); bgKey = ''; status(`Simulating ${E.MC_RUNS.toLocaleString('da-DK')} markets…`); runner.request(S.inp); }
   }
   queueBg();
   renderZoomBar(...planYears(res)); renderZoomNotes();
@@ -268,10 +272,10 @@ function renderSide(res: E.RunResult, plans: CmpPlan[], v: ReturnType<typeof vie
     ...plans.filter(p => p.id !== BASE),
   ];
   const side: SidePlan[] = cols.map(c => ({ id: c.id, name: c.name, res: c.res, chance: chance(c.inputs), frozen: c.frozen }));
-  const rows = sideBySide(side, S.inp.retireAge, S.real, d => v.money(d), here);
+  const rows = sideBySide(side, S.inp.retireAge, S.real, d => v.money(d), true);
   const swatch = (c: Col) => (c.on ? solidSwatch(22) : c.k !== undefined && c.k >= 0 ? dashSwatch(c.k, 22) : '');
   const head = cols.map(c => `<th scope="col"${c.on ? ' class="on"' : ''}>${swatch(c)}${esc(c.name)}${c.on ? ' <span class="note">(you\'re on it)</span>' : ''}${c.k === -1 ? ' <span class="note">(not drawn)</span>' : ''}</th>`).join('');
-  const cell = (x: (typeof rows)[number]['cells'][number], on: boolean) => `<td${on ? ' class="on"' : ''}><b>${esc(x.text)}</b>${x.delta ? ` <span class="kd${x.delta.better === true ? ' pos' : x.delta.better === false ? ' loss' : ''}">${esc(x.delta.text).replace(/^([▲▼]) ?/, '<span aria-hidden="true">$1 </span>')}${x.delta.better === null ? '' : `<span class="sr"> (${x.delta.better ? 'better' : 'worse'})</span>`}</span>` : ''}</td>`;
+  const cell = (x: (typeof rows)[number]['cells'][number], on: boolean) => `<td${on ? ' class="on"' : ''}${x.text === 'simulating…' ? ' aria-busy="true"' : ''}><b>${esc(x.text)}</b>${x.delta ? ` <span class="kd${x.delta.better === true ? ' pos' : x.delta.better === false ? ' loss' : ''}">${esc(x.delta.text).replace(/^([▲▼]) ?/, '<span aria-hidden="true">$1 </span>')}${x.delta.better === null ? '' : `<span class="sr"> (${x.delta.better ? 'better' : 'worse'})</span>`}</span>` : ''}</td>`;
   const sw = cols.filter(c => !c.on && !c.frozen).map(c => `<button type="button" class="btn small" data-switch="${esc(c.id)}">Switch to ${esc(c.name)}</button>`);
   const promote = inScen ? `<div class="promote"><button type="button" class="btn small" data-promote="${esc(act)}" aria-describedby="promoteWhy">Make ${esc(here)} the baseline</button>
     <p class="note" id="promoteWhy">Its changes become the baseline, and the current baseline is kept as a scenario. You can undo this.</p></div>` : '';
