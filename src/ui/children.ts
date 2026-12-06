@@ -1,7 +1,8 @@
 // Children under Spending: one date of birth each (a future date is a planned child), with a short
 // read-out of the years their costs and the child benefit run.
 import { ageOn, birthday, dayOf, isIsoDate, isoOf } from '../engine';
-import { esc, fmtDate } from './format';
+import { dateInputHtml, setDateValue } from './datePicker';
+import { esc, fmtDate, parseDate } from './format';
 import { S, pushHistory, save } from './state';
 import { byId, setError } from './inputs';
 import { countriesLivedIn } from './schema';
@@ -22,15 +23,15 @@ export function renderChildren(): void {
   const C = S.inp.children;
   const max = `${+S.inp.startDate.slice(0, 4) + 40}-12-31`;
   box.innerHTML = C.length
-    ? C.map((d, i) => `<div class="f kid"><label for="${kid(i)}">Child ${i + 1}, born</label><input type="date" id="${kid(i)}" min="1950-01-01" max="${max}" required aria-describedby="e_${kid(i)} r_${kid(i)}"><p class="note kidnote"><span id="r_${kid(i)}">${esc(readout(d))}</span><button type="button" class="btn small" data-kid-rm="${i}" aria-label="Remove child ${i + 1}">Remove</button></p><div class="ferr" id="e_${kid(i)}" role="alert" hidden></div></div>`).join('')
+    ? C.map((d, i) => `<div class="f kid"><label for="${kid(i)}">Child ${i + 1}, born</label>${dateInputHtml(kid(i), '1950-01-01', max, `aria-describedby="e_${kid(i)} r_${kid(i)}"`)}<p class="note kidnote"><span id="r_${kid(i)}">${esc(readout(d))}</span><button type="button" class="btn small" data-kid-rm="${i}" aria-label="Remove child ${i + 1}">Remove</button></p><div class="ferr" id="e_${kid(i)}" role="alert" hidden></div></div>`).join('')
     : `<p class="note">No children. Add one (or a planned one, with a future date) to count their costs${countriesLivedIn(S.inp).has('dk') ? ' and, in Denmark, the børne- og ungeydelse (child benefit)' : ''}.</p>`;
-  C.forEach((d, i) => { (byId(kid(i)) as HTMLInputElement).value = d; });
+  C.forEach((d, i) => setDateValue(byId(kid(i)) as HTMLInputElement, d));
 }
 
 /** A changed date of birth. Returns true when the inputs changed. */
 export function childChanged(i: number, el: HTMLInputElement): boolean {
-  const v = el.value;
-  if (!isIsoDate(v)) { setError(el.id, 'Enter a date of birth.'); return false; }
+  const v = parseDate(el.value);
+  if (!v || !isIsoDate(v)) { setError(el.id, 'Enter a date of birth as dd.mm.yyyy.'); return false; }
   setError(el.id, null);
   pushHistory(`the change to child ${i + 1}`);
   S.inp = { ...S.inp, children: S.inp.children.map((d, j) => (j === i ? v : d)) }; save();

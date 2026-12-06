@@ -119,12 +119,21 @@ export function trackMini(st: MiniTrack, plan: string, inputs: string, nums: Min
 
 let miniState: MiniTrack = { ref: null, last: null };
 let miniShown = '';
+/** When the last edit was made: its chips show for CHIP_MS, then fade out over FADE_MS. */
+let editAt = 0, fadeTimer = 0;
+export const CHIP_MS = 10_000, FADE_MS = 1_000;
 
 function renderMini(f: MiniFacts, nums: MiniNums, plan: string | undefined, inputs: string, v: View): void {
   const el = document.getElementById('miniK');
   if (!el) return;
-  if (plan !== undefined) miniState = trackMini(miniState, plan, inputs, nums);
-  const ch = plan !== undefined && miniState.ref ? miniChanges(miniState.ref, nums, d => v.money(d)) : {};
+  if (plan !== undefined) {
+    const before = miniState.last;
+    miniState = trackMini(miniState, plan, inputs, nums);
+    if (before && before.plan === plan && before.inputs !== inputs) editAt = Date.now();
+  }
+  // the chips of an edit stay a few seconds, timed from the edit (a figure filled in later, like the chance, goes with them)
+  const left = editAt + CHIP_MS - Date.now();
+  const ch = plan !== undefined && miniState.ref && left > 0 ? miniChanges(miniState.ref, nums, d => v.money(d)) : {};
   const sig = JSON.stringify(ch);
   // a highlight when the changes are new (an edit), not when the same ones are drawn again (markets finishing)
   const fresh = sig !== miniShown && sig !== '{}';
@@ -135,6 +144,14 @@ function renderMini(f: MiniFacts, nums: MiniNums, plan: string | undefined, inpu
     const chip = c ? `<em class="md${c.better === true ? ' pos' : c.better === false ? ' loss' : ''}" title="${how ? `${how[0].toUpperCase()}${how.slice(1)} since` : 'Since'} your last change">${esc(c.text)}<span class="sr"> since your last change${how ? `, ${how}` : ''}</span></em>` : '';
     return `<span class="mk${c && fresh ? ' flash' : ''}${c ? ' moved' : ''}"${it.title ? ` title="${esc(it.title)}"` : ''}><small>${esc(it.label)}</small><span class="mv"><b>${esc(it.value)}</b>${chip}</span></span>`;
   }).join('');
+  clearTimeout(fadeTimer);
+  if (sig !== '{}') {
+    fadeTimer = window.setTimeout(() => {
+      el.querySelectorAll('.md').forEach(m => m.classList.add('fade'));
+      el.querySelectorAll('.mk.moved').forEach(m => m.classList.remove('moved'));
+      fadeTimer = window.setTimeout(() => { el.querySelectorAll('.md').forEach(m => m.remove()); miniShown = ''; }, FADE_MS);
+    }, Math.max(0, left));
+  }
 }
 
 export function setHeadline(res: RunResult, ms: Milestones, stop: number | null | undefined): void {

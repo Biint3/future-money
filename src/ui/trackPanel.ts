@@ -7,6 +7,7 @@ import { S, activeName, editBaseline, inScenario, inputsFrom, loadIntoBaseline, 
 import { MAX_PLANS, addPlan, balancesToday, checkInFromInputs, checkInNetWorth, newId, planFromRun, planPointDay, planValueAt, trackVerdict, uniquePlanName, upsertCheckIn, type CheckIn, type Track } from './tracking';
 import { FONT, moneyAxis, palette, type Option } from './charts/theme';
 import { SCENARIOS_FULL, tryAsScenario } from './scenarioBar';
+import { dateInputHtml } from './datePicker';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const msg = (t: string) => { byId('trackMsg').textContent = t; };
@@ -36,7 +37,7 @@ export function renderCheckInForm(): void {
   // prefilled from the latest check-in, or from today's balances: usually only a few figures change
   const base: Record<string, number> = { ...(S.track.checkins.at(-1) ?? balancesToday(S.inp)) };
   byId('ckForm').innerHTML = `<div class="ckgrid">
-    <label>Date<input type="date" id="ck_date" required></label>
+    <label>Date${dateInputHtml('ck_date', '1950-01-01', S.inp.startDate)}</label>
     ${CK_FIELDS.map(([k, n]) => `<label>${n} (${u})<input id="ck_${k}" inputmode="decimal" placeholder="0" value="${base[k] ? esc(formatInput(base[k], 'money', S.cur, S.inp.eurDkk)) : ''}"></label>`).join('')}
     <label style="grid-column:1/-1">Note<input id="ck_note" maxlength="200" style="text-align:left" placeholder="optional"></label>
   </div><div class="btns"><button type="button" class="btn" id="ckAdd">Add check-in</button></div>`;
