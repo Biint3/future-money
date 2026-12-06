@@ -1,4 +1,5 @@
 // Page entry: wires controls to state, runs the engine and renders.
+import './fonts.css';
 import * as echarts from 'echarts';
 import * as E from '../engine';
 import { esc, fmtDate, fmtMoneyExact, rulesAsOf } from './format';
