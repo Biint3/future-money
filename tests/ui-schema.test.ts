@@ -201,3 +201,14 @@ describe('breaks and job changes in the form', () => {
   });
 });
 
+
+describe('country cards', () => {
+  it('summarises each country in one line, in European format', async () => {
+    const { countrySummary } = await import('../src/ui/schema');
+    const I = { ...EXAMPLE_DEFAULTS, kommune: 0.2505, kirke: 0.0087, esRegion: 'catalonia' as const, usStateTax: 0.05, usPropertyTax: 0.012, usdDkk: 6.4, chMultiplier: 2.14, chfDkk: 8 };
+    expect(countrySummary('dk', I)).toBe('municipal 25,05%, church 0,87%');
+    expect(countrySummary('es', I)).toBe('Catalonia');
+    expect(countrySummary('us', I)).toBe('state 5%, property 1,2%, 6,4 kr per $');
+    expect(countrySummary('ch', I)).toBe('Steuerfuss 2,14, 8 kr per CHF');
+  });
+});

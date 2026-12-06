@@ -1,7 +1,8 @@
 // The input form, rendered from the schema. Values out of bounds are refused with an inline message.
 import type { CareerStep, Home, Inputs } from '../engine';
 import { esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate, parseNumber, unitSymbol } from './format';
-import { FIELD_BY_KEY, GROUPS, crossChecks, fieldError, labelOf, shown, type Field, type NumField } from './schema';
+import { FIELD_BY_KEY, GROUPS, countrySummary, crossChecks, fieldError, labelOf, shown, type Field, type NumField } from './schema';
+import { TAX_SYSTEM_NAMES, type TaxSystemId } from '../engine';
 import { S, pushHistory, save } from './state';
 import { renderHomes, homeChanged } from './homes';
 import { careerChanged, renderCareer } from './career';
@@ -77,8 +78,17 @@ export function commit<T>(next: Inputs, issueKey: string, f: Field<T>, el: HTMLI
   return true;
 }
 
+const countryName = (id: TaxSystemId) => (id === 'flat' ? 'Other country' : TAX_SYSTEM_NAMES[id].replace(/ \(.*\)$/, ''));
+/** A group's fields; those of a country go in a folded card per country, shown while the plan uses it. */
+function groupFields(fields: Field[]): string {
+  const plain = fields.filter(f => !f.country).map(f => fieldHtml(f, S.inp, 'f_' + f.key)).join('');
+  const ids = [...new Set(fields.flatMap(f => (f.country ? [f.country] : [])))];
+  return plain + ids.map(id => `<details class="ccard" id="cc_${id}"><summary><b>${esc(countryName(id))}</b> <span class="csum" id="csum_${id}"></span></summary>${
+    fields.filter(f => f.country === id).map(f => fieldHtml(f, S.inp, 'f_' + f.key)).join('')}</details>`).join('');
+}
+
 export function renderFields(): void {
-  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.fields.map(f => fieldHtml(f, S.inp, 'f_' + f.key)).join('')}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
+  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${groupFields(g.fields)}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
   fillFields();
 }
 
@@ -99,6 +109,13 @@ export function refreshShown(): void {
     const box = byId('f_' + f.key)?.closest<HTMLElement>('.f, .chk');
     if (box) box.hidden = !shown(f, S.inp);
   }
+  // a country's card shows while any of its settings applies, with a one-line summary
+  document.querySelectorAll<HTMLDetailsElement>('details.ccard').forEach(d => {
+    const id = d.id.slice(3) as TaxSystemId;
+    d.hidden = !GROUPS.some(g => g.fields.some(f => f.country === id && shown(f, S.inp)));
+    const s = document.getElementById('csum_' + id);
+    if (s) s.textContent = countrySummary(id, S.inp);
+  });
   // labels that name a country's terms (ASK, folkepension) follow the country you live in
   for (const g of GROUPS) for (const f of g.fields) {
     if (typeof f.label !== 'function') continue;

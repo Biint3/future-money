@@ -2,7 +2,7 @@
 // Pure (no DOM) so the bounds and cross-field checks are unit-tested.
 // Bounds are in engine units: DKK for money, decimals for percentages.
 import { CAREER_DEFAULTS, DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, birthday, dayOf, isIsoDate, isoOf, migrateInputs, planEnd, stepIgnored, ymd, type CareerStep, type Home, type Inputs, type TaxSystemId } from '../engine';
-import { fmtDate } from './format';
+import { fmtDate, fmtDecimal } from './format';
 
 type KeysOfType<T, V> = { [K in keyof T]-?: T[K] extends V ? K : never }[keyof T];
 
@@ -10,7 +10,7 @@ type KeysOfType<T, V> = { [K in keyof T]-?: T[K] extends V ? K : never }[keyof T
 export type NumKind = 'int' | 'money' | 'pct' | 'num';
 
 /** A field of an object of type T. `label` and `show` may depend on the object (used for homes). */
-interface Base<T> { label: string | ((o: T) => string); show?: (o: T) => boolean; help?: string }
+interface Base<T> { label: string | ((o: T) => string); show?: (o: T) => boolean; help?: string; /** a setting of this country's rules: shown in its card */ country?: TaxSystemId }
 export interface NumField<T = Inputs> extends Base<T> { key: KeysOfType<T, number>; kind: NumKind; min: number; max: number }
 export interface BoolField<T = Inputs> extends Base<T> { key: KeysOfType<T, boolean>; kind: 'bool' }
 export interface SelField<T = Inputs> extends Base<T> { key: KeysOfType<T, string>; kind: 'sel'; options: ReadonlyArray<readonly [string, string]> }
@@ -51,7 +51,7 @@ export const countriesInUse = (I: Inputs): Set<TaxSystemId> =>
 export const countriesLivedIn = (I: Inputs): Set<TaxSystemId> =>
   new Set<TaxSystemId>([I.taxSystem, ...I.career.filter(c => c.kind !== 'break' && c.country).map(c => c.country as TaxSystemId)]);
 /** Shows a country's settings only when the plan uses that country (`live`: only if you live there). */
-const inUse = <F extends Field>(id: TaxSystemId, f: F, live = false): F => ({ ...f, show: (I: Inputs) => (live ? countriesLivedIn(I) : countriesInUse(I)).has(id) });
+const inUse = <F extends Field>(id: TaxSystemId, f: F, live = false): F => ({ ...f, country: id, show: (I: Inputs) => (live ? countriesLivedIn(I) : countriesInUse(I)).has(id) });
 
 export const GROUPS: FieldGroup[] = [
   { title: 'Timeline', open: true, note: I => `The plan starts today, ${fmtDate(I.startDate)}: enter balances as of today. It runs to 31 December of the year you reach the last age.`, fields: [
@@ -105,24 +105,36 @@ export const GROUPS: FieldGroup[] = [
     num('rateVol', 'Variable mortgage rates: spread at each reset (pp)', 'pct', 0, 0.05),
     num('eurDkk', 'DKK per €', 'num', 1, 20),
   ] },
-  { title: 'Tax', open: false, note: () => 'Rules of every country you live in or own a home in. Thresholds and brackets move each year by the indexation below.', fields: [
+  { title: 'Tax', open: false, note: () => 'One card per country your plan uses: where you live, move to or own a home. Thresholds and brackets move each year by the indexation below.', fields: [
     num('thresholdIndex', 'Yearly indexation of tax thresholds', 'pct', -0.05, 0.2),
-    inUse('dk', num('kommune', 'Denmark: kommuneskat (municipal tax)', 'pct', 0, 0.4), true),
-    inUse('dk', num('kirke', 'Denmark: kirkeskat (church tax)', 'pct', 0, 0.03), true),
-    inUse('es', { key: 'esRegion', label: 'Spain: region (comunidad autónoma), for the income tax scale and transfer tax', kind: 'sel', options: [['madrid', 'Madrid'], ['catalonia', 'Catalonia'], ['other', 'Other region (state scale used for both halves)']] }),
-    inUse('us', num('usStateTax', 'United States: state income tax (flat, on taxable income)', 'pct', 0, 0.15), true),
-    inUse('us', num('usPropertyTax', 'United States: property tax per year, % of value', 'pct', 0, 0.05)),
+    inUse('dk', num('kommune', 'Kommuneskat (municipal tax)', 'pct', 0, 0.4), true),
+    inUse('dk', num('kirke', 'Kirkeskat (church tax; 0 if not a member)', 'pct', 0, 0.03), true),
+    inUse('es', { key: 'esRegion', label: 'Region (comunidad autónoma): sets the income tax scale and transfer tax', kind: 'sel', options: [['madrid', 'Madrid'], ['catalonia', 'Catalonia'], ['other', 'Other region (state scale used for both halves)']] }),
+    inUse('us', num('usStateTax', 'State income tax (flat, on taxable income)', 'pct', 0, 0.15), true),
+    inUse('us', num('usPropertyTax', 'Property tax per year, % of value', 'pct', 0, 0.05)),
     inUse('us', num('usdDkk', 'DKK per US$', 'num', 1, 20)),
-    inUse('ch', num('chMultiplier', 'Switzerland: canton + municipality Steuerfuss (tax multiplier; city of Zürich 2,14)', 'num', 0.5, 4), true),
+    inUse('ch', num('chMultiplier', 'Canton + municipality Steuerfuss (tax multiplier; city of Zürich 2,14)', 'num', 0.5, 4), true),
     inUse('ch', num('chfDkk', 'DKK per Swiss franc (CHF)', 'num', 1, 20)),
-    inUse('flat', num('flatIncome', 'Other country: tax on income, incl. social contributions', 'pct', 0, 0.9)),
-    inUse('flat', num('flatGains', 'Other country: tax on investment gains (when sold)', 'pct', 0, 0.9)),
-    inUse('flat', num('flatProperty', 'Other country: property tax per year, % of value', 'pct', 0, 0.05)),
-    inUse('flat', num('flatBuyCost', 'Other country: buying costs, % of price', 'pct', 0, 0.2)),
+    inUse('flat', num('flatIncome', 'Tax on income, incl. social contributions', 'pct', 0, 0.9)),
+    inUse('flat', num('flatGains', 'Tax on investment gains (when sold)', 'pct', 0, 0.9)),
+    inUse('flat', num('flatProperty', 'Property tax per year, % of value', 'pct', 0, 0.05)),
+    inUse('flat', num('flatBuyCost', 'Buying costs, % of price', 'pct', 0, 0.2)),
   ] },
 ];
 
 export const FIELDS: Field[] = GROUPS.flatMap(g => g.fields);
+
+const pc = (x: number) => `${fmtDecimal(x * 100, 2)}%`;
+/** The folded line of a country's card: its main settings at a glance. */
+export function countrySummary(id: TaxSystemId, I: Inputs): string {
+  switch (id) {
+    case 'dk': return `municipal ${pc(I.kommune)}, church ${pc(I.kirke)}`;
+    case 'es': return ({ madrid: 'Madrid', catalonia: 'Catalonia', other: 'other region' } as Record<string, string>)[I.esRegion] ?? '';
+    case 'us': return `state ${pc(I.usStateTax)}, property ${pc(I.usPropertyTax)}, ${fmtDecimal(I.usdDkk, 2)} kr per $`;
+    case 'ch': return `Steuerfuss ${fmtDecimal(I.chMultiplier, 2)}, ${fmtDecimal(I.chfDkk, 2)} kr per CHF`;
+    case 'flat': return `income ${pc(I.flatIncome)}, gains ${pc(I.flatGains)}, property ${pc(I.flatProperty)}`;
+  }
+}
 export const FIELD_BY_KEY = new Map<string, Field>(FIELDS.map(f => [f.key, f]));
 
 // ---- homes ----

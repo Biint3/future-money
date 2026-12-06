@@ -28,3 +28,4 @@ Order:
 - 00:07 Save status is one short line (no email shown); Export to a file / Import a file (inputs, check-ins, plans) via the artifact downloads capability.
 - 00:10 Review P3: Undo names what it undoes; year table follows the zoom with Net worth third; phone bar shows the chance the money lasts; break bands in the income chart.
 - 00:12 Plan vs. reality: compare check-ins with one chosen plan (Projected / Difference columns), check-in tooltip lists every plan, past check-in form prefilled, 'right on' when the difference rounds to 0.
+- 00:13 Tax group: one folded card per country in use, with a one-line summary (municipal 23,39%, church 0%); labels no longer repeat the country.
