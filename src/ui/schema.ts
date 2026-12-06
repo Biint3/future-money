@@ -141,7 +141,8 @@ export const HOME_USES: ReadonlyArray<readonly [Home['use'], string]> = [
 export interface HomeSection { id: 'main' | 'loans' | 'running' | 'costs'; title: string; fields: Field<Home>[] }
 
 /** Countries with tax rules, as select options. */
-export const COUNTRY_OPTIONS = (): [string, string][] => Object.entries(TAX_SYSTEM_NAMES);
+/** Countries for selects, by short name ("Spain", "Other country (flat rates)"). */
+export const COUNTRY_OPTIONS = (): [string, string][] => Object.entries(TAX_SYSTEM_NAMES).map(([id, n]) => [id, id === 'flat' ? n : n.replace(/ \(.*\)$/, '')]);
 
 const dkH = (h: Home) => h.country === 'dk';
 const mk = (h: Home) => (dkH(h) ? 'Realkredit loan' : 'Mortgage');
@@ -149,7 +150,7 @@ const mk = (h: Home) => (dkH(h) ? 'Realkredit loan' : 'Mortgage');
 export const HOME_SECTIONS: HomeSection[] = [
   { id: 'main', title: '', fields: [
     { key: 'name', label: 'Name', kind: 'text', maxLength: 40 },
-    { key: 'country', label: 'Country (property taxes, buying costs)', kind: 'sel', options: COUNTRY_OPTIONS() },
+    { key: 'country', label: 'Country', kind: 'sel', options: COUNTRY_OPTIONS(), help: 'Its property taxes and buying costs apply' },
     { key: 'use', label: 'Use', kind: 'sel', options: HOME_USES },
     { key: 'ownedNow', label: 'I own it today', kind: 'bool' },
     { key: 'buyDate', label: 'Purchase date (you take over the home)', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: bought },

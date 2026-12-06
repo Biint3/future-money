@@ -6,7 +6,7 @@ import { fillFields, readField, refreshShown, renderFields } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
 import { S, canUndo, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
-import { wrapperShort } from './schema';
+import { COUNTRY_OPTIONS, wrapperShort } from './schema';
 import { renderSummary, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
 import { netWorthKeys, renderNetWorth } from './charts/netWorth';
@@ -109,7 +109,7 @@ function onChartZoom(): void {
 
 // ---- wiring ----
 const taxSel = byId<HTMLSelectElement>('taxSystem');
-taxSel.innerHTML = Object.entries(E.TAX_SYSTEM_NAMES).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
+taxSel.innerHTML = COUNTRY_OPTIONS().map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
 taxSel.value = S.inp.taxSystem;
 taxSel.addEventListener('change', () => { pushHistory(); S.inp.taxSystem = taxSel.value as E.TaxSystemId; save(); update(); });
 

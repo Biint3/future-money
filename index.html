@@ -140,6 +140,12 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .phonebar{display:none}
 @media(max-width:900px){.phonebar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--rule);box-shadow:0 -2px 8px rgba(0,0,0,.08)}.phonebar b{font-size:15px;font-variant-numeric:tabular-nums}.phonebar span{font-size:12px;color:var(--mute);display:block}body{padding-bottom:64px}}
 .sub3{font-size:15px;margin:16px 0 6px}.ccard[data-kind=break]{border-style:dashed}
+.ccard .hhead{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.ctag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);border:1px solid var(--rule);border-radius:4px;padding:1px 6px}
+.ccard .f:has(select){grid-template-columns:1fr;gap:4px}
+.ctl{font-size:14px;line-height:1.9;margin:4px 0 8px}
+.ctl button{font:inherit;background:none;border:0;border-bottom:1px dashed var(--mute);padding:0;color:var(--ink);cursor:pointer}
+.ctl button.off{color:var(--mute);text-decoration:line-through}
 .todaytop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin:6px 0 14px}
 .nwbar{display:flex;gap:2px;height:14px;margin:0 0 12px}.nwbar i{min-width:2px}.nwbar i:first-child{border-radius:4px 0 0 4px}.nwbar i:last-child{border-radius:0 4px 4px 0}.nwbar i:only-child{border-radius:4px}
 table.today{max-width:560px}table.today td:first-child{text-align:left;white-space:normal}table.today td:last-child{text-align:right;font-variant-numeric:tabular-nums}table.today tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
