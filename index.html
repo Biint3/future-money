@@ -140,7 +140,7 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin-top:18px}
 .kpi b{display:block;font-size:clamp(22px,2.2vw,28px);font-weight:800;line-height:1.15;text-wrap:balance;font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;color:var(--mute)}
-.kpi.stale{opacity:.5}
+.kpi.stale b{opacity:.7}
 .kpi .kd{display:block;font-weight:600;font-size:13px;margin-top:3px;color:var(--ink)}.kpi .kd.pos{color:light-dark(#0b6b3a,#5fd08f)}.kpi .kd.loss{color:light-dark(#b3261e,#ff7a6e)}
 .eyebrow{margin:0 0 2px;font-size:14px;font-weight:700;color:var(--mute)}
 html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
@@ -172,7 +172,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
 .sbrow{flex-wrap:nowrap}.sbrow:has(.sbstart.line){flex-wrap:wrap}
 @media(max-width:900px){.sbnew,#sbMore{min-height:44px}.sbname{flex:1 1 auto;min-width:0;flex-wrap:nowrap}.sbname input{flex:1 1 auto;min-width:0;width:auto}.sbname+.sbhint{display:none}.sbfrom{flex-basis:100%;order:8}.sbfrom select{flex:1 1 auto;min-height:44px;max-width:none}.sbchips,.sblab{display:none}.sbsel{display:block;flex:1 1 auto;min-width:0}.sbsel select{width:100%}.sbrow{min-height:56px}.sbnew{min-width:44px;min-height:44px}.scenbar[data-on="1"] .sbnt{display:none}}
 </style>
-<div class="mini" id="mini" hidden><div class="wrap"><p class="minik" id="miniK" aria-label="Key figures"></p><div class="minictl"><div class="seg" role="group" aria-label="Currency"><button id="curEUR2" aria-pressed="true">€</button><button id="curDKK2" aria-pressed="false">DKK</button></div><div class="seg" role="group" aria-label="Value basis"><button id="basisReal2" aria-pressed="true">Today's money</button><button id="basisNom2" aria-pressed="false">Nominal</button></div></div></div></div>
+<div class="mini" id="mini" hidden role="region" aria-label="Key figures, short"><div class="wrap"><p class="minik" id="miniK" aria-label="Key figures"></p><div class="minictl"><div class="seg" role="group" aria-label="Currency"><button id="curEUR2" aria-pressed="true">€</button><button id="curDKK2" aria-pressed="false">DKK</button></div><div class="seg" role="group" aria-label="Value basis"><button id="basisReal2" aria-pressed="true">Today's money</button><button id="basisNom2" aria-pressed="false">Nominal</button></div></div></div></div>
 <header class="top"><div class="wrap">
   <div class="toprow">
     <div><p class="eyebrow" id="eyebrow" hidden></p><h1 id="headline">Projecting your net worth…</h1><p class="sub" id="subline">Monthly simulation with Danish, Spanish and Swiss tax, pension and housing rules.</p><noscript><p class="sub">This planner needs JavaScript. It projects your net worth for life in Denmark, Spain or Switzerland: salary, pension, investing, buying a home and retiring, month by month under each country's tax rules, in € or DKK. Everything is worked out in your browser and nothing is sent anywhere.</p></noscript></div>
@@ -184,7 +184,7 @@ html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
   </div>
   <div class="kpis" id="kpis"></div>
 </div></header>
-<div class="scenbar" id="scenBar" data-on="0"><div class="wrap"><div class="sbrow" id="sbRow"></div><p class="sbmsg" id="sbMsg" role="status"></p></div></div>
+<div class="scenbar" id="scenBar" data-on="0" role="region" aria-label="Plans and scenarios"><div class="wrap"><div class="sbrow" id="sbRow"></div><p class="sbmsg" id="sbMsg" role="status"></p></div></div>
 
 <style>
 .main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;padding-block:22px 40px}
@@ -253,8 +253,9 @@ html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
 .pageerr{position:fixed;left:16px;right:16px;bottom:16px;margin-inline:auto;width:auto;z-index:50;max-width:640px;background:var(--panel);color:var(--ink);border:2px solid var(--route);border-radius:8px;padding:12px 14px;font-size:14px;box-shadow:0 4px 18px rgb(0 0 0 / .18)}.pageerr #pageErrMsg{color:var(--mute);font-size:13px;overflow-wrap:anywhere}.pageerr .btn{margin-left:6px}
 </style>
 <nav class="phonebar" aria-label="Jump to"><div><b id="pbFig"></b><span id="pbSub"></span></div><div class="btns" style="margin:0"><a class="btn small" href="#legend">Edit inputs</a><a class="btn small" href="#results">Results</a></div></nav>
-<div class="wrap main">
+<main class="wrap main">
 <aside class="legend" id="legend" aria-label="Assumptions">
+  <h2 class="sr">Your inputs</h2>
   <div class="editstrip" id="editStrip" hidden></div>
   <div class="firstrun" id="firstRun" hidden><b>These are example figures.</b> Start with your date of birth, salary, living costs and today's balances; everything updates as you type. <button type="button" class="btn small" id="firstRunOk">Got it</button></div>
   <div id="fields"></div>
@@ -464,7 +465,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <div id="panelA" role="tabpanel" aria-labelledby="tabA" tabindex="0" hidden></div>
   </div>
 </section>
-</div>
+</main>
 <footer class="foot"><div class="wrap">
   <p><b>A planning model, not financial advice.</b> It simplifies the tax rules (see <button type="button" class="linkbtn" id="footRules">Rules used</button>) and cannot know everything about your situation. <span id="rulesAsOf"></span> Check with <span id="checkWith">skat.dk</span> or an adviser before you act on a figure.</p>
   <p><b>Your data.</b> Your inputs are kept in this browser; the page sends them nowhere and loads nothing from other sites. Opened in Claude while signed in, it also keeps a private copy in your Claude account that only you can see. <i>Export to a file</i> saves a copy; <i>Reset to defaults</i>, or clearing this site's data, deletes the copy in this browser.</p>
