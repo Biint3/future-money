@@ -91,7 +91,7 @@ function resetDays(h: Home, day: number, mortMonths: number, end: number): numbe
 
 const emptyHomeYear = (): HomeYear => ({
   owned: false, value: 0, mortgage: 0, bankLoan: 0, months: 0, interest: 0, bidrag: 0, principal: 0,
-  evs: 0, grund: 0, running: 0, rentIncome: 0, purchaseCash: 0, purchasePrice: 0, saleNet: 0, liquidBefore: 0, bought: false, sold: false,
+  evs: 0, grund: 0, running: 0, rentIncome: 0, purchaseCash: 0, purchasePrice: 0, saleNet: 0, salePrice: 0, saleCost: 0, taxableGain: 0, refi: 0, liquidBefore: 0, bought: false, sold: false,
 });
 
 /** The first day after the plan: 1 January after the year you turn `endAge`. */
@@ -394,9 +394,9 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const h = s.h;
         if (!s.owned || s.sellDay !== day) return;
         const net = s.value * (1 - h.sellCostPct), saleCash = net - s.mort - s.bank;
-        hy[i].saleNet += saleCash; hy[i].sold = true;
+        hy[i].saleNet += saleCash; hy[i].sold = true; hy[i].salePrice += s.value; hy[i].saleCost += s.value * h.sellCostPct;
         saleNet += saleCash; cash += saleCash;
-        const tg = R.taxableSaleGain(h.use, net - s.basis, yearsBetween(Number.isFinite(s.buyDay) ? s.buyDay : start, day)); saleGain += tg; cb.gain += tg;
+        const tg = R.taxableSaleGain(h.use, net - s.basis, yearsBetween(Number.isFinite(s.buyDay) ? s.buyDay : start, day)); saleGain += tg; cb.gain += tg; hy[i].taxableGain += tg;
         Object.assign(s, { owned: false, value: 0, mort: 0, bank: 0, mortPay: 0, bankPay: 0, ioLeft: 0, evs: 0, grund: 0, running: 0, rent: 0 });
         events.push({ date: isoOf(day), age: ageAt(day), kind: 'sell', name: h.name, amounts: { net: saleCash, price: net / (1 - h.sellCostPct), gain: tg } });
       });
@@ -417,14 +417,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         events.push({ date: isoOf(day), age: ageAt(day), kind: 'buy', name: h.name, amounts: { price, cashOut: r.purchaseCash, loans: s.mort + s.bank } });
       });
       // realkredit rate changes: a variable rate's reset, or refinancing to a new fixed rate
-      homes.forEach(s => {
+      homes.forEach((s, i) => {
         if (!s.owned || s.mort <= 0) return;
         const reset = s.resets.has(day), refi = s.refiDay === day;
         if (!reset && !refi) return;
         if (refi) {
           s.rate = s.h.refiRate; s.resets.clear();
           const cost = s.h.refiCost * priceAt(day);
-          cash -= cost; refiCostYear += cost;
+          cash -= cost; refiCostYear += cost; hy[i].refi += cost;
           events.push({ date: isoOf(day), age: ageAt(day), kind: 'refi', name: s.h.name, amounts: { cost } });
         } else {
           s.rate = rateRand ? Math.max(-0.005, s.h.rateLater + I.rateVol * rateRand()) : s.h.rateLater;

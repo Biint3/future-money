@@ -298,6 +298,10 @@ export interface HomeYear {
   interest: number; bidrag: number; principal: number;
   evs: number; grund: number; running: number; rentIncome: number;
   purchaseCash: number; purchasePrice: number; saleNet: number;
+  /** A sale this year: the price, the selling costs (estate agent, fees) and the gain taxed as income (0 when tax-free). */
+  salePrice: number; saleCost: number; taxableGain: number;
+  /** Refinancing costs paid this year. */
+  refi: number;
   /** Cash and investments just before the purchase, after any sale the same day. */
   liquidBefore: number;
   /** Bought or sold during this year. */
