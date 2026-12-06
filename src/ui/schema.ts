@@ -111,14 +111,14 @@ export const GROUPS: FieldGroup[] = [
     inUse('dk', num('kirke', 'Kirkeskat (church tax; 0 if not a member)', 'pct', 0, 0.03), true),
     inUse('es', { key: 'esRegion', label: 'Region (comunidad autónoma): sets the income tax scale and transfer tax', kind: 'sel', options: [['madrid', 'Madrid'], ['catalonia', 'Catalonia'], ['other', 'Other region (state scale used for both halves)']] }),
     inUse('us', num('usStateTax', 'State income tax (flat, on taxable income)', 'pct', 0, 0.15), true),
-    inUse('us', num('usPropertyTax', 'Property tax per year, % of value', 'pct', 0, 0.05)),
+    inUse('us', num('usPropertyTax', 'Property tax per year (of value)', 'pct', 0, 0.05)),
     inUse('us', num('usdDkk', 'DKK per US$', 'num', 1, 20)),
     inUse('ch', num('chMultiplier', 'Canton + municipality Steuerfuss (tax multiplier; city of Zürich 2,14)', 'num', 0.5, 4), true),
     inUse('ch', num('chfDkk', 'DKK per Swiss franc (CHF)', 'num', 1, 20)),
     inUse('flat', num('flatIncome', 'Tax on income, incl. social contributions', 'pct', 0, 0.9)),
     inUse('flat', num('flatGains', 'Tax on investment gains (when sold)', 'pct', 0, 0.9)),
-    inUse('flat', num('flatProperty', 'Property tax per year, % of value', 'pct', 0, 0.05)),
-    inUse('flat', num('flatBuyCost', 'Buying costs, % of price', 'pct', 0, 0.2)),
+    inUse('flat', num('flatProperty', 'Property tax per year (of value)', 'pct', 0, 0.05)),
+    inUse('flat', num('flatBuyCost', 'Buying costs (of price)', 'pct', 0, 0.2)),
   ] },
 ];
 
@@ -194,14 +194,14 @@ export const HOME_SECTIONS: HomeSection[] = [
   { id: 'running', title: 'Running costs', fields: [
     hNum('ownerCosts', h => (dkH(h) ? 'Fællesudgifter (association charges) + insurance per month' : 'Association charges + insurance per month'), 'money', 0, M),
     hNum('utilities', 'Utilities per month', 'money', 0, M),
-    hNum('maintenance', 'Maintenance per year (% of value)', 'pct', 0, 0.1),
+    hNum('maintenance', 'Maintenance per year (of value)', 'pct', 0, 0.1),
     hNum('landShare', 'Land share of value', 'pct', 0, 1, dkH),
     hNum('grundPromille', 'Grundskyld (land tax) ‰ of land value', 'num', 0, 40, dkH),
   ] },
   { id: 'costs', title: 'Buying & selling costs', fields: [
     hNum('otherClosing', 'Other buying costs (lawyer, fees), today\'s money', 'money', 0, 10 * M, bought),
     hNum('basis', 'What you paid incl. buying costs (for the taxable gain)', 'money', 0, 1000 * M, h => h.ownedNow && h.use === 'rental'),
-    hNum('sellCostPct', 'Selling costs (estate agent, fees), % of value', 'pct', 0, 0.2, h => h.sell),
+    hNum('sellCostPct', 'Selling costs: estate agent, fees (of value)', 'pct', 0, 0.2, h => h.sell),
   ] },
 ];
 

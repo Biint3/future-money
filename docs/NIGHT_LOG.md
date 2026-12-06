@@ -29,3 +29,4 @@ Order:
 - 00:10 Review P3: Undo names what it undoes; year table follows the zoom with Net worth third; phone bar shows the chance the money lasts; break bands in the income chart.
 - 00:12 Plan vs. reality: compare check-ins with one chosen plan (Projected / Difference columns), check-in tooltip lists every plan, past check-in form prefilled, 'right on' when the difference rounds to 0.
 - 00:13 Tax group: one folded card per country in use, with a one-line summary (municipal 23,39%, church 0%); labels no longer repeat the country.
+- 00:16 Round-1 leftovers: income chart gets its own validated colour ramp and 'Left to save (below 0: drawn from savings)'; units as suffixes inside inputs; input borders ≥3:1, focus ring in ink, 44 px targets, tabs with tabpanels and arrow keys, dark error text contrast.

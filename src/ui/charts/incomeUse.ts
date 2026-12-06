@@ -11,12 +11,11 @@ const USES: Use[] = [
   ['Investment & property taxes', r => r.shareTax + r.askTax + r.palTax + r.propTax],
   ['Housing', r => r.housing - r.principalPaid],
   ['Living costs', r => r.living],
-  ['Left to save', null],
+  ['Left to save (below 0: drawn from savings)', null],
 ];
-const COLOUR_INDEX = [1, 2, 4, 0, 3];
 
 export function incomeUseKeys(): string {
-  return USES.map(([n], i) => `<span><i style="background:var(--s${COLOUR_INDEX[i] + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Income before tax</span>`;
+  return USES.map(([n], i) => `<span><i style="background:var(--u${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>Income before tax</span>`;
 }
 
 /** Unpaid breaks as bands over the years they touch, named like the net worth chart's. */
@@ -30,7 +29,7 @@ function breakBands(res: RunResult): [{ xAxis: number; name: string }, { xAxis: 
 
 export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
   const Y = res.years, C = palette();
-  const ucol = COLOUR_INDEX.map(i => C.s[i]);
+  const ucol = C.u;
   const inc = Y.map(r => r.gross + r.penPay + r.statePen + r.rentalIncome);
   const spent = (r: YearRow) => USES.slice(0, 4).reduce((s, [, g]) => s + g!(r), 0);
   const data = USES.map(([, fn]) => Y.map((r, i) => v.dispFlow(r, fn ? fn(r) : inc[i] - spent(r))));
@@ -41,7 +40,7 @@ export function renderIncomeUse(chart: ECharts, res: RunResult, v: View): void {
     grid: { left: 56, right: 16, top: 16, bottom: span <= 15 ? 50 : 36 },
     dataZoom: dataZoom(C, years, false, false, narrow),
     tooltip: {
-      ...tooltipBase(C, v), axisPointer: { type: 'shadow' },
+      ...tooltipBase(C, v), axisPointer: { type: 'shadow' }, confine: true,
       formatter: (ps: unknown) => {
         const items = tipItems(ps), r = Y[items[0].dataIndex];
         return `<b>Age ${r.age} · ${r.year}${r.months < 12 - 1e-9 ? ' (from today)' : ''}</b><br>` + items.map(p => `${p.marker}${p.seriesName}: <b>${v.money(p.value * v.rate)}</b>`).join('<br>');

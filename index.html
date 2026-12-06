@@ -13,8 +13,10 @@
    COLOUR sea #bfe3ee band, land #fbfbf2 ground, ink #13242e, magenta route #d6127e
    TYPE Overpass 800 display + Overpass text
    LAYOUT band with finding + figures; inputs as the map legend on the left, charts right; phone stacks */
-:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eef1);--mute:light-dark(#52626b,#9fb1b9);--sea:light-dark(#bfe3ee,#123341);--panel:light-dark(#ffffff,#112631);--rule:light-dark(#d9ddd2,#24414f);--route:light-dark(#d6127e,#ee3b96);--brown:light-dark(#a8551b,#d27a3c);
---s1:light-dark(#1f86c0,#3aa0dc);--s2:light-dark(#d6127e,#ee3b96);--s3:light-dark(#a8551b,#d27a3c);--s4:light-dark(#6a4ce2,#9887ef);--s5:light-dark(#c08a00,#b88a1a)}
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eef1);--mute:light-dark(#52626b,#9fb1b9);--sea:light-dark(#bfe3ee,#123341);--panel:light-dark(#ffffff,#112631);--rule:light-dark(#d9ddd2,#24414f);--route:light-dark(#d6127e,#ee3b96);--brown:light-dark(#a8551b,#d27a3c);--line:light-dark(#8a9389,#6b8796);
+--s1:light-dark(#1f86c0,#3aa0dc);--s2:light-dark(#d6127e,#ee3b96);--s3:light-dark(#a8551b,#d27a3c);--s4:light-dark(#6a4ce2,#9887ef);--s5:light-dark(#c08a00,#b88a1a);
+/* income-use chart: its own ramp (taxes in two indigos, housing, living, left to save); validated light and dark */
+--u1:light-dark(#4656a8,#7f8ef0);--u2:light-dark(#9a84cc,#5a4fb0);--u3:light-dark(#c08a00,#b88a1a);--u4:light-dark(#1f86c0,#3aa0dc);--u5:light-dark(#2e8b3e,#4fb35c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -34,8 +36,8 @@ h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
 .seg{display:inline-flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
 .seg button{font:600 15px Overpass,sans-serif;background:transparent;color:var(--ink);border:0;padding:9px 14px;min-height:40px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:7px 8px;min-height:40px}
-:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;min-height:44px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin-top:18px}
 .kpi b{display:block;font-size:clamp(22px,2.2vw,28px);font-weight:800;line-height:1.15;text-wrap:balance;font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;color:var(--mute)}
@@ -59,19 +61,19 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
 .legend{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:6px 14px 14px;align-self:start}
 @media(min-width:901px){.legend{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
 .legend details{border-bottom:1px solid var(--rule);padding:8px 0}
-.legend summary{font-weight:800;cursor:pointer;padding:6px 0;list-style-position:outside}
+.legend summary{font-weight:800;cursor:pointer;padding:10px 0;min-height:44px;box-sizing:border-box;list-style-position:outside}
 .f{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px;align-items:center;margin:6px 0}
 .f label{font-size:14px;line-height:1.25}
 .f input,.f select{width:100%;text-align:right}
 .f select{text-align:left}.f input[type=date]{text-align:left;cursor:pointer}
-.f .u{font-size:13px;color:var(--mute)}
+.inu{position:relative;display:block}.inu .u{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--mute);pointer-events:none}.f input.hasu{padding-right:30px}
 .f input[aria-invalid=true]{border-color:var(--route);border-width:2px}
-.ferr{grid-column:1/-1;font-size:13px;color:var(--route);margin-top:-2px}
+.ferr{grid-column:1/-1;font-size:13px;color:light-dark(#c3106f,#f56aac);margin-top:-2px}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
-.chk input{min-height:20px;width:20px}
+.chk input{min-height:22px;width:22px;margin:11px 0}
 .note{font-size:14px;color:var(--mute);margin:6px 0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.btn{font:600 14px Overpass,sans-serif;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:6px;padding:9px 12px;min-height:40px;cursor:pointer}
+.btn{font:600 14px Overpass,sans-serif;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:6px;padding:9px 12px;min-height:44px;cursor:pointer}
 .btn:hover{background:var(--sea)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .hcard{border:1px solid var(--rule);border-radius:8px;padding:4px 10px 8px;margin:10px 0;background:var(--bg)}
@@ -207,13 +209,13 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
   </div>
   <div class="card">
     <div class="tabs" role="tablist">
-      <button role="tab" id="tabT" aria-selected="true">Year by year</button>
-      <button role="tab" id="tabC" aria-selected="false">Model check</button>
-      <button role="tab" id="tabA" aria-selected="false">Rules used</button>
+      <button role="tab" id="tabT" aria-selected="true" aria-controls="panelT">Year by year</button>
+      <button role="tab" id="tabC" aria-selected="false" aria-controls="panelC" tabindex="-1">Model check</button>
+      <button role="tab" id="tabA" aria-selected="false" aria-controls="panelA" tabindex="-1">Rules used</button>
     </div>
-    <div id="panelT" class="tablebox"></div>
-    <div id="panelC" hidden></div>
-    <div id="panelA" hidden></div>
+    <div id="panelT" class="tablebox" role="tabpanel" aria-labelledby="tabT" tabindex="0"></div>
+    <div id="panelC" role="tabpanel" aria-labelledby="tabC" tabindex="0" hidden></div>
+    <div id="panelA" role="tabpanel" aria-labelledby="tabA" tabindex="0" hidden></div>
   </div>
 </section>
 </div>

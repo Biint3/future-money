@@ -3,7 +3,7 @@ import { Z } from '../zoom';
 import type { EChartsOption } from 'echarts';
 import type { View } from '../format';
 
-export interface Palette { ink: string; mute: string; rule: string; bg: string; panel: string; route: string; s: string[]; dark: boolean }
+export interface Palette { ink: string; mute: string; rule: string; bg: string; panel: string; route: string; s: string[]; u: string[]; dark: boolean }
 
 /** Resolves a CSS colour expression (including light-dark()) to an rgb() string. */
 export function resolve(v: string): string {
@@ -19,6 +19,8 @@ export function palette(): Palette {
     panel: resolve('var(--panel)'), route: resolve('var(--route)'),
     // validated series order: cash → ASK → free account → pension → home equity
     s: [1, 2, 3, 4, 5].map(i => resolve(`var(--s${i})`)),
+    // the income-use chart's own ramp, so account colours keep one meaning
+    u: [1, 2, 3, 4, 5].map(i => resolve(`var(--u${i})`)),
     dark: isDark(resolve('var(--bg)')),
   };
 }

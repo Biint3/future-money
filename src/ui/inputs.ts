@@ -19,7 +19,7 @@ export function fieldHtml<T>(f: Field<T>, o: T, id: string): string {
   // the browser's date picker; its value is ISO whatever the display format
   if (f.kind === 'date') return `<div class="f"><label for="${id}">${label}</label><input type="date" id="${id}" min="${f.min}" max="${f.max}" required aria-describedby="e_${id}">${err}</div>`;
   const unit = unitOf(f);
-  return `<div class="f"><label for="${id}">${label}${unit ? ` <span class="u" data-k="${f.kind}">${unit}</span>` : ''}</label><input id="${id}" inputmode="decimal" data-t="${f.kind}" aria-describedby="e_${id}">${err}</div>`;
+  return `<div class="f"><label for="${id}">${label}${unit ? `<span class="sr"> (${unit === '%' ? 'percent' : unit})</span>` : ''}</label><span class="inu"><input id="${id}" inputmode="decimal" data-t="${f.kind}" aria-describedby="e_${id}"${unit ? ` class="hasu"` : ''}>${unit ? `<span class="u" data-k="${f.kind}" aria-hidden="true">${unit}</span>` : ''}</span>${err}</div>`;
 }
 
 /** Writes a stored value into its control. */

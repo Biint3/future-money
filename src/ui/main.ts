@@ -143,8 +143,18 @@ byId('trackCard').addEventListener('click', e => {
 });
 byId('trackCard').addEventListener('change', e => { if (trackChange(e.target as HTMLElement) && last) renderTrack(c4, view()); });
 const tabs: [string, string][] = [['tabT', 'panelT'], ['tabC', 'panelC'], ['tabA', 'panelA']];
-tabs.forEach(([t, p]) => {
-  byId(t).onclick = () => tabs.forEach(([t2, p2]) => { byId(t2).setAttribute('aria-selected', String(t2 === t)); byId(p2).hidden = p2 !== p; });
+const selectTab = (t: string) => tabs.forEach(([t2, p2]) => {
+  const on = t2 === t;
+  byId(t2).setAttribute('aria-selected', String(on)); byId(t2).tabIndex = on ? 0 : -1; byId(p2).hidden = !on;
+});
+tabs.forEach(([t], k) => {
+  byId(t).onclick = () => selectTab(t);
+  // arrow keys, Home and End move between the tabs
+  byId(t).addEventListener('keydown', e => {
+    const n = tabs.length, to = e.key === 'ArrowRight' ? (k + 1) % n : e.key === 'ArrowLeft' ? (k + n - 1) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault(); selectTab(tabs[to][0]); byId(tabs[to][0]).focus();
+  });
 });
 new MutationObserver(() => update()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => update()); } catch { /* old browsers */ }
