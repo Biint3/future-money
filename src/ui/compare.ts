@@ -43,8 +43,9 @@ const yrs = (n: number) => `${n} year${n === 1 ? '' : 's'}`;
  * Key figures of each plan, with differences from the first: net worth at an age (the plan being
  * edited's retirement age) and at the end, the age net worth reaches 1 M€, financial independence,
  * debt-free, taxes paid from today to the end, and the chance the money lasts. In today's money if `real`.
+ * `whose`: the name of the plan `atAge` is the retirement age of, named in the label when the plans differ.
  */
-export function sideBySide(plans: SidePlan[], atAge: number, real: boolean, money: (dkk: number) => string): SideRow[] {
+export function sideBySide(plans: SidePlan[], atAge: number, real: boolean, money: (dkk: number) => string, whose = ''): SideRow[] {
   const endAge = plans[0].res.inputs.endAge;
   const nw = (R: RunResult, age: number) => { const r = R.years.find(y => y.age === age); return r ? (real ? r.netWorth / r.deflator : r.netWorth) : null; };
   const taxes = (R: RunResult) => R.years.reduce((t, r) => t + (r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax) / (real ? r.priceIndex : 1), 0);
@@ -74,7 +75,8 @@ export function sideBySide(plans: SidePlan[], atAge: number, real: boolean, mone
   });
   const notBy = () => `not by ${endAge}`;
   const rows = [
-    moneyRow(`Net worth at ${atAge}`, i => nw(plans[i].res, atAge)),
+    // whose retirement age it is, when the plans retire at different ages
+    moneyRow(`Net worth at ${atAge}${whose && plans.some(p => p.res.inputs.retireAge !== atAge) ? ` (${whose}'s retirement age)` : ''}`, i => nw(plans[i].res, atAge)),
     moneyRow(`Net worth at ${endAge}`, i => nw(plans[i].res, endAge)),
     ageRow('Net worth reaches 1 M€ at', i => ms[i].millionEur, notBy),
     ageRow('Financially independent at', i => ms[i].fiAge, notBy),
@@ -93,4 +95,20 @@ export function sideBySide(plans: SidePlan[], atAge: number, real: boolean, mone
     }),
   });
   return rows;
+}
+
+/**
+ * Line patterns of the plans compared, by id: a plan keeps its pattern while others are ticked or
+ * unticked, and a new plan takes the lowest free one. Returns the new assignment.
+ */
+export function assignSlots(prev: ReadonlyMap<string, number>, ids: string[]): Map<string, number> {
+  const out = new Map([...prev].filter(([id]) => ids.includes(id)));
+  for (const id of ids) {
+    if (out.has(id)) continue;
+    const used = new Set(out.values());
+    let i = 0;
+    while (used.has(i)) i++;
+    out.set(id, i);
+  }
+  return out;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS, run } from '../src/engine';
-import { rerunFrom, scenarioDiff, sideBySide } from '../src/ui/compare';
+import { assignSlots, rerunFrom, scenarioDiff, sideBySide } from '../src/ui/compare';
 import { fmtMoney } from '../src/ui/format';
 
 describe('scenario compare', () => {
@@ -44,7 +44,10 @@ describe('plans side by side', () => {
 
   it('taxes: summed in today\'s money from each year\'s prices; the difference is neither better nor worse', () => {
     const P = [plan('base'), plan('earlier', { retireAge: 60 })];
-    const R = sideBySide(P, 60, true, money);
+    const R = sideBySide(P, 60, true, money, 'earlier');
+    // the plans retire at different ages: the label says whose age 60 is
+    expect(R[0].label).toBe("Net worth at 60 (earlier's retirement age)");
+    expect(sideBySide(P.slice(0, 1), 65, true, money, 'base')[0].label).toBe('Net worth at 65');
     const sum = (res: typeof P[0]['res']) => res.years.reduce((t, r) => t + (r.incomeTax + r.shareTax + r.askTax + r.palTax + r.propTax) / r.priceIndex, 0);
     expect(R[5].cells[0].text).toBe(money(sum(P[0].res)));
     const less = sum(P[1].res) < sum(P[0].res);
@@ -57,5 +60,18 @@ describe('plans side by side', () => {
     const [b, r] = [R[2].cells[0].text, R[2].cells[1].text];
     expect(+r).toBeLessThan(+b);
     expect(R[2].cells[1].delta).toEqual({ text: `▲ ${+b - +r} year${+b - +r === 1 ? '' : 's'} earlier`, better: true });
+  });
+});
+
+describe('line patterns of compared plans', () => {
+  it('keeps a plan\'s pattern when another is unticked, and fills the lowest gap', () => {
+    let m = assignSlots(new Map(), ['a', 'b', 'c']);
+    expect([...m]).toEqual([['a', 0], ['b', 1], ['c', 2]]);
+    m = assignSlots(m, ['b', 'c']); // a unticked: b and c keep theirs
+    expect(m.get('b')).toBe(1); expect(m.get('c')).toBe(2);
+    m = assignSlots(m, ['b', 'c', 'd']); // d takes the free 0
+    expect(m.get('d')).toBe(0);
+    m = assignSlots(m, ['b', 'c', 'd', 'saved']);
+    expect(m.get('saved')).toBe(3);
   });
 });

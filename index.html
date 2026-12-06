@@ -41,20 +41,22 @@ dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
 .sheettab .cur{color:var(--mute);font-size:13px;display:block}
 #sheetApply{background:var(--ink);color:var(--bg)}
 @media(pointer:coarse){.btn.small{min-height:44px}}
-#cmpTable .tablewrap{overflow-x:auto}
+#cmpTable .tablewrap{overflow-x:auto;position:relative}#cmpTable .tablewrap:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.cardhead{display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap;justify-content:space-between}
 .cmpwith{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px;margin:4px 0 6px}.cmpwith[hidden]{display:none}
 .cmplab{color:var(--mute)}.cmpck{display:inline-flex;gap:6px;align-items:center;min-height:36px;cursor:pointer}.cmpck input{width:20px;min-height:20px;margin:0;accent-color:var(--ink)}
 .cmpck input[aria-disabled=true]+span{color:var(--mute)}.cmpmsg:empty{display:none}
-.widebtn{margin-left:auto}.dashsw{color:var(--ink);vertical-align:middle;flex:none}
+.dashsw{color:var(--ink);vertical-align:middle;flex:none}.dashsw.mute{color:var(--mute)}
 .keys .dashkey{display:inline-flex;gap:6px;align-items:center}
 .sidetab{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
 .sidetab th,.sidetab td{padding:8px 12px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;vertical-align:top}
-.sidetab thead th{font-size:14px;position:static;background:none}.sidetab thead th .dashsw{margin-right:6px}
-.sidetab tbody th{text-align:left;font-weight:400;color:var(--ink);padding-left:0;white-space:normal}
+.sidetab thead th{font-size:14px;position:static;background:none;white-space:normal;max-width:11em;min-width:7em}.sidetab thead th .dashsw{margin-right:6px}
+.sidetab tbody th{text-align:left;font-weight:400;color:var(--ink);padding-left:0;white-space:normal;position:sticky;left:0;z-index:1;background:var(--bg)}
 .sidetab .on{background:light-dark(#eef6f9,#16323f)}
+.promote{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}.promote .btn{font-weight:700;border-width:2px;border-color:var(--ink)}.promote .note{margin:6px 0 0}
 .sidetab .kd{display:block;font-size:13px;font-weight:600}.sidetab .kd:not(.pos):not(.loss){color:var(--mute);font-weight:400}
 @media(min-width:901px){body.wide .main{grid-template-columns:minmax(0,1fr)}body.wide .legend{display:none}}
-@media(max-width:900px){.widebtn{display:none}.sidetab{font-size:14px}.sidetab tbody th{min-width:9.5em}.sidetab th,.sidetab td{padding:8px 8px}}
+@media(max-width:900px){.widebtn{display:none}.sidetab{font-size:14px}.sidetab tbody th{min-width:7.5em;max-width:8.5em}.sidetab th,.sidetab td{padding:8px 8px}}
 @media(max-width:560px){.cmptab{font-size:13px;width:100%}.cmptab th,.cmptab td{padding:4px 4px}.cmptab td:first-child{white-space:normal}}
 #f_pensionPayout,#f_spendRule{grid-column:1/-1}
 .f:has(#f_pensionPayout),.f:has(#f_spendRule){grid-template-columns:minmax(0,1fr)}
@@ -293,7 +295,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
     <div id="todayBody"></div>
   </div>
   <div class="card">
-    <h2 id="c1title">Net worth by account</h2>
+    <div class="cardhead"><h2 id="c1title">Net worth by account</h2><button type="button" class="btn small widebtn" id="wideBtn" aria-pressed="false">Wide charts</button></div>
     <p class="cap" id="c1cap">Stacked by where the money sits. Home equity is value minus mortgage and bank loan.</p>
     <div class="cmpwith" id="cmpWith" role="group" aria-label="Compare with" hidden></div>
     <p class="note cmpmsg" id="cmpMsg" role="status"></p>

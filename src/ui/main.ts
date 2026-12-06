@@ -10,7 +10,7 @@ import { initScenarioBar, renderScenarioBar, sayInBar, showPlan } from './scenar
 import { decorateForm, lockedControl, scenarioFormClick } from './scenarioForm';
 import { kpiDeltas } from './scenarioText';
 import { BASE, MAX_COMPARE, applyScenario, changeCount, findScenario, planName, promoteScenario, toggleCompare } from './scenarios';
-import { dashSwatch } from './charts/dashes';
+import { dashSwatch, solidSwatch } from './charts/dashes';
 import { S, activeName, canUndo, editBaseline, inScenario, inputsFrom, loadIntoBaseline, reapply, resetInputs, save, saveListeners, savedPart, undo, undoWhat, view, pushHistory } from './state';
 import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { readXlsx } from './xlsx';
@@ -29,7 +29,7 @@ import { renderTaxes, taxKeys, taxLine } from './charts/taxes';
 import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
 import { renderTornado, tornadoKeys } from './charts/tornado';
 import { sensitivity } from './sensitivity';
-import { rerunFrom, sideBySide, type DiffRow, type SidePlan } from './compare';
+import { assignSlots, rerunFrom, sideBySide, type DiffRow, type SidePlan } from './compare';
 import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
 import { earliestStop, guardrailLine } from './stopWork';
@@ -59,8 +59,9 @@ function initCharts(): void {
     const p = document.createElement('p');
     p.className = 'pngrow';
     p.innerHTML = `<button type="button" class="btn small" data-png="${id}">Save chart as PNG</button> <span class="pngmsg" aria-live="polite"></span>`;
-    // the Plan vs. reality chart sits in its own figure inside the card: keep the button next to it
-    (id === 'chart4' ? byId('fig4') : card).append(p);
+    // the Plan vs. reality chart sits in its own figure inside the card: keep the button next to it;
+    // net worth's goes right under the chart, above the side-by-side table
+    if (id === 'chart1') byId('chart1').closest('.fig')!.after(p); else (id === 'chart4' ? byId('fig4') : card).append(p);
   });
 }
 const chartOf: Record<string, () => echarts.ECharts> = { chart1: () => c1, chart2: () => c2, chart3: () => c3, chart4: () => c4, chart5: () => c5, chart6: () => c6, chart7: () => c7, chart8: () => c8, chart9: () => c9 };
@@ -144,13 +145,15 @@ function renderMc(): void {
   byId('fig3').classList.toggle('stale', stale);
   if (mc) {
     // compared plans whose markets are done: their medians, in their line patterns
-    const others = comparedPlans().map((p, k) => ({ name: p.name, k, mc: mcCache.get(keyOf(p.inputs))?.summary })).filter((o): o is { name: string; k: number; mc: E.McSummary } => !!o.mc);
+    const others = comparedPlans().map(p => ({ name: p.name, k: p.k, mc: mcCache.get(keyOf(p.inputs))?.summary })).filter((o): o is { name: string; k: number; mc: E.McSummary } => !!o.mc);
     byId('keys3').innerHTML = fanKeys() + others.map(o => `<span class="dashkey">${dashSwatch(o.k)}Median, ${esc(o.name)}</span>`).join('');
     renderFan(c3, mc, S.inp, v, others);
   }
   { const g = mc && !stale ? guardrailLine(S.inp, mc, mcAlt) : null, el = byId('mcSpend'); el.hidden = !g; el.textContent = g ?? ''; }
   if (S.inp.homes.length) byId('c7cap').innerHTML = housingLine(S.inp, last.res, v, stale ? null : mc);
   renderTable(last.res, v, stale ? null : mc);
+  // the side-by-side chance column fills in as each plan's markets are done
+  renderSide(last.res, comparedPlans(), v);
 }
 
 function update(): void {
@@ -175,13 +178,12 @@ function update(): void {
   queueBg();
   renderZoomBar(...planYears(res)); renderZoomNotes();
   const plans = comparedPlans(), evAlt = eventCompare(res);
-  const cmp = [...plans.map(p => ({ name: p.name, res: p.res })), ...(evAlt ? [evAlt] : [])];
+  const cmp = [...plans.map(p => ({ name: p.name, res: p.res, k: p.k })), ...(evAlt ? [{ ...evAlt, event: true }] : [])];
   renderCmpWith();
-  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp), cmp.length ? `${S.scen.list.length ? activeName() : 'This plan'} (total)` : 'Total') + cmp.map((c, k) => `<span class="dashkey">${dashSwatch(k)}${esc(c.name)}</span>`).join('');
+  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp), cmp.length ? `${S.scen.list.length ? activeName() : 'This plan'} (total)` : 'Total') + cmp.map(c => `<span class="dashkey">${'event' in c ? solidSwatch(26, true) : dashSwatch(c.k)}${esc(c.name)}</span>`).join('');
   byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
   renderNetWorth(c1, res, ms, v, wrapperShort(S.inp), cmp, S.scen.list.length ? activeName() : 'This plan');
   setEventGrips(c1, res, dragHandlers);
-  renderSide(res, plans, v);
   byId('keys2').innerHTML = incomeUseKeys();
   renderIncomeUse(c2, res, v);
   renderSk(res, v);
@@ -212,19 +214,22 @@ function runOf(I: E.Inputs): E.RunResult {
   if (!r) { r = E.run(I, { points: true }); planRuns.set(k, r); if (planRuns.size > 10) planRuns.delete(planRuns.keys().next().value!); }
   return r;
 }
-interface CmpPlan { id: string; name: string; inputs: E.Inputs; res: E.RunResult; frozen?: boolean }
+/** `k`: the plan's line pattern, kept while other plans are ticked or unticked. */
+interface CmpPlan { id: string; name: string; inputs: E.Inputs; res: E.RunResult; k: number; frozen?: boolean }
+let slots = new Map<string, number>();
 const inputsOf = (id: string): E.Inputs => (id === BASE ? S.base : applyScenario(S.base, findScenario(S.scen, id)));
 /** The plans compared with the one shown: scenarios ticked under the chart, then the saved plan picked. */
 function comparedPlans(): CmpPlan[] {
-  const out: CmpPlan[] = S.scen.compare.filter(id => id !== S.scen.active && (id === BASE || findScenario(S.scen, id)))
-    .map(id => { const I = inputsOf(id); return { id, name: planName(S.scen, id), inputs: I, res: runOf(I) }; });
+  const ids = S.scen.compare.filter(id => id !== S.scen.active && (id === BASE || findScenario(S.scen, id)));
   const P = S.track.plans;
   if (!P.some(p => p.id === cmpId)) cmpId = '';
   const p = P.find(x => x.id === cmpId);
+  slots = assignSlots(slots, [...ids, ...(p ? ['saved:' + p.id] : [])]);
+  const out: CmpPlan[] = ids.map(id => { const I = inputsOf(id); return { id, name: planName(S.scen, id), inputs: I, res: runOf(I), k: slots.get(id)! }; });
   if (p) {
     const key = p.id + S.inp.startDate;
     if (!cmpCache || cmpCache.key !== key) cmpCache = { key, res: rerunFrom(p.inputs, S.inp.startDate) };
-    out.push({ id: 'saved', name: `${p.name} (saved)`, inputs: cmpCache.res.inputs, res: cmpCache.res, frozen: true });
+    out.push({ id: 'saved', name: `${p.name} (saved)`, inputs: cmpCache.res.inputs, res: cmpCache.res, k: slots.get('saved:' + p.id)!, frozen: true });
   }
   return out;
 }
@@ -236,40 +241,49 @@ function renderCmpWith(): void {
   const full = S.scen.compare.filter(c => c !== S.scen.active).length >= MAX_COMPARE - 1;
   const order = S.scen.compare.filter(id => id !== S.scen.active);
   const ticks = others.map(id => {
-    const on = order.includes(id), k = order.indexOf(id), off = !on && full;
-    return `<label class="cmpck"><input type="checkbox" data-cmp="${esc(id)}"${on ? ' checked' : ''}${off ? ' aria-disabled="true" aria-describedby="cmpMsg"' : ''}>${on ? dashSwatch(k) : ''}<span>${esc(planName(S.scen, id))}</span></label>`;
+    const on = order.includes(id), off = !on && full;
+    return `<label class="cmpck"><input type="checkbox" data-cmp="${esc(id)}"${on ? ' checked' : ''}${off ? ' aria-disabled="true" aria-describedby="cmpMsg"' : ''}>${on ? dashSwatch(slots.get(id) ?? 0) : ''}<span>${esc(planName(S.scen, id))}</span></label>`;
   }).join('');
+  // the limit, said as soon as it is reached (the boxes left point to it)
+  const msg = byId('cmpMsg'), limit = `Up to ${MAX_COMPARE - 1} plans with the one you're on: untick one to pick another.`;
+  if (full && others.length > order.length && !msg.textContent) msg.textContent = limit;
+  else if (!full && msg.textContent === limit) msg.textContent = '';
   const saved = P.length ? `<label class="cmpsel">A saved plan (frozen) <select id="cmpSel"><option value="">None</option>${P.map(p => `<option value="${esc(p.id)}"${p.id === cmpId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : '';
-  const wide = document.body.classList.contains('wide');
-  row.innerHTML = `${others.length ? '<span class="cmplab">Compare with</span>' : ''}${ticks}${saved}<button type="button" class="btn small widebtn" id="wideBtn" aria-pressed="${wide}">${wide ? 'Show the inputs' : 'Wide charts'}</button>`;
+  row.innerHTML = `${others.length ? '<span class="cmplab">Compare with</span>' : ''}${ticks}${saved}`;
 }
 function renderSide(res: E.RunResult, plans: CmpPlan[], v: ReturnType<typeof view>): void {
   const box = byId('cmpTable');
   if (!plans.length) { box.innerHTML = ''; return; }
+  // redrawn as each plan's markets come in: keep the focus on the button it was on
+  const had = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : null;
+  const refocus = had?.switch ? `[data-switch="${CSS.escape(had.switch)}"]` : had?.promote ? '[data-promote]' : '';
   const chance = (I: E.Inputs) => mcCache.get(keyOf(I))?.summary.pLasts ?? null;
-  const act = S.scen.active, inScen = inScenario();
-  // the baseline first, then the plan shown, then the others compared (the baseline only once)
-  const cols: (CmpPlan & { on?: boolean; k?: number })[] = [
-    ...(inScen ? [{ id: BASE, name: planName(S.scen, BASE), inputs: S.base, res: runOf(S.base), k: plans.findIndex(p => p.id === BASE) }] : []),
-    { id: act, name: S.scen.list.length ? activeName() : 'This plan', inputs: S.inp, res, on: true },
-    ...plans.map((p, k) => ({ ...p, k })).filter(p => p.id !== BASE),
+  const act = S.scen.active, inScen = inScenario(), here = S.scen.list.length ? activeName() : 'This plan';
+  // the baseline first, then the plan shown, then the others compared (the baseline only once).
+  // `k`: the line pattern; -1 for the baseline when it is not drawn
+  type Col = Omit<CmpPlan, 'k'> & { on?: boolean; k?: number };
+  const cols: Col[] = [
+    ...(inScen ? [{ id: BASE, name: planName(S.scen, BASE), inputs: S.base, res: runOf(S.base), k: plans.find(p => p.id === BASE)?.k ?? -1 }] : []),
+    { id: act, name: here, inputs: S.inp, res, on: true },
+    ...plans.filter(p => p.id !== BASE),
   ];
   const side: SidePlan[] = cols.map(c => ({ id: c.id, name: c.name, res: c.res, chance: chance(c.inputs), frozen: c.frozen }));
-  const rows = sideBySide(side, S.inp.retireAge, S.real, d => v.money(d));
-  const head = cols.map(c => `<th scope="col"${c.on ? ' class="on"' : ''}>${c.k !== undefined && c.k >= 0 ? dashSwatch(c.k, 22) : ''}${esc(c.name)}${c.on ? ' <span class="note">(you\'re on it)</span>' : ''}${c.frozen ? ' <span class="note">(frozen)</span>' : ''}</th>`).join('');
+  const rows = sideBySide(side, S.inp.retireAge, S.real, d => v.money(d), here);
+  const swatch = (c: Col) => (c.on ? solidSwatch(22) : c.k !== undefined && c.k >= 0 ? dashSwatch(c.k, 22) : '');
+  const head = cols.map(c => `<th scope="col"${c.on ? ' class="on"' : ''}>${swatch(c)}${esc(c.name)}${c.on ? ' <span class="note">(you\'re on it)</span>' : ''}${c.k === -1 ? ' <span class="note">(not drawn)</span>' : ''}</th>`).join('');
   const cell = (x: (typeof rows)[number]['cells'][number], on: boolean) => `<td${on ? ' class="on"' : ''}><b>${esc(x.text)}</b>${x.delta ? ` <span class="kd${x.delta.better === true ? ' pos' : x.delta.better === false ? ' loss' : ''}">${esc(x.delta.text).replace(/^([▲▼]) ?/, '<span aria-hidden="true">$1 </span>')}${x.delta.better === null ? '' : `<span class="sr"> (${x.delta.better ? 'better' : 'worse'})</span>`}</span>` : ''}</td>`;
-  const btns = [
-    ...cols.filter(c => !c.on && !c.frozen).map(c => `<button type="button" class="btn small" data-switch="${esc(c.id)}">Switch to ${esc(c.name)}</button>`),
-    ...(inScen ? [`<button type="button" class="btn small" data-promote="${esc(act)}">Make ${esc(activeName())} the baseline</button>`] : []),
-  ];
-  box.innerHTML = `<h3 class="sub3">Side by side</h3><div class="tablewrap"><table class="sidetab"><thead><tr><th scope="col"><span class="sr">Figure</span></th>${head}</tr></thead><tbody>${
+  const sw = cols.filter(c => !c.on && !c.frozen).map(c => `<button type="button" class="btn small" data-switch="${esc(c.id)}">Switch to ${esc(c.name)}</button>`);
+  const promote = inScen ? `<div class="promote"><button type="button" class="btn small" data-promote="${esc(act)}" aria-describedby="promoteWhy">Make ${esc(here)} the baseline</button>
+    <p class="note" id="promoteWhy">Its changes become the baseline, and the current baseline is kept as a scenario. You can undo this.</p></div>` : '';
+  box.innerHTML = `<h3 class="sub3">Side by side</h3><div class="tablewrap" tabindex="0" role="region" aria-label="Side by side, scrolls sideways"><table class="sidetab"><thead><tr><th scope="col"><span class="sr">Figure</span></th>${head}</tr></thead><tbody>${
     rows.map(r => `<tr><th scope="row">${esc(r.label)}</th>${r.cells.map((x, i) => cell(x, !!cols[i].on)).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="note">Differences are against the first column${S.real ? ", in today's money" : ''}; median markets. ▲ better, ▼ worse. The chance fills in as each plan's 1.000 markets are simulated, the plan you're on first.${plans.some(p => p.frozen) ? ' A saved plan is frozen: its inputs as saved, re-run from today.' : ''}</p>
-    ${btns.length ? `<div class="btns">${btns.join('')}</div>` : ''}`;
+    <p class="note">Differences are against ${esc(cols[0].name)}${S.real ? ", in today's money" : ''}; median markets. ▲ better, ▼ worse. The chance fills in as each plan's 1.000 markets are simulated, the plan you're on first.${plans.some(p => p.frozen) ? ' A saved plan is frozen: its inputs as saved, re-run from today.' : ''}</p>
+    ${sw.length ? `<div class="btns">${sw.join('')}</div>` : ''}${promote}`;
+  if (refocus) box.querySelector<HTMLElement>(refocus)?.focus();
 }
 byId('cmpWith').addEventListener('change', e => {
   const t = e.target as HTMLInputElement;
-  if (t.id === 'cmpSel') { cmpId = t.value; update(); return; }
+  if (t.id === 'cmpSel') { cmpId = t.value; update(); byId('cmpSel').focus(); return; }
   const id = t.dataset.cmp;
   if (!id) return;
   if (t.getAttribute('aria-disabled') === 'true') { t.checked = false; byId('cmpMsg').textContent = `You can compare up to ${MAX_COMPARE - 1} plans with the one you're on. Untick one first.`; return; }
@@ -279,10 +293,11 @@ byId('cmpWith').addEventListener('change', e => {
   S.scen = next; save(); update();
   byId('cmpWith').querySelector<HTMLElement>(`[data-cmp="${CSS.escape(id)}"]`)?.focus();
 });
-byId('cmpWith').addEventListener('click', e => {
-  if (!(e.target as HTMLElement).closest('#wideBtn')) return;
+byId('wideBtn').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('#wideBtn');
+  if (!b) return;
   const on = document.body.classList.toggle('wide');
-  renderCmpWith(); byId('wideBtn').focus();
+  b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Show the inputs' : 'Wide charts';
   // redrawn at the new width: end labels placed before a resize stay where they were
   setTimeout(update, 50);
   if (on) byId('results').scrollIntoView({ block: 'start' });
@@ -296,7 +311,9 @@ byId('cmpTable').addEventListener('click', e => {
     pushHistory(`making "${name}" the baseline`, false);
     S.base = r.base; S.scen = r.st; reapply(); save();
     planChanged();
-    sayInBar(`"${name}" is now the baseline. The old baseline is kept as the scenario "${planName(S.scen, pr.dataset.promote!)}", and the other scenarios run the same plans as before.`, true);
+    sayInBar(`"${name}" is now the baseline, and you're on it. The old baseline is kept as the scenario "${planName(S.scen, pr.dataset.promote!)}", and the other scenarios run the same plans as before.`, true);
+    // the button is gone: the focus goes to the message's Undo (shown on the next frame)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('#sbMsg [data-sb=undo]')?.focus());
   }
 });
 
