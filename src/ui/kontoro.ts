@@ -27,13 +27,23 @@ export interface SnapAccount {
 
 export interface Snapshot { version: number; exported: string; asOf: string; accounts: SnapAccount[] }
 
-/** Where an account's balance goes. 'debt' and 'home' only go to check-ins (homes have their own cards). */
-export type Bucket = 'cash' | 'ask' | 'depot' | 'pension' | 'home' | 'debt' | 'ignore';
+/**
+ * Where an account's balance goes. 'debt' and 'home' only go to check-ins (homes have their own cards). 'split':
+ * one broker account holding both an ASK and a free account (Saxo, Nordnet): a share to ASK, the rest free.
+ */
+export type Bucket = 'cash' | 'ask' | 'depot' | 'split' | 'pension' | 'home' | 'debt' | 'ignore';
 export const BUCKETS: readonly (readonly [Bucket, string])[] = [
-  ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Free account'], ['pension', 'Pension'],
+  ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Free account'], ['split', 'ASK + free account'], ['pension', 'Pension'],
   ['home', 'Home value'], ['debt', 'Loan'], ['ignore', 'Leave out'],
 ];
 export type Mapping = Record<string, Bucket>;
+/** For accounts split between ASK and the free account: the share in ASK (0 to 1), by account id. Past
+ * balances are split in the same proportion as today's. Without one, all of it is the free account's. */
+export type Splits = Record<string, number>;
+
+/** The share in ASK from today's amount in it, both in DKK (at most the whole account; nothing of an empty one). */
+export const askShare = (askDkk: number, accountDkk: number): number =>
+  accountDkk > 0 && Number.isFinite(askDkk) ? Math.min(1, Math.max(0, askDkk / accountDkk)) : 0;
 
 const MAX_ACCOUNTS = 500, MAX_POINTS = 1200;
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -97,8 +107,9 @@ export function toDkk(amount: number, currency: string, dkk: number | undefined,
 }
 
 const ZERO = (): Balances => ({ cash: 0, ask: 0, depot: 0, pension: 0, home: 0, debt: 0 });
-const add = (b: Balances, bucket: Bucket, v: number) => {
+const add = (b: Balances, bucket: Bucket, v: number, share = 0) => {
   if (bucket === 'ignore') return;
+  if (bucket === 'split') { b.ask += v * share; b.depot += v * (1 - share); return; }
   if (bucket === 'debt') b.debt -= v; // a loan's balance is negative: owed is positive
   else b[bucket] += v;
 };
@@ -110,14 +121,14 @@ export const bucketOf = (a: SnapAccount, m: Mapping): Bucket => m[a.id] ?? guess
  * Balances by bucket at the snapshot's date (DKK), and the accounts that could not be converted (another
  * currency without Kontoro's DKK value: left out).
  */
-export function totals(s: Snapshot, m: Mapping, fx: Fx): { b: Balances; skipped: SnapAccount[] } {
+export function totals(s: Snapshot, m: Mapping, fx: Fx, sp: Splits = {}): { b: Balances; skipped: SnapAccount[] } {
   const b = ZERO(), skipped: SnapAccount[] = [];
   for (const a of s.accounts) {
     const bucket = bucketOf(a, m);
     if (bucket === 'ignore') continue;
     const v = toDkk(a.balance, a.currency, a.dkk, fx);
     if (v === null) { skipped.push(a); continue; }
-    add(b, bucket, v);
+    add(b, bucket, v, sp[a.id]);
   }
   return { b, skipped };
 }
@@ -126,7 +137,7 @@ export function totals(s: Snapshot, m: Mapping, fx: Fx): { b: Balances; skipped:
  * Past balances by bucket, one per date found in any account's history (before the snapshot's date). An
  * account without a point on a date counts with its latest earlier point (0 before its first one).
  */
-export function pastBalances(s: Snapshot, m: Mapping, fx: Fx): { date: string; b: Balances }[] {
+export function pastBalances(s: Snapshot, m: Mapping, fx: Fx, sp: Splits = {}): { date: string; b: Balances }[] {
   const dates = [...new Set(s.accounts.flatMap(a => (a.history ?? []).map(p => p.date)))].sort();
   return dates.map(date => {
     const b = ZERO();
@@ -137,7 +148,7 @@ export function pastBalances(s: Snapshot, m: Mapping, fx: Fx): { date: string; b
       for (const x of a.history) { if (x.date <= date) p = x; else break; }
       if (!p) continue;
       const v = toDkk(p.balance, a.currency, p.dkk, fx);
-      if (v !== null) add(b, bucket, v);
+      if (v !== null) add(b, bucket, v, sp[a.id]);
     }
     return { date, b };
   });
@@ -161,6 +172,14 @@ export function checkInBalances(x: Balances, s: Snapshot, m: Mapping, cards: Pic
     cash: f.cash, ask: f.ask, depot: f.depot, pension: f.pension,
     home: homeFrom === 'kontoro' ? x.home : cards.home, debt: debtFrom === 'kontoro' ? x.debt : cards.debt, homeFrom, debtFrom,
   };
+}
+
+/** The remembered splits, from what was stored (shares outside 0 to 1 dropped). */
+export function readSplits(x: unknown): Splits {
+  const out: Splits = {};
+  if (!isObj(x)) return out;
+  for (const [k, v] of Object.entries(x)) if (num(v) && v >= 0 && v <= 1) out[k] = v;
+  return out;
 }
 
 /** The remembered mapping, from what was stored (unknown buckets dropped). */

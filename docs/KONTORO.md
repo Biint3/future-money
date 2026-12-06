@@ -19,6 +19,9 @@ Opened with *Import a file* (a `.json` whose `format` is `kontoro-snapshot`), it
    out. The first time, a guess from its name, group and kind (`guessBucket`: "ASK" → ASK, "PFA"/"pension" →
    Pension, "realkredit"/"loan" → Loan, the Investment group → Free account, a card → Cash, archived, "owed" and
    "spread" accounts → Leave out); after that, the person's choice, remembered on the device by account id.
+   *ASK + free account* splits one broker account that holds both (Saxo, Nordnet): the person enters today's
+   amount in ASK (at first the plan's ASK balance, at most the account's), the rest goes to the free account.
+   The share in ASK is remembered by account id, and earlier balances are split in the same proportion.
 2. Amounts in DKK: Kontoro's `dkk` value when given, else the plan's exchange rates for EUR, USD and CHF; an
    account in another currency without `dkk` is left out, and said so.
 3. *Update my balances* puts Cash, ASK, Free account and Pension into the form (the baseline's, shared by every
