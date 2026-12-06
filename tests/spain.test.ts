@@ -107,3 +107,24 @@ describe('Spain: social security and the 2026 employee credit', () => {
     expect(r.total).toBeCloseTo(1300 + 2 * 677.34 - 9.69, 6);
   });
 });
+
+describe("Spain's thresholds stay put unless a law moves them", () => {
+  const c = (salary: number, year: number, f: number): IncomeTaxContext => ({ salary, pensionContrib: 0, year, pensionPay: 0, statePension: 0, nki: 0, kommune: 0, kirke: 0, f });
+  it('with no index, 2036 income tax is 2026 tax on the same euros, while social security limits still rise', () => {
+    const frozen = makeES({ fx: 1, region: 'other', index: 0 }), plain = makeES({ fx: 1, region: 'other' });
+    // 40.000 €, below the social security maximum base either way: the same tax in 2036 as in 2026
+    expect(frozen.incomeTax(c(40_000, 2036, 1.3)).total).toBeCloseTo(plain.incomeTax(c(40_000, 2026, 1)).total, 6);
+    // indexed like everything else: the old behaviour
+    const k = Math.pow(1.3, 1 / 10) - 1;
+    expect(makeES({ fx: 1, region: 'other', index: k }).incomeTax(c(40_000, 2036, 1.3)).total).toBeCloseTo(plain.incomeTax(c(40_000, 2036, 1.3)).total, 6);
+    // 100.000 €: social security on the maximum base grown by f (61.214,40 × 1,3), the income tax frozen
+    const hi = frozen.incomeTax(c(100_000, 2036, 1.3));
+    expect(hi.am).toBeCloseTo(esSocialSecurity(100_000 / 1.3) * 1.3, 6);
+  });
+  it('the wealth tax mínimo stays at 700.000 € too', () => {
+    const frozen = makeES({ fx: 1, region: 'other', index: 0 });
+    const w = (f: number) => frozen.wealthTax!({ year: 2046, f, financial: 1_000_000, pension: 0, homes: [], income: { base: 1e9, tax: 0 } });
+    // 300.000 € above the mínimo: 167.129,45 × 0,2% + 132.870,55 × 0,3% = 334,26 + 398,61
+    expect(w(1.5).wealth).toBeCloseTo(334.2589 + 132_870.55 * 0.003, 2);
+  });
+});

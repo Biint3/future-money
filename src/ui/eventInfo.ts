@@ -76,6 +76,7 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
     }
     case 'move': {
       facts.push(f(`From ${e.from ?? 'here'} to ${e.name}: income, investments and homes are taxed by ${e.name}'s rules from this day.`));
+      if ((a.took53 ?? 0) > 0.5) facts.push(f('Your § 53 A pension, {0}, is paid out the day before you leave, tax-free in Denmark, and invested in the free account. Its gains count from this value; it no longer pays out from your payout age.', { dkk: a.took53!, row }));
       if ((a.askTax ?? 0) > 0.5) facts.push(f('The tax-advantaged account is closed into the free account; tax on its gain this year: {0}.', { dkk: a.askTax!, row }));
       if ((a.deferred ?? 0) > 0.5) {
         // the deferral (henstand): repaid from the year of the move on, as the shares are sold

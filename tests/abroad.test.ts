@@ -89,3 +89,22 @@ describe('state pensions by where you lived and worked', () => {
     expect(year(I, 2053).statePen).toBeCloseTo(monthly * 14, 4);
   });
 });
+
+describe('taking the § 53 A pension out before moving', () => {
+  it('pays it out tax-free on leaving, into the free account at its value; no payouts later', () => {
+    // 1 M kr under § 53 A at 5%: 1.050.000 kr on 1 January 2028, the day of the move (2027's return taxed as capital income)
+    const I = base({ pensionScheme: '53a', career: [move('2028-01-01')], take53OnMove: true, depot: 2_000_000, eqReturn: 0 });
+    const r = run(I), ev = r.events.find(e => e.kind === 'move')!;
+    expect(ev.amounts?.took53).toBeCloseTo(1_050_000, 2);
+    const y = r.years.find(x => x.year === 2028)!;
+    expect(y.pension).toBeCloseTo(0, 6);
+    // the free account at the start of 2028 plus the pension, less what was sold that year (no returns)
+    const before = r.years.find(x => x.year === 2027)!.depot;
+    expect(y.depot + y.withdrawn).toBeCloseTo(before + 1_050_000, 0);
+    expect(r.years.find(x => x.year === 2055)!.penPay).toBe(0);
+    // without the option, the pension stays and pays out from 67
+    const k = run({ ...I, take53OnMove: false });
+    expect(k.years.find(x => x.year === 2028)!.pension).toBeGreaterThan(1_050_000);
+    expect(k.years.find(x => x.year === 2055)!.penPay).toBeGreaterThan(0);
+  });
+});

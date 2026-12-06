@@ -78,7 +78,8 @@ file is the checklist for keeping them current. Last full review: **2026-12-06**
 | S18 | Main-home sale gain exempt (reinvested or over 65) | Choice | `taxableSaleGain` | 2026-12-05 | — |
 | S19 | Gains counted from what you paid after moving (no step-up) | Law | `depotCost` in `simulate.ts` | 2026-12-06 | — |
 | S20 | Spouses: married partners each own half the wealth; otherwise single taxation | Choice | `simulate.ts` wealth block | 2026-12-06 | — |
-| S21 | The 2026 rules are kept for later years, thresholds indexed with the indexation input (Spain does not index automatically) | Choice | `thresholdIndex` | 2026-12-06 | — |
+| S21 | The 2026 rules are kept for later years. Spain's income and wealth tax thresholds rise only by `esIndex` (default 0%: Spain does not index them by law; the state brackets have not been raised for inflation since 2015, the wealth tax's 700.000 € since 2011), so inflation pushes income into higher brackets. Social security limits keep the general indexation, as the law raises them yearly | Law (no indexation) + Choice (the rate) | `esIndex`, `makeES` | 2026-12-06 | Each Ley de Presupuestos; set `esIndex` if Spain starts indexing |
+| S22 | Taking a § 53 A pension out before moving (option `take53OnMove`): paid out the day before leaving, tax-free in Denmark (PBL § 53 A stk. 5), not taxed by Spain as you are not yet resident there; invested in the free account at its value (that value is its cost for Spain's gains tax). Whether a full early payout is allowed, and its fees, depend on the contract: not modelled. Spain has no pension product that takes a lump sum (plan de pensiones contributions capped at 1.500 € a year) | Law (excerpt) + Choice | `simulate.ts` move block | 2026-12-06 | Yearly; check the contract before relying on it |
 
 ## Between countries
 

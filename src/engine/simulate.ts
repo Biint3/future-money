@@ -301,7 +301,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     let interestPaid = 0, cashInterest = 0, principalPaid = 0, investedYear = 0, withdrawnYear = 0, realisedGain = 0;
     let purchaseCash = 0, saleNet = 0, saleGain = 0, refiCostYear = 0;
     const y0 = { ask, depot, pen, askDep: 0, depotDep: 0, pS };
-    let dep53T = 0, pay53T = 0;
+    let dep53T = 0, pay53T = 0, took53T = 0;
     // room left in the tax-advantaged account under the rules of the country you live in
     const room = () => {
       if (!R.wrapper) return 0;
@@ -354,14 +354,24 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         if (R.id === 'dk' && to.id !== 'dk') limit = DK_2026.exitShareLimit * f;
         if (R.id === 'dk' && to.id !== 'dk' && depot >= limit) {
           const gain = depot - depotBasis - depotLoss; exitGain = gain;
-          exitTax = R.shareIncomeTax(Math.max(0, gain), married ? 2 * f : f);
+          exitTax = R.shareIncomeTax(Math.max(0, gain), married ? 2 * f : f, undefined, year);
           if (defers(I)) { deferred = exitTax; exitD = deferOnLeaving(exitD, exitTax, gain, depot); } else { cash -= exitTax; exitTaxYear += exitTax; }
           depotBasis = depot; y0.depot = depot; y0.depotDep = 0; depotLoss = Math.max(0, -gain);
         }
         // a country that taxes gains when sold counts them from what you paid, not from Denmark's taxed values
         if (to.freeAccountMode === 'realisation') depotBasis = Math.min(depot, depotCost);
+        // as an option, the § 53 A pension is paid out the day before leaving, while still living in Denmark
+        // (tax-free there; Spain does not tax it, as you were not yet resident), and invested in the free account:
+        // its value is what it cost, so later gains count from there
+        let took = 0;
+        if (I.take53OnMove && s53 && pS > 0 && R.id === 'dk' && to.id !== 'dk' && T.id === 'dk') {
+          took = Math.min(pS, pen);
+          pen -= took; pS = 0; cS = 0; loss53 = 0; took53T += took;
+          depot += took; depotBasis += took; depotCost += took; y0.depotDep += took;
+          penFreeR = Math.max(0, penFreeR - pen53R); pen53R = 0;
+        }
         ri++; R = to; cb = bucket(R.id); askRoom = room();
-        events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name.replace(/ \(.*\)$/, ''), from, amounts: { askTax: closeTax, exitTax, deferred, shares, gain: exitGain, limit } });
+        events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name.replace(/ \(.*\)$/, ''), from, amounts: { askTax: closeTax, exitTax, deferred, shares, gain: exitGain, limit, took53: took } });
       }
       homes.forEach((s, i) => {
         const h = s.h;
@@ -598,14 +608,14 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     if (mode === 'lager') depotBasis = depot; // taxed up to its value
     // the § 53 A part's return: Danish capital income while you live in Denmark (losses carried forward, as
     // under the PAL method), paid with your income tax; elsewhere that country's rule on pension returns
-    const ret53 = pS - y0.pS - dep53T + pay53T;
+    const ret53 = pS - y0.pS - dep53T + pay53T + took53T;
     let nki53 = 0, tax53 = 0;
     if (ret53 !== 0 || loss53 > 0) {
       const net = ret53 - loss53; loss53 = Math.max(0, -net);
       if (R.id === 'dk') nki53 = Math.max(0, net);
       else { tax53 = R.pensionReturnTax(net); pS -= tax53; }
     }
-    const pNet = (pen - y0.pen - penDepT + penPayT) - ret53 - palLoss; palLoss = Math.max(0, -pNet);
+    const pNet = (pen - y0.pen - penDepT + penPayT + took53T) - ret53 - palLoss; palLoss = Math.max(0, -pNet);
     // PAL-skat is collected by the pension company, so it follows the scheme's country (today's), not where you
     // live; living outside Denmark you can be exempted from it (form 07.058, an option)
     const palFree = T.id === 'dk' && R.id !== 'dk' && I.palExemptAbroad !== false;
@@ -652,7 +662,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     }
     // gains are taxed where you live at the end of the year; Spain taxes them on top of the year's other savings
     // income (interest, a home sale), after any personal allowance the rest of your income left unused
-    const shareTax = R.shareIncomeTax(sNet, married && R.id === 'dk' ? 2 * f : f, taxRoom) + exitTaxYear; // spouses share a doubled threshold; exit tax already paid
+    const shareTax = R.shareIncomeTax(sNet, married && R.id === 'dk' ? 2 * f : f, taxRoom, year) + exitTaxYear; // spouses share a doubled threshold; exit tax already paid
     // a wealth tax where you live on 31 December (Spain), on the balances before this year's taxes are paid.
     // Spouses are taxed each on half (the partner's income is taken as like yours for the income cap).
     let wealthTax = 0;

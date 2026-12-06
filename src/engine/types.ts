@@ -99,6 +99,10 @@ export interface Inputs {
   esPensionWealth: boolean; esFreePayout: 'all' | 'gain';
   /** Living outside Denmark: PAL-skat exemption applied for (form 07.058), so a Danish pension's return is untaxed. */
   palExemptAbroad: boolean;
+  /** Yearly rise of Spain's income and wealth tax thresholds (Spain does not index them by law; default 0). */
+  esIndex: number;
+  /** Take the § 53 A pension out, tax-free, on the day you first move away from Denmark, into the free account. */
+  take53OnMove: boolean;
   /** Years lived outside Denmark between your 15th birthday and today (folkepension is earned by years in Denmark). */
   yearsAbroad: number;
   // housing
@@ -238,7 +242,7 @@ export interface TaxSystem {
    * Tax on a year's gains in a normal investment account (lager) or realised gains (realisation). `other`: the
    * year's other savings income and unused allowance (Spain: the gains are taxed on top of that income, on one scale).
    */
-  shareIncomeTax(gain: number, f: number, other?: SavingsRoom): number;
+  shareIncomeTax(gain: number, f: number, other?: SavingsRoom, year?: number): number;
   /**
    * The country's tax-advantaged equity account (ASK in Denmark), or null if none. It is a national
    * product: when you move away it is closed and its value moves to the free account.

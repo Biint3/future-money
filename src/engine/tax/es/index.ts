@@ -63,8 +63,11 @@ export function esWealthTax(o: {
  * are on the savings scale. No tax-advantaged account; funds are taxed when sold. Each half of the
  * tax (state, region) subtracts its own mínimo.
  */
-export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: boolean }): TaxSystem {
+export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: boolean; index?: number }): TaxSystem {
   const region: EsRegion = o.region in R.regional ? o.region : 'other';
+  // Spain's thresholds move only when a law moves them: by `index` a year from 2026 (the general indexation `f` when
+  // no index or year is given). Social security limits rise every year by law, so they keep `f`.
+  const g = (f: number, year?: number) => (o.index === undefined || year === undefined ? f : Math.pow(1 + o.index, Math.max(0, year - R.baseYear)));
   const regScale = R.regional[region], regMin = R.regionalMinimo[region];
   return {
     id: 'es',
@@ -74,10 +77,10 @@ export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: bool
     freeAccountMode: 'realisation',
 
     incomeTax(c: IncomeTaxContext) {
-      const s = o.fx * c.f;
+      const s = o.fx * g(c.f, c.year), sSS = o.fx * c.f;
       const own = c.pensionOwn ?? 0, emp = Math.max(0, c.pensionContrib - own);
       const gross = c.salary + own;
-      const ss = esSocialSecurity(gross / s) * s;
+      const ss = esSocialSecurity(gross / sSS) * sSS;
       // work income: salary with the employer's plan contribution (income in kind), pensions, public pension
       const work = gross + emp + c.pensionPay + c.statePension;
       const workNet = Math.max(0, work - ss - Math.min(R.otrosGastos * s, work));
@@ -110,8 +113,8 @@ export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: bool
       return { total: ss + general + savings, am: ss, kommune: 0, state: general + savings, pi: base, capBase, capTax, savings: { savings: sav, allowance: leftS, allowance2: leftR } };
     },
     // gains are taxed on top of the year's other savings income, on the same scale, after any unused mínimo
-    shareIncomeTax: (gain, f, other) => {
-      const s = o.fx * f, x = Math.max(0, other?.savings ?? 0), aS = Math.max(0, other?.allowance ?? 0), aR = Math.max(0, other?.allowance2 ?? aS);
+    shareIncomeTax: (gain, f, other, year) => {
+      const s = o.fx * g(f, year), x = Math.max(0, other?.savings ?? 0), aS = Math.max(0, other?.allowance ?? 0), aR = Math.max(0, other?.allowance2 ?? aS);
       const t = (y: number) => (progressive(y, R.savings, s) * 2 - progressive(Math.min(aS, y), R.savings, s) - progressive(Math.min(aR, y), R.savings, s)) / 2;
       return t(x + Math.max(0, gain)) - t(x);
     },
@@ -125,7 +128,7 @@ export function makeES(o: { fx: number; region: EsRegion; pensionInWealth?: bool
     taxableSaleGain: (use, gain) => (use === 'home' ? 0 : gain),
     closingCosts: price => price * ((R.itp[region] ?? R.itp.other) + R.notaryEtc),
     wealthTax(w) {
-      const s = o.fx * w.f, e = (x: number) => x / s;
+      const s = o.fx * g(w.f, w.year), e = (x: number) => x / s;
       const r = esWealthTax({
         region, financial: e(w.financial), pension: o.pensionInWealth === false ? 0 : e(w.pension),
         homes: w.homes.map(h => ({ value: e(h.value), cost: e(h.cost), main: h.main, debt: e(h.debt) })),

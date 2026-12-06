@@ -142,13 +142,17 @@ export const GROUPS: FieldGroup[] = [
     num('rateVol', 'Variable mortgage rates: spread at each reset (pp)', 'pct', 0, 0.05),
     num('eurDkk', 'DKK per €', 'num', 1, 20),
   ] },
-  { title: 'Tax', open: false, note: () => 'One card per country your plan uses: where you live, move to or own a home. Thresholds and brackets move each year by the indexation below.', fields: [
+  { title: 'Tax', open: false, note: () => 'One card per country your plan uses: where you live, move to or own a home. Thresholds and brackets move each year by the indexation below (Spain\'s by its own rate, in its card).', fields: [
     num('thresholdIndex', 'Yearly indexation of tax thresholds', 'pct', -0.05, 0.2),
     inUse('dk', num('kommune', 'Kommuneskat (municipal tax)', 'pct', 0, 0.4), true),
     inUse('dk', num('kirke', 'Kirkeskat (church tax; 0 if not a member)', 'pct', 0, 0.03), true),
     inUse('es', { key: 'esRegion', label: 'Region (comunidad autónoma): sets the income tax scale and transfer tax', kind: 'sel', options: [['madrid', 'Madrid'], ['catalonia', 'Catalonia'], ['other', 'Other region (state scale used for both halves)']] }),
     { ...inUse('es', bool('esPensionWealth', 'Wealth tax: count your Danish pension'), true), show: I => countriesLivedIn(I).has('es') && I.taxSystem !== 'es', help: 'Only Spanish pension plans are exempt; Spain\'s tax authority (DGT) has ruled that foreign schemes are not. No ruling on Danish ones: counting it is the cautious reading.' },
     { ...inUse('es', { key: 'esFreePayout', label: 'Aldersopsparing and § 53 A payouts in Spain', kind: 'sel', options: [['all', 'Taxed in full as income (cautious)'], ['gain', 'Only their growth, as savings income']] }, true), show: I => countriesLivedIn(I).has('es') && I.taxSystem === 'dk' && (I.pensionScheme === '53a' || I.alderNow > 0 || (I.alderYearly ?? 0) > 0), help: 'Tax-free in Denmark; Spain has no ruling on them. Its rulings on other Nordic pensions tax the whole payout as income.' },
+    { ...inUse('es', num('esIndex', "Spain: yearly rise of its tax brackets and allowances", 'pct', -0.05, 0.2), true),
+      help: "Spain does not index its income or wealth tax thresholds by law: they last rose in 2015 (income tax) and 2011 (wealth tax). 0% keeps them at 2026 levels, so inflation pushes you into higher brackets. Social security limits rise every year by law whatever you enter." },
+    { ...bool('take53OnMove', 'Moving away from Denmark: take your § 53 A pension out first and invest it'), show: I => I.taxSystem === 'dk' && I.pensionScheme === '53a' && [...countriesLivedIn(I)].some(c => c !== 'dk'),
+      help: 'Paid out the day before you move, while you still live in Denmark: tax-free there, and before Spain could tax it. It then sits in your free account, taxed like any investment where you live. Check your contract allows a full payout and its fees; Spain has no pension plan that takes a lump sum (contributions are capped at 1.500 € a year).' },
     { ...bool('palExemptAbroad', 'Living abroad: exempt from PAL-skat on your Danish pension (apply with form 07.058)'), show: I => I.taxSystem === 'dk' && countriesLivedIn(I).size > 1 && [...countriesLivedIn(I)].some(c => c !== 'dk') },
     inUse('us', num('usStateTax', 'State income tax (flat, on taxable income)', 'pct', 0, 0.15), true),
     inUse('us', num('usPropertyTax', 'Property tax per year (of value)', 'pct', 0, 0.05)),
