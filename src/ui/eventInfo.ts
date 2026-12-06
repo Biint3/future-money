@@ -1,7 +1,7 @@
 // What a timeline event does: facts about the day itself and, where it makes sense, the plan re-run
 // without it. Pure (no DOM), unit-tested; main.ts renders the result.
 import { careerSegments, dayOf, planEnd, run, type Inputs, type PlanEvent, type RunResult, type YearRow } from '../engine';
-import { scenarioDiff, type DiffRow } from './scenario';
+import { scenarioDiff, type DiffRow } from './compare';
 import { retirementView } from './stopWork';
 
 /** A money amount in DKK nominal, and the year row it belongs to (for today's money). */

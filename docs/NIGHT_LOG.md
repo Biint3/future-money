@@ -52,3 +52,4 @@ Order:
 - 04:42 Design review of guardrails applied: the note under Range of outcomes shows the gain (chance with and without guardrails, from a second batch of runs with the other rule) and the cost; shorter options, a full-width select, help text in the form, a clearer floor label, a 100% floor message, red/green for age differences, phone bar no longer covers the last lines.
 - 04:44 Event panel: "Edit this" jumps to the input behind the event (home date, career card, age field, child), and previous / next event buttons keep focus for keyboard use.
 - 08:19 Headline is now the plan's milestones (1 M€ at, financially independent at, could stop working at); the 1 M€ age is back as a KPI with its age in good and bad markets.
+- 08:50 Scenarios step 1: scenarios kept as changes to the baseline, today's facts shared, saved with the plan (browser, account, export) and covered by Undo; no UI yet.

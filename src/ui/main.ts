@@ -22,7 +22,7 @@ import { renderTaxes, taxKeys, taxLine } from './charts/taxes';
 import { HS, housingKeys, housingLine, renderHousing } from './charts/housing';
 import { renderTornado, tornadoKeys } from './charts/tornado';
 import { sensitivity } from './sensitivity';
-import { rerunFrom, scenarioDiff, type DiffRow } from './scenario';
+import { rerunFrom, scenarioDiff, type DiffRow } from './compare';
 import { insightText, insights, type Insight } from './insights';
 import { waterfall } from './waterfall';
 import { earliestStop, guardrailLine } from './stopWork';
@@ -491,7 +491,7 @@ byId('importFile').addEventListener('change', async e => {
   if ('error' in b) { ioMsg(b.error); return; }
   const before = { c: S.track.checkins.length, p: S.track.plans.length };
   pushHistory('the import');
-  S.cur = b.cur; S.real = b.real; S.inp = b.inp; S.track = mergeTrack(S.track, b.track);
+  S.cur = b.cur; S.real = b.real; S.inp = b.inp; if (b.scen) S.scen = b.scen; S.track = mergeTrack(S.track, b.track);
   save(); taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
   const nc = S.track.checkins.length - before.c, np = S.track.plans.length - before.p;
   ioMsg(`Imported ${b.exported ? `the export of ${fmtDate(b.exported)}` : 'the file'}: its inputs replace yours (Undo brings yours back)${nc > 0 || np > 0 ? `; ${[nc > 0 ? `${nc} check-in${nc === 1 ? '' : 's'}` : '', np > 0 ? `${np} plan${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} added` : ''}.`);

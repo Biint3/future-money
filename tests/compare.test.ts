@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS, run } from '../src/engine';
-import { rerunFrom, scenarioDiff } from '../src/ui/scenario';
+import { rerunFrom, scenarioDiff } from '../src/ui/compare';
 
 describe('scenario compare', () => {
   const I = { ...DEFAULTS, startDate: '2026-12-06' };

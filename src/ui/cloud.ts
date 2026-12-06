@@ -2,7 +2,7 @@
 // with), when the page runs as a claude.ai artifact with the `db` and `user` capabilities. Anywhere
 // else (local file, dev server, signed out) the app keeps working on the browser copy alone.
 //
-// Storage: data/users/<id>/state (inputs and settings) and data/users/<id>/track (check-ins and
+// Storage: data/users/<id>/state (inputs, scenarios and settings) and data/users/<id>/track (check-ins and
 // saved plans). Nobody else can read that subtree, the artifact's owner included.
 import { newerCopy } from './tracking';
 import { S, adopt, sanitizeSaved, saveListeners, savedPart, type Saved } from './state';
@@ -33,7 +33,7 @@ export async function claudeUse(waitMs = 3000): Promise<Use | null> {
   return null;
 }
 
-const statePart = (s: Saved) => ({ v: 1, savedAt: s.savedAt, cur: s.cur, real: s.real, inp: s.inp });
+const statePart = (s: Saved) => ({ v: 1, savedAt: s.savedAt, cur: s.cur, real: s.real, inp: s.inp, scen: s.scen });
 const trackPart = (s: Saved) => ({ v: 1, savedAt: s.savedAt, track: s.track });
 
 export class Cloud {

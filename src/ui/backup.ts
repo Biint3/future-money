@@ -1,20 +1,22 @@
-// Export and import: everything the app saves (inputs, display settings, check-ins, saved plans) as one
+// Export and import: everything the app saves (inputs, scenarios, display settings, check-ins, saved plans) as one
 // JSON file the person keeps. Pure: no DOM, unit-tested.
 import type { Inputs } from '../engine';
+import { sanitizeScenarios, type ScenarioState } from './scenarios';
 import { MAX_PLANS, sanitizeTrack, upsertCheckIn, type Track } from './tracking';
 
 export const BACKUP_APP = 'future-money';
 export const BACKUP_VERSION = 1;
 
 /** The file's contents: a marker, the date written, and the saved state. */
-export function backupText(s: { cur: string; real: boolean; inp: Inputs; track: Track }, today: string): string {
-  return JSON.stringify({ app: BACKUP_APP, v: BACKUP_VERSION, exported: today, cur: s.cur, real: s.real, inp: s.inp, track: s.track }, null, 1);
+export function backupText(s: { cur: string; real: boolean; inp: Inputs; scen: ScenarioState; track: Track }, today: string): string {
+  return JSON.stringify({ app: BACKUP_APP, v: BACKUP_VERSION, exported: today, cur: s.cur, real: s.real, inp: s.inp, scen: s.scen, track: s.track }, null, 1);
 }
 
 /** "future-money-2026-12-06.json" */
 export const backupName = (today: string): string => `${BACKUP_APP}-${today}.json`;
 
-export interface Backup { cur: 'EUR' | 'DKK'; real: boolean; inp: Inputs; track: Track; exported: string | null }
+/** `scen` is null when the file has no scenarios (written before scenarios existed, or a bare inputs object). */
+export interface Backup { cur: 'EUR' | 'DKK'; real: boolean; inp: Inputs; scen: ScenarioState | null; track: Track; exported: string | null }
 
 /**
  * Reads a backup file. Accepts this app's export, and also a bare inputs object (as saved by older
@@ -30,10 +32,12 @@ export function parseBackup(text: string, sanitizeInputs: (x: unknown) => Inputs
   // this app's export has `inp`; a bare inputs object has the input fields at the top
   const inpRaw = o.inp && typeof o.inp === 'object' ? o.inp : ('birthDate' in o || 'salary' in o ? o : null);
   if (!inpRaw) return { error: 'That file has no inputs in it.' };
+  const inp = sanitizeInputs(inpRaw);
   return {
     cur: o.cur === 'DKK' ? 'DKK' : 'EUR',
     real: typeof o.real === 'boolean' ? o.real : true,
-    inp: sanitizeInputs(inpRaw),
+    inp,
+    scen: o.scen && typeof o.scen === 'object' ? sanitizeScenarios(o.scen, inp) : null,
     track: sanitizeTrack(o.track, sanitizeInputs),
     exported: typeof o.exported === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.exported) ? o.exported : null,
   };

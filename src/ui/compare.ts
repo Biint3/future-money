@@ -1,4 +1,4 @@
-// Compare the plan with a saved plan, re-run from today: key figures side by side. Pure, unit-tested.
+// Compare plans (scenarios, a saved plan re-run from today, the plan without an event): key figures side by side. Pure, unit-tested.
 import { milestones, run, type Inputs, type RunResult } from '../engine';
 
 /** A saved plan's inputs re-run from today's date, so both plans share the same axis. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULTS } from '../src/engine';
 import { backupName, backupText, mergeTrack, parseBackup } from '../src/ui/backup';
 import { sanitizeInputs } from '../src/ui/schema';
+import { BASE, emptyScenarios, type ScenarioState } from '../src/ui/scenarios';
 import type { CheckIn, SavedPlan, Track } from '../src/ui/tracking';
 
 const ci = (id: string, date: string, cash: number): CheckIn => ({ id, date, cash, ask: 0, depot: 0, pension: 0, home: 0, debt: 0, note: '' });
@@ -9,11 +10,17 @@ const plan = (id: string, savedOn: string): SavedPlan => ({ id, name: id, savedO
 const san = (x: unknown) => sanitizeInputs(x);
 
 describe('backup', () => {
-  it('round-trips inputs, settings and tracking', () => {
+  it('round-trips inputs, scenarios, settings and tracking', () => {
     const track: Track = { checkins: [ci('a', '2026-01-01', 5)], plans: [plan('p', '2026-01-01')] };
     const inp = { ...DEFAULTS, salary: 612_345 };
-    const b = parseBackup(backupText({ cur: 'DKK', real: false, inp, track }, '2026-12-06'), san);
+    const scen: ScenarioState = { list: [{ id: 's1', name: 'Retire at 60', changes: { retireAge: 60 } }], active: 's1', compare: [BASE] };
+    const b = parseBackup(backupText({ cur: 'DKK', real: false, inp, scen, track }, '2026-12-06'), san);
     if ('error' in b) throw new Error(b.error);
+    expect(b.scen).toEqual(scen);
+    // a file written before scenarios existed has none: the ones here are kept
+    const old = parseBackup(JSON.stringify({ app: 'future-money', v: 1, inp, track }), san);
+    if ('error' in old) throw new Error(old.error);
+    expect(old.scen).toBeNull();
     expect(b.cur).toBe('DKK'); expect(b.real).toBe(false); expect(b.inp.salary).toBe(612_345);
     expect(b.track.checkins).toHaveLength(1); expect(b.track.plans[0].id).toBe('p'); expect(b.exported).toBe('2026-12-06');
     expect(backupName('2026-12-06')).toBe('future-money-2026-12-06.json');
@@ -21,7 +28,7 @@ describe('backup', () => {
   it('accepts a bare inputs object', () => {
     const b = parseBackup(JSON.stringify({ salary: 500_000, birthDate: '1990-05-01' }), san);
     if ('error' in b) throw new Error(b.error);
-    expect(b.inp.salary).toBe(500_000); expect(b.track.checkins).toEqual([]);
+    expect(b.inp.salary).toBe(500_000); expect(b.track.checkins).toEqual([]); expect(b.scen).toBeNull();
   });
   it('refuses what it cannot read', () => {
     expect(parseBackup('not json', san)).toHaveProperty('error');
