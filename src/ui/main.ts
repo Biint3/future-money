@@ -7,7 +7,9 @@ import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { careerClick, renderCareerReadouts } from './career';
 import { S, canUndo, undoWhat, inputsFrom, resetInputs, save, saveListeners, undo, view, pushHistory } from './state';
 import { backupName, backupText, mergeTrack, parseBackup } from './backup';
-import { COUNTRY_OPTIONS, wrapperShort } from './schema';
+import { readXlsx } from './xlsx';
+import { findInputs, type Found } from './sheetImport';
+import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, fieldError, wrapperShort } from './schema';
 import { renderSummary, type McView } from './summary';
 import { renderStaticPanels, renderTable } from './panels';
 import { netWorthKeys, renderNetWorth } from './charts/netWorth';
@@ -316,6 +318,7 @@ byId('importFile').addEventListener('change', async e => {
   const f = (e.target as HTMLInputElement).files?.[0];
   (e.target as HTMLInputElement).value = '';
   if (!f) return;
+  if (/\.xlsx$/i.test(f.name)) { await openSheet(f); return; }
   if (f.size > 5_000_000) { ioMsg('That file is too large to be an export from this app.'); return; }
   const b = parseBackup(await f.text(), inputsFrom);
   if ('error' in b) { ioMsg(b.error); return; }
@@ -325,6 +328,48 @@ byId('importFile').addEventListener('change', async e => {
   save(); taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
   const nc = S.track.checkins.length - before.c, np = S.track.plans.length - before.p;
   ioMsg(`Imported ${b.exported ? `the export of ${fmtDate(b.exported)}` : 'the file'}: its inputs replace yours (Undo brings yours back)${nc > 0 || np > 0 ? `; ${[nc > 0 ? `${nc} check-in${nc === 1 ? '' : 's'}` : '', np > 0 ? `${np} plan${np === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} added` : ''}.`);
+});
+
+// ---- prefill from a spreadsheet: the values found are listed for the user to tick ----
+let sheetFound: Found[] = [], sheetName = '';
+const sheetDlg = byId<HTMLDialogElement>('sheetDlg');
+const labelOf = (key: string) => { const fd = FIELD_BY_KEY.get(key); return !fd ? key : typeof fd.label === 'function' ? fd.label(S.inp) : fd.label; };
+function sheetRows(): void {
+  const rate = byId<HTMLSelectElement>('sheetCur').value === 'eur' ? S.inp.eurDkk : 1;
+  const pos = (k: string) => FIELDS.findIndex(f => f.key === k);
+  const rows = findInputs(sheetBook, rate).sort((a, b) => pos(a.key) - pos(b.key)); // in the form's order
+  sheetFound = rows;
+  byId('sheetRows').innerHTML = rows.map((x, i) => {
+    const fd = FIELD_BY_KEY.get(x.key)!;
+    const kind = 'kind' in fd ? fd.kind : 'num';
+    const bad = fieldError(fd, x.value) !== null;
+    const shown = kind === 'money' ? fmtMoneyExact(x.value, S.cur, S.inp.eurDkk) : kind === 'pct' ? `${(x.value * 100).toLocaleString('da-DK', { maximumFractionDigits: 2 })}%` : String(x.value);
+    return `<tr><td><input type="checkbox" id="sh${i}" ${bad ? 'disabled' : 'checked'} aria-label="Use ${esc(labelOf(x.key))}"></td><td><label for="sh${i}">${esc(labelOf(x.key))}</label></td><td><span class="src">${esc(x.sheet)} ${esc(x.ref)}</span><br>“${esc(x.label)}”</td><td>${esc(shown)}${bad ? '<br><span class="src">out of range, skipped</span>' : ''}</td></tr>`;
+  }).join('');
+  byId<HTMLButtonElement>('sheetApply').disabled = rows.length === 0;
+}
+let sheetBook: Awaited<ReturnType<typeof readXlsx>> = [];
+async function openSheet(f: File): Promise<void> {
+  if (f.size > 20_000_000) { ioMsg('That spreadsheet is too large to read here.'); return; }
+  try { sheetBook = await readXlsx(await f.arrayBuffer()); }
+  catch { ioMsg('Could not read that file as an Excel workbook (.xlsx).'); return; }
+  sheetName = f.name;
+  sheetRows();
+  if (!sheetFound.length) { ioMsg(`Found no labelled values to use in ${f.name}. Labels like "Salary", "Inflation", "Bank" or "Pension" next to a number are read.`); return; }
+  byId('sheetFrom').textContent = `Found ${sheetFound.length} value${sheetFound.length === 1 ? '' : 's'} in ${f.name}, read next to labels like "Salary" or "Bank". Check them before using them: the file stays on this device.`;
+  sheetDlg.showModal();
+}
+byId('sheetCur').addEventListener('change', sheetRows);
+sheetDlg.addEventListener('close', () => {
+  if (sheetDlg.returnValue !== 'apply') return;
+  const use = sheetFound.filter((x, i) => byId<HTMLInputElement>(`sh${i}`).checked && fieldError(FIELD_BY_KEY.get(x.key)!, x.value) === null);
+  if (!use.length) { ioMsg('Nothing was changed.'); return; }
+  pushHistory('the spreadsheet import');
+  const next = { ...S.inp } as Record<string, unknown>;
+  for (const x of use) next[x.key] = x.value;
+  S.inp = inputsFrom(next);
+  save(); fillFields(); update();
+  ioMsg(`Used ${use.length} value${use.length === 1 ? '' : 's'} from ${sheetName} (Undo brings yours back).`);
 });
 
 setSeg(); renderFields(); renderStaticPanels(); renderCheckInForm();

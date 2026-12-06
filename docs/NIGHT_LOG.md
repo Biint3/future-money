@@ -38,3 +38,4 @@ Order:
 - 00:29 v3.4: insight sentences (save more, retire earlier, home vs. FI, spend less), each from a re-run.
 - 00:31 v3.3: 'How you get there' waterfall from today's net worth to retirement (adds up exactly, tested real and nominal).
 - 00:45 v2.6: pension types (ratepension cap 68.700 kr with the excess to a livrente, "for life" payout, aldersopsparing 9.900 kr: AM at deposit, no deduction, tax-free payout).
+- 00:58 v3.5: prefill from a spreadsheet (.xlsx via Import a file; built-in zip/XML reader, label matching, a dialog to tick each value).

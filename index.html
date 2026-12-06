@@ -24,6 +24,16 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans
 h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
 .wrap{max-width:1320px;margin:0 auto;padding-inline:max(16px,3vw)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+dialog#sheetDlg{max-width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}
+dialog#sheetDlg::backdrop{background:rgb(0 0 0/.45)}
+#sheetDlg h2{margin:0 0 6px;font-size:20px}
+.sheetcur{display:flex;gap:8px;align-items:center;margin:8px 0}
+.sheettab{border-collapse:collapse;width:100%;font-size:15px}
+.sheettab th,.sheettab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.sheettab td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheettab input{min-height:24px;width:20px;height:20px}
+.sheettab .src{color:var(--mute);font-size:13px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
 <body>
@@ -98,9 +108,19 @@ select,input{font:16px Overpass,sans-serif;color:var(--ink);background:var(--pan
   <div id="fields"></div>
   <div class="btns"><button class="btn" id="undo" disabled>Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
   <p class="note savenote" id="saveNote" data-s="local" aria-live="polite"><span class="dot"></span><span id="saveText">Saved in this browser</span></p>
-  <div class="btns"><button type="button" class="btn small" id="exportBtn" title="A file with your inputs, check-ins and saved plans, to keep or open elsewhere">Export to a file</button><button type="button" class="btn small" id="importBtn" title="Open a file exported from this app">Import a file</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+  <div class="btns"><button type="button" class="btn small" id="exportBtn" title="A file with your inputs, check-ins and saved plans, to keep or open elsewhere">Export to a file</button><button type="button" class="btn small" id="importBtn" title="Open a file exported from this app, or a spreadsheet (.xlsx) to prefill the inputs from">Import a file</button><input type="file" id="importFile" accept=".json,application/json,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
   <p class="note" id="ioMsg" aria-live="polite"></p>
 </aside>
+<dialog id="sheetDlg" aria-labelledby="sheetTitle">
+  <form method="dialog">
+    <h2 id="sheetTitle">Prefill from your spreadsheet</h2>
+    <p class="note" id="sheetFrom"></p>
+    <label class="sheetcur">Amounts in the sheet are in <select id="sheetCur"><option value="eur">€</option><option value="dkk">kr (DKK)</option></select></label>
+    <div class="tablewrap"><table class="sheettab"><thead><tr><th scope="col"><span class="vh">Use</span></th><th scope="col">Input</th><th scope="col">In the sheet</th><th scope="col">Value</th></tr></thead><tbody id="sheetRows"></tbody></table></div>
+    <p class="note">Only the ticked values change; everything else stays as it is. Undo brings back your inputs.</p>
+    <div class="btns"><button class="btn" value="apply" id="sheetApply">Use the ticked values</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
 
 <style>
 .charts{display:grid;gap:22px}
