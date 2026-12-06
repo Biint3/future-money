@@ -2,9 +2,10 @@
 // lines on the exact dates of purchases, sales and retirement.
 import { DASHES, dashSwatch, solidSwatch } from './dashes';
 import type { ECharts } from 'echarts';
-import { careerSegments, dayOf, isoOf, planEnd, type Milestones, type PlanEvent, type Point, type RunResult } from '../../engine';
+import { careerSegments, dayOf, isoOf, planEnd, residence, type Milestones, type PlanEvent, type Point, type RunResult } from '../../engine';
 import { axisFmt, esc, fmtDate, type View } from '../format';
 import { Z, dataZoom, pointYear, zoomSpan } from '../zoom';
+import { countryShort } from '../taxNames';
 import { FONT, monthAgeAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
 type Acc = (p: Point) => number;
@@ -65,6 +66,17 @@ function breakAreas(res: RunResult): [{ xAxis: number; name: string }, { xAxis: 
     .map(s => [{ xAxis: pointAt(res.points, isoOf(s.from)), name: I.career[s.step].name }, { xAxis: pointAt(res.points, isoOf(Math.min(s.to, end - 1))) }]);
 }
 
+/**
+ * Where you live, for a plan in more than one country: a stretch per country from today or the move to the next
+ * move or the end, each named (empty for a plan in one country).
+ */
+export function countryStretches(res: RunResult): { name: string; from: number; to: number }[] {
+  const I = res.inputs, end = planEnd(I), R = residence(I, end), P = res.points;
+  if (R.length < 2 || !P.length) return [];
+  return R.map((r, k) => ({ name: countryShort(r.id), from: pointAt(P, isoOf(r.from)), to: k + 1 < R.length ? pointAt(P, isoOf(R[k + 1].from)) : P.length - 1 }))
+    .filter(x => x.to > x.from);
+}
+
 /** "today", or the last day of the month a month-end point closes. */
 const pointLabel = (p: Point, i: number) => (i === 0 ? `today, ${fmtDate(p.date)}` : fmtDate(isoOf(dayOf(p.date) - 1)));
 
@@ -113,6 +125,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
     }
   }
   const years = P.map(pointYear), span = zoomSpan(years);
+  const lands = countryStretches(res), landAt = (i: number) => lands.find(x => i >= x.from && i <= x.to)?.name;
   const opt: Option = {
     animationDuration: 500, textStyle: { fontFamily: FONT },
     grid: { left: 56, right: narrow ? 16 : cmp.length ? 170 : 128, top: 56, bottom: span <= 12 ? 78 : 62 },
@@ -125,7 +138,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
         const tot = items.find(it => it.seriesName === 'Total');
         const others = cmp.map((c, k) => [c, items.find(it => it.seriesName === cmpNames[k])] as const).filter(([, it]) => it && Number.isFinite(Number(it.value)));
         const acc = items.filter(it => it.seriesName !== 'Total' && !cmpNames.includes(it.seriesName ?? '') && !it.seriesName?.startsWith('Halo: ')).reverse();
-        return `<b>Age ${Math.floor(p.age + 1e-9)}\u2002·\u2002${pointLabel(p, i)}</b><br>` + (tot ? `${cmp.length ? solidSwatch(18) + ' ' : tot.marker}${cmp.length && name ? esc(name) : 'Total'}: <b>${v.money(tot.value * v.rate)}</b><br>` : '')
+        return `<b>Age ${Math.floor(p.age + 1e-9)}\u2002·\u2002${pointLabel(p, i)}${lands.length ? `\u2002·\u2002${esc(landAt(i) ?? '')}` : ''}</b><br>` + (tot ? `${cmp.length ? solidSwatch(18) + ' ' : tot.marker}${cmp.length && name ? esc(name) : 'Total'}: <b>${v.money(tot.value * v.rate)}</b><br>` : '')
           + others.map(([c, it]) => `${swatchOf(c, cmp.indexOf(c))} ${esc(c.name)}: <b>${v.money(it!.value * v.rate)}</b><br>`).join('')
           + acc.map(it => `${it.marker}${it.seriesName}: ${v.money(it.value * v.rate)}`).join('<br>') + `<br><span style="opacity:.7">Debt: ${v.money(v.disp(p, p.debt) * v.rate)}</span>`;
       },
@@ -138,6 +151,14 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
         emphasis: { disabled: true }, data: P.map(p => Math.max(0, v.disp(p, get(p)))),
         endLabel: narrow || Z.r || cmp.length ? undefined : { show: true, formatter: (q: { value: unknown; seriesName?: string; dataIndex?: number }) => (Number(q.value) < (total[q.dataIndex ?? total.length - 1] ?? maxT) * 0.06 ? '' : q.seriesName ?? ''), color: C.ink, fontSize: 12 },
         labelLayout: { moveOverlap: 'shiftY' as const },
+        // where you live: every other country's stretch faintly tinted, each named at its top left
+        ...(i === 0 && lands.length ? {
+          markArea: {
+            silent: true,
+            label: { position: 'insideTopLeft' as const, distance: 6, color: C.ink, fontSize: 12, fontWeight: 600 as const, backgroundColor: C.panel, borderColor: C.rule, borderWidth: 1, borderRadius: 4, padding: [2, 6] as [number, number] },
+            data: lands.map((x, k) => [{ xAxis: x.from, name: x.name, itemStyle: { color: C.mute, opacity: k % 2 ? 0.08 : 0 } }, { xAxis: x.to }] as [{ xAxis: number; name: string; itemStyle: { color: string; opacity: number } }, { xAxis: number }]),
+          },
+        } : {}),
       })),
       {
         name: 'Total', type: 'line', symbol: 'none', lineStyle: { width: 2.5, color: C.ink }, itemStyle: { color: C.ink }, data: total,
