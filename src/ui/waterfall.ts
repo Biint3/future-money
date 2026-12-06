@@ -37,7 +37,7 @@ export function waterfall(res: RunResult, real: boolean, toAge: number): Step[] 
     { label: 'Income tax', value: -tax },
     { label: 'Living costs', value: -living },
     { label: 'Housing costs (not repayments)', value: -housing },
-    { label: 'Tax on investments and pension returns', value: -invTax },
+    { label: 'Tax on investments, pension returns and wealth', value: -invTax },
     { label: real ? 'Home prices above inflation' : 'Home price growth', value: homeGrowth },
     { label: real ? 'Returns above inflation, less buying and selling costs' : 'Investment returns, less buying and selling costs', value: rest },
     { label: `Net worth at ${Y[end].age}`, value: endNw, total: true },

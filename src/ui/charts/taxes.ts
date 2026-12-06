@@ -53,7 +53,7 @@ export function renderTaxes(chart: ECharts, res: RunResult, v: View): void {
     },
     xAxis: ageAxis(C, Y.map(r => r.age), narrow, true, years, span),
     yAxis: moneyAxis(C, axisFmt),
-    series: shown(Y, K).map(({ k: [n, fn], i }) => ({ name: n, type: 'bar' as const, stack: 't', barCategoryGap: '18%', itemStyle: { color: C.u[i], borderColor: C.bg, borderWidth: narrow ? 0 : 1 }, data: Y.map(r => v.dispFlow(r, fn(r))) })),
+    series: shown(Y, K).map(({ k: [n, fn], i }) => ({ name: n, type: 'bar' as const, stack: 't', barCategoryGap: '18%', itemStyle: { color: C.u[i], borderColor: C.bg, borderWidth: narrow && i < 5 ? 0 : 1 }, data: Y.map(r => v.dispFlow(r, fn(r))) })),
   };
   chart.setOption(opt, true);
 }

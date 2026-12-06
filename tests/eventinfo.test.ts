@@ -61,3 +61,27 @@ describe('edit this', () => {
     expect(target(I, 'job')).toBe('c0_card');
   });
 });
+
+describe('state pensions in words', () => {
+  const move = (country: 'es' | 'flat') => ({ ...CAREER_DEFAULTS, id: 'm', kind: 'move' as const, name: 'Move', from: '2030-01-01', to: '2030-01-01', country });
+  const base = (over: Partial<Inputs> = {}): Inputs => ({ ...DEFAULTS, homes: [], children: [], startDate: '2027-01-01', birthDate: '1987-01-01', retireAge: 60, statePension: 7000, statePensionAge: 70, eqVol: 0, penVol: 0, ...over });
+
+  it("Spain: the folkepension alone, with Denmark's tax at source; Spain's own pension when it is higher", () => {
+    const r = run(base({ career: [move('es')] }));
+    const st = eventInfo(r, r.events.find(e => e.kind === 'state')!);
+    expect(st.facts[0].text).toMatch(/^You get \d+% of the full folkepension/);
+    const line = st.facts.find(x => /^Folkepension:/.test(x.text))!;
+    expect(line.text).toMatch(/by Denmark at source/);
+    expect(line.amounts[0].dkk).toBeLessThan(r.years.find(y => y.year === 2057)!.statePen); // Spain's pension is not in it
+    const es = r.events.find(e => e.kind === 'esPension')!;
+    // 30 years in Spain (2030–2059) earn more alone than the pro rata share with 15 years in Denmark
+    expect(es.amounts?.own).toBe(1);
+    expect(eventInfo(r, es).facts.some(x => /don't change it/.test(x.text))).toBe(true);
+  });
+
+  it('another country: no Danish tax at source in the wording', () => {
+    const r = run(base({ career: [move('flat')] }));
+    const line = eventInfo(r, r.events.find(e => e.kind === 'state')!).facts.find(x => /^Folkepension:/.test(x.text))!;
+    expect(line.text).not.toMatch(/at source/);
+  });
+});

@@ -4,6 +4,7 @@ import { careerSegments, dayOf, planEnd, run, type Inputs, type PlanEvent, type 
 import { scenarioDiff, type DiffRow } from './compare';
 import { retirementView } from './stopWork';
 import { countryShort } from './taxNames';
+import { fmtDecimal } from './format';
 
 /** A money amount in DKK nominal, and the year row it belongs to (for today's money). */
 export interface Amount { dkk: number; row: YearRow }
@@ -147,18 +148,23 @@ export function eventInfo(res: RunResult, e: PlanEvent, real = false): EventInfo
       break;
     }
     case 'state': {
-      const y = yearAfter(res, e.date);
-      if (a.share !== undefined && a.share < 1) facts.push(f(`Folkepension (Danish state pension) in part: ${Math.round(a.share * 100)}%, for ${Math.round((a.months ?? 0) / 12)} years lived in Denmark of the ${Math.round(0.9 * (a.period ?? 0) / 12)} that give the full amount (9/10 of the years from 15 to pension age).`));
-      facts.push(f(`State pension: {0} in ${y.year}, taxed as personal income${y.country !== 'dk' && I.taxSystem === 'dk' ? ` in ${countryShort(y.country)}, and by Denmark at source` : ''}.`, { dkk: y.statePen, row: y }));
-      if (y.living + y.housing > 0) facts.push(f(`That covers ${Math.round(Math.min(1, y.statePen / (y.living + y.housing)) * 100)}% of the year's living and housing costs, before tax.`));
+      const y = rowOf(res, e.date), yearly = a.yearly ?? y.statePen, share = a.share ?? 1;
+      if (a.dk && share < 1) facts.push(f(`You get ${Math.round(share * 100)}% of the full folkepension (Danish state pension): ${Math.round((a.months ?? 0) / 12)} years lived in Denmark of the ${fmtDecimal(0.9 * (a.period ?? 0) / 12, 1)} needed (9/10 of the years from 15 to pension age).`));
+      const where = y.country === 'es' && a.dk ? ' in Spain, and by Denmark at source (Spain deducts that tax)' : y.country !== 'dk' ? ` in ${countryShort(y.country)}` : '';
+      facts.push(f(`${a.dk ? 'Folkepension' : 'State pension'}: {0} a year from ${y.year}, taxed as personal income${where}.`, { dkk: yearly, row: y }));
+      if (y.living + y.housing > 0) facts.push(f(`That covers ${Math.round(Math.min(1, yearly / (y.living + y.housing)) * 100)}% of the year's living and housing costs, before tax.`));
+      if (y.statePenEs > 0.5) facts.push(f(`With Spain's pension, your state pensions come to {0} in ${y.year}.`, { dkk: y.statePen, row: y }));
       facts.push(f('No comparison: it follows from your state pension inputs.'));
       break;
     }
     case 'esPension': {
-      const y = yearAfter(res, e.date);
-      facts.push(f(`Spain's contributory pension (pensión de jubilación): {0} a month, 14 times a year, from ${Math.round((a.months ?? 0) / 12)} years of contributions in Spain${(a.abroad ?? 0) > 0 ? `, paid pro rata: years in Denmark count for the percentage (EU rules), and Spain pays its share` : ''}.`, { dkk: a.monthly ?? 0, row: y }));
-      facts.push(f(`Your state pensions in ${y.year}: {0}, taxed where you live.`, { dkk: y.statePen, row: y }));
-      facts.push(f('No comparison: it follows from your work in Spain in the plan.'));
+      const y = rowOf(res, e.date), n = Math.round((a.months ?? 0) / 12), dk = Math.round((a.abroad ?? 0) / 12);
+      facts.push(f(`Spain's contributory pension (pensión de jubilación): {0} a month, paid 14 times a year ({1} a year), rising with prices.`, { dkk: a.monthly ?? 0, row: y }, { dkk: a.yearly ?? 0, row: y }));
+      facts.push(f(a.early ? 'It starts at 65 because you have 38½ years of contributions (years lived in Denmark count).' : 'It starts at 67 (65 would need 38½ years of contributions).'));
+      if (a.own) facts.push(f(`Your ${n} years in Spain alone earn more than Spain's share counting your ${dk} years lived in Denmark, so those years don't change it.`));
+      else if (dk > 0) facts.push(f(`Your ${dk} years lived in Denmark count towards the 15 years needed and the percentage; Spain then pays its share, ${n} of ${n + dk} years (EU rules).`));
+      if (a.capped) facts.push(f("That is Spain's maximum pension."));
+      facts.push(f('Taxed as income where you live. No comparison: it follows from your work in Spain in the plan.'));
       break;
     }
   }

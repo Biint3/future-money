@@ -20,7 +20,7 @@ export function tableCsv(res: RunResult, v: View): string {
   const cols: Col[] = [
     [`Year (amounts in ${unit})`, r => r.year], ['Age', r => r.age], ['Months in plan', r => (Number.isInteger(r.months) ? r.months : r.months.toFixed(2).replace('.', ','))],
     f('Gross salary and employer pension', r => r.gross), f('Pension contributions', r => r.pensionContrib),
-    f('Pension payouts', r => r.penPay), f('of which tax-free', r => r.penPayFree), f('State pension', r => r.statePen), f('Child benefit', r => r.childBenefit), f('Rent received', r => r.rentalIncome),
+    f('Pension payouts', r => r.penPay), f('of which tax-free', r => r.penPayFree), f('State pension', r => r.statePen), f("of which Spain's pension", r => r.statePenEs ?? 0), f('Child benefit', r => r.childBenefit), f('Rent received', r => r.rentalIncome),
     f('Income tax', r => r.incomeTax), f(`of which ${({ dk: 'AM-bidrag', abroad: 'social contributions', both: 'AM-bidrag or social contributions' })[countryMix(res.years)]}`, r => r.am), f('Share tax', r => r.shareTax), f(`${wrapperShort(res.inputs)} tax`, r => r.askTax),
     f('Pension return tax', r => r.palTax), f('Property taxes', r => r.propTax), f('Wealth tax', r => r.wealthTax ?? 0), f('Danish tax on pensions while abroad (in income tax)', r => r.dkSourceTax ?? 0),
     f('Housing', r => r.housing), f('Loan interest', r => r.interestPaid), f('Loan repayments', r => r.principalPaid), f('Rent paid', r => r.rentPaid),

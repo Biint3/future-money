@@ -54,10 +54,17 @@ export interface EsPensionInput {
  * if that is higher.
  */
 export function esPensionMonthly(o: EsPensionInput, claimYear: number): number {
+  return esPensionDetail(o, claimYear).monthly;
+}
+
+/** The same, with how it was reached: `own` when Spain's pension on its own months is higher than the pro rata
+ * one (other EU years then change nothing), the base reguladora and the percentage. */
+export function esPensionDetail(o: EsPensionInput, claimYear: number): { monthly: number; own: boolean; capped: boolean; br: number; pct: number } {
+  const none = { monthly: 0, own: false, capped: false, br: 0, pct: 0 };
   const esMonths = o.esMonths;
-  if (esMonths < 12 || o.bases.size === 0) return 0;
+  if (esMonths < 12 || o.bases.size === 0) return none;
   const total = esMonths + o.abroadMonths;
-  if (total < 180) return 0;
+  if (total < 180) return none;
   const k = Math.min(12, Math.max(0, claimYear - 2025));
   const M = 300 + 4 * k, K = 300 + 2 * k, D = K * 14 / 12;
   const esKeys = [...o.bases.keys()].sort((a, b) => a - b);
@@ -82,5 +89,6 @@ export function esPensionMonthly(o: EsPensionInput, claimYear: number): number {
   const theoretical = Math.min(br * esPercentage(total), o.maxPension);
   const proRata = theoretical * esMonths / total;
   const own = Math.min(br * esPercentage(esMonths), o.maxPension);
-  return Math.max(proRata, own);
+  const isOwn = own > proRata;
+  return { monthly: Math.max(proRata, own), own: isOwn, capped: (isOwn ? own : theoretical) >= o.maxPension - 1e-9, br, pct: esPercentage(isOwn ? esMonths : total) };
 }

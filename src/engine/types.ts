@@ -309,6 +309,8 @@ export interface YearRow {
   /** Price level at the end of the year, for its balances, today = 1. */
   deflator: number;
   gross: number; salary: number; pensionContrib: number; penPay: number; statePen: number;
+  /** Of statePen: Spain's contributory pension (the rest is the state pension entered, e.g. folkepension, and the partner's). */
+  statePenEs: number;
   /** Of penPay: the tax-free part (aldersopsparing). */
   penPayFree: number;
   /** Balance at 31 December of the pension held under § 53 A (part of `pension`). */

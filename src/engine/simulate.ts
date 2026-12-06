@@ -5,7 +5,7 @@ import { getTaxSystem } from './tax';
 import { DK_2026 } from './tax/dk/rates-2026';
 import { dkNonResidentPensionTax } from './tax/dk';
 import { ES_2026 } from './tax/es/rates-2026';
-import { esPensionMonthly, folkepensionShare } from './statePension';
+import { esPensionDetail, folkepensionShare } from './statePension';
 import { careerSegments, residence } from './career';
 import { NO_DEFERRAL, deferOnLeaving, defers, repayOnSale, type ExitDeferral } from './tax/dk/exitDeferral';
 
@@ -296,7 +296,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     let exitTaxYear = 0;
     let kidCostT = 0, benefitT = 0, pSalT = 0, pEmpT = 0, pOwnT = 0, pPayT = 0, pStateT = 0, pDepT = 0;
     const y0p = pen2;
-    let months = 0, salaryT = 0, ownT = 0, empT = 0, penDepT = 0, penPayT = 0, statePenT = 0, penFreeT = 0, livingT = 0, rentPaidT = 0;
+    let months = 0, salaryT = 0, ownT = 0, empT = 0, penDepT = 0, penPayT = 0, statePenT = 0, statePenEsT = 0, penFreeT = 0, livingT = 0, rentPaidT = 0;
     let housingFixedT = 0, propTaxT = 0, rentalT = 0, rentalSurplusT = 0, withheld = 0;
     let interestPaid = 0, cashInterest = 0, principalPaid = 0, investedYear = 0, withdrawnYear = 0, realisedGain = 0;
     let purchaseCash = 0, saleNet = 0, saleGain = 0, refiCostYear = 0;
@@ -445,7 +445,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         if (a < stateDay && R.id === 'dk') dkPlan += fm;
         if (a >= stateDay && Number.isNaN(folke)) {
           folke = dkOrigin ? folkepensionShare(dkBefore + dkPlan, mState - m15, isoOf(stateDay)) : 1;
-          if (stateEvent && dkOrigin) stateEvent.amounts = { share: folke, months: Math.round(dkBefore + dkPlan), period: mState - m15 };
+          if (stateEvent) stateEvent.amounts = { share: folke, months: Math.round(dkBefore + dkPlan), period: mState - m15, yearly: statePenR * folke, dk: dkOrigin ? 1 : 0 };
         }
         const mi = mIdx(a);
         if (R.id === 'dk' && dkOrigin) dkMonths.add(mi);
@@ -460,15 +460,16 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           if (a >= esClaim67 || n + dkM >= EP.earlyMonths) {
             esDone = true;
             const fx = I.eurDkk;
-            esMonthly = esPensionMonthly({
+            const det = esPensionDetail({
               claim: mi, bases: esBases, esMonths: n, abroadMonths: dkM,
               abroad: k => dkMonths.has(k) || (dkOrigin && k < startM && k >= m15 + abroadBefore),
               price: k => priceAt(mDay(k)), minBase: k => EP.minBase * fx * priceAt(mDay(k)),
               maxPension: EP.maxPension * fx * priceAt(a) * esExtra(a, EP.maxPensionExtra),
             }, ymd(a).y);
+            esMonthly = det.monthly;
             if (esMonthly > 0) {
               esClaimDay = a; esPenY = esMonthly * EP.payments / priceAt(a);
-              events.push({ date: isoOf(a), age: ageAt(a), kind: 'esPension', name: "Spain's pension starts", amounts: { monthly: esMonthly, months: n, abroad: dkM } });
+              events.push({ date: isoOf(a), age: ageAt(a), kind: 'esPension', name: "Spain's pension starts", amounts: { monthly: esMonthly, yearly: esMonthly * EP.payments, months: n, abroad: dkM, own: det.own ? 1 : 0, capped: det.capped ? 1 : 0, early: a < esClaim67 ? 1 : 0 } });
             }
           }
         }
@@ -520,7 +521,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         if (R.id === 'es' && T.id === 'dk') cb.dkSrc += (penPay + folkePen) * q; cb.alder += (alder + to53) * q; cb.statePen += statePen * q; cb.rental += rentalSurplus * q;
         cb.pSal += pSal * q; cb.pOwn += pOwn * q; cb.pEmp += pEmp * q; cb.pPay += pPay * q; cb.pState += pState * q;
         pSalT += pSal * q; pOwnT += pOwn * q; pEmpT += pEmp * q; pPayT += pPay * q; pStateT += pState * q; pDepT += pDep * q;
-        salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFreeHere * q; statePenT += statePen * q;
+        salaryT += salary * q; ownT += own * q; empT += emp * q; penDepT += penDeposit * q; penPayT += (penPay + penFree) * q; penFreeT += penFreeHere * q; statePenT += statePen * q; statePenEsT += esPen * q;
         livingT += living * q; kidCostT += kidCost * q; benefitT += benefit * q; rentPaidT += rentPaid * q; housingFixedT += housingFixed * q; propTaxT += propTax * q;
         rentalT += rentalIncome * q; rentalSurplusT += rentalSurplus * q; withheld += (est + pEst) * q;
         for (let i = 0; i < homes.length; i++) {
@@ -686,7 +687,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     years.push({
       year, age, working: yearStart < retireDay, spendLevel: retiredYear ? guard : 1, country: R.id, months, priceIndex: pi, deflator,
       gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT, penPayFree: penFreeT, pension53: pS, pension53Return: nki53,
-      partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, exitDeferred: exitD.balance, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT,
+      partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, exitDeferred: exitD.balance, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT, statePenEs: statePenEsT,
       incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2, propTax: propTaxT, wealthTax, dkSourceTax,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,

@@ -76,7 +76,7 @@ export const GROUPS: FieldGroup[] = [
     num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
     { ...num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
       help: I => [
-        I.taxSystem === 'dk' ? 'The full amount: in 2026 the grundbeløb (basic amount) is 7.544 kr a month; the pensionstillæg (supplement) on top depends on your other income. The plan pays the share your years in Denmark earn.' : '',
+        I.taxSystem === 'dk' ? 'Enter the full folkepension: in 2026 the grundbeløb (basic amount) is 7.544 kr (about 1.010 €) a month. Add the pensionstillæg (supplement, up to 8.729 kr) only if you expect little other income: the plan does not test it against your income. The plan pays the share your years in Denmark earn.' : '',
         I.taxSystem !== 'es' && countriesLivedIn(I).has('es') ? "Work in Spain in the plan earns a Spanish pension on top, which the plan works out." : '',
       ].filter(Boolean).join(' ') },
     num('statePensionAge', 'State pension age', 'int', 60, 80),

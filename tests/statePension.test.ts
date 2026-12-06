@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { esPensionMonthly, esPercentage, folkepensionShare } from '../src/engine/statePension';
+import { esPensionDetail, esPensionMonthly, esPercentage, folkepensionShare } from '../src/engine/statePension';
 
 describe('folkepension share (9/10 rule)', () => {
   it('is full with 9/10 of the months from 15 to pension age', () => {
@@ -83,6 +83,17 @@ describe("Spain's contributory pension", () => {
     const bases = spanish(claim - 120, claim, 10_000);
     const v = esPensionMonthly({ claim, bases, esMonths: 120, abroad: (m: number) => m < claim - 120, abroadMonths: 324, price: () => 1, minBase: () => 1000, maxPension: 3000 }, 2040);
     expect(v).toBeCloseTo(3000 * 120 / 444, 6);
+  });
+
+  it("Spain's own pension when it is higher than the pro rata one", () => {
+    // 27 Spanish years at 2000 before the claim, 10 Danish before them: 444 months, 100%; theoretical 2000 × 324 / 378,
+    // pro rata × 324/444 = 1250,97; on Spanish months alone 0,5 + 144 × 0,0019 = 77,36% of the same BR = 1326,17
+    const bases = spanish(claim - 324, claim, 2000);
+    const o = { claim, bases, esMonths: 324, abroad: (m: number) => m < claim - 324, abroadMonths: 120, ...flat };
+    const d = esPensionDetail(o, 2040), br = 2000 * 324 / 378;
+    expect(d.own).toBe(true);
+    expect(d.monthly).toBeCloseTo(br * 0.7736, 6);
+    expect(d.monthly).toBeGreaterThan(br * 324 / 444);
   });
 
   it('nothing under a year in Spain, or under 15 years in all', () => {
