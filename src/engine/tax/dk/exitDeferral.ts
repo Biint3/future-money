@@ -4,7 +4,7 @@
 // A sale repays the tax on the gain they had when you left, less the tax value of any fall in price since
 // (later gains are not Danish to tax); once all of them are sold, what is left of the balance lapses.
 //
-// The free account is one pool here, so a sale sells the shares you left with pro rata, and the repayment
+// The investment account is one pool here, so a sale sells the shares you left with pro rata, and the repayment
 // is that share of the balance (the share tax's two rates make this an approximation). Dividends, which
 // also call for repayments, are not separate from returns in the model, so they are left out.
 import type { Inputs } from '../../types';
@@ -13,7 +13,7 @@ import type { Inputs } from '../../types';
 export interface ExitDeferral {
   /** The henstandssaldo: deferred tax still owed, DKK. */
   balance: number;
-  /** What the shares you left with are worth now (they grow with the free account). */
+  /** What the shares you left with are worth now (they grow with the investment account). */
   part: number;
   /** Their value now per krone of their value when you left. */
   growth: number;
@@ -27,7 +27,7 @@ export const NO_DEFERRAL: ExitDeferral = { balance: 0, part: 0, growth: 1, gainR
 const TINY = 1;
 
 /**
- * Selling `sold` from a free account worth `depot` (before the sale), pro rata across it: the repayment due
+ * Selling `sold` from an investment account worth `depot` (before the sale), pro rata across it: the repayment due
  * and the deferral after. The gain taxed is the one when you left, reduced by any fall in price since.
  */
 export function repayOnSale(d: ExitDeferral, sold: number, depot: number): { repay: number; next: ExitDeferral } {

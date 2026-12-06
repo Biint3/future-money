@@ -13,7 +13,7 @@ export function renderToday(I: Inputs, v: View): void {
   const total = liquid + b.pension + equity;
   // composition bar, in the net worth chart's colour order; negative equity is left out of the bar
   const parts: [string, number, number][] = [
-    ['Cash', b.cash, 1], [wrapperShort(I), b.ask, 2], ['Free account', b.depot, 3], ['Pension', b.pension, 4], ['Home equity', Math.max(0, equity), 5],
+    ['Cash', b.cash, 1], [wrapperShort(I), b.ask, 2], ['Investment account', b.depot, 3], ['Pension', b.pension, 4], ['Home equity', Math.max(0, equity), 5],
   ];
   const pos = parts.reduce((s, p) => s + Math.max(0, p[1]), 0);
   const bar = pos > 0
@@ -39,7 +39,7 @@ export function renderToday(I: Inputs, v: View): void {
     ${shown.length ? `<p class="nwkeys">${shown.map(([n, x, i]) => `<span><i style="background:var(--s${i})"></i>${esc(n)} ${Math.round(x / pos * 100)}%</span>`).join('')}</p>` : ''}
     <details class="todaymore"><summary>Show the breakdown</summary>
     <table class="today"><tbody>
-      ${row('Cash', b.cash, 1)}${wrapperLabel(I.taxSystem) || b.ask ? row(wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account', b.ask, 2) : ''}${row('Free investment account', b.depot, 3)}${row('Pension', b.pension, 4)}
+      ${row('Cash', b.cash, 1)}${wrapperLabel(I.taxSystem) || b.ask ? row(wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account', b.ask, 2) : ''}${row('Investment account', b.depot, 3)}${row('Pension', b.pension, 4)}
       ${homes ? row(`${homes === 1 ? 'Home' : `${homes} homes`}, today's value`, b.home, null) + row('Mortgage and bank loans', -b.debt, null) + row('Home equity', equity, 5) : ''}
       ${row('Net worth', total, null, 'tot')}
     </tbody></table></details>

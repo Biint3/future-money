@@ -46,7 +46,7 @@ describe('partner', () => {
   });
 
   it('married in Denmark: the share income threshold is doubled', () => {
-    // 2.000.000 kr in the free account at 10 % a year, taxed each year (lager): a 200.000 kr gain in 2027
+    // 2.000.000 kr in the investment account at 10 % a year, taxed each year (lager): a 200.000 kr gain in 2027
     const I = base({ partner: true, depot: 2_000_000, cash: 1_000_000, ask: 0, invest: 0, sweep: false, eqReturn: 0.1, eqVol: 0, depotMode: 'lager' });
     const gain = 200_000;
     const single = R.aktiePct1 * R.aktieGr + R.aktiePct2 * (gain - R.aktieGr);

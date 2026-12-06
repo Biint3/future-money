@@ -10,7 +10,7 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getEl
 const MAP_KEY = 'nw-proj-kontoro-map';
 const loadMap = (): Mapping => { try { return readMapping(JSON.parse(localStorage.getItem(MAP_KEY) ?? '{}')); } catch { return {}; } };
 const storeMap = (m: Mapping) => { try { localStorage.setItem(MAP_KEY, JSON.stringify({ ...loadMap(), ...m })); } catch { /* blocked: chosen again next time */ } };
-// accounts split between ASK and the free account: the share in ASK, so next month's file starts from it
+// accounts split between ASK and the investment account: the share in ASK, so next month's file starts from it
 const SPLIT_KEY = 'nw-proj-kontoro-split';
 const loadSplits = (): Splits => { try { return readSplits(JSON.parse(localStorage.getItem(SPLIT_KEY) ?? '{}')); } catch { return {}; } };
 const storeSplits = (sp: Splits) => { try { localStorage.setItem(SPLIT_KEY, JSON.stringify({ ...loadSplits(), ...sp })); } catch { /* blocked */ } };
@@ -18,7 +18,7 @@ const storeSplits = (sp: Splits) => { try { localStorage.setItem(SPLIT_KEY, JSON
 let snap: Snapshot | null = null, map: Mapping = {}, splits: Splits = {};
 const fx = () => ({ eurDkk: S.inp.eurDkk, usdDkk: S.inp.usdDkk, chfDkk: S.inp.chfDkk });
 const money = (dkk: number) => fmtMoneyExact(dkk, S.cur, S.inp.eurDkk);
-const FORM_KEYS: [keyof Balances & ('cash' | 'ask' | 'depot' | 'pension'), string][] = [['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Free account'], ['pension', 'Pension']];
+const FORM_KEYS: [keyof Balances & ('cash' | 'ask' | 'depot' | 'pension'), string][] = [['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Investment account'], ['pension', 'Pension']];
 
 function rows(): void {
   if (!snap) return;
@@ -26,7 +26,7 @@ function rows(): void {
     const v = toDkk(a.balance, a.currency, a.dkk, fx());
     const shown = v === null ? `${a.balance.toLocaleString('da-DK')} ${esc(a.currency)}` : money(v);
     const b = bucketOf(a, map);
-    // one broker account with both: today's amount in ASK, the rest in the free account
+    // one broker account with both: today's amount in ASK, the rest in the investment account
     const split = b === 'split' && v !== null ? `<div class="ksplit"><label for="ks${i}">Of which in ASK</label><span class="inu"><input id="ks${i}" data-split="${esc(a.id)}" data-i="${i}" inputmode="decimal" class="hasu" value="${formatInput(v * (splits[a.id] ?? 0), 'money', S.cur, S.inp.eurDkk)}" aria-describedby="ksr${i}"><span class="u" aria-hidden="true">${unitSymbol(S.cur)}</span></span><span class="src" id="ksr${i}">${splitRest(v, splits[a.id] ?? 0)}</span></div>` : '';
     return `<tr><td><label for="kb${i}">${esc(a.name)}</label><span class="src">${esc([a.group, a.currency !== 'DKK' ? a.currency : '', a.archived ? 'archived' : ''].filter(Boolean).join(' · '))}</span></td>
       <td class="num">${shown}${v === null ? '<span class="src">no rate: left out</span>' : ''}</td>
@@ -35,7 +35,7 @@ function rows(): void {
   summary();
 }
 
-const splitRest = (v: number, share: number) => `The rest, ${esc(money(v * (1 - share)))}, in the free account. Earlier balances are split in the same proportion.`;
+const splitRest = (v: number, share: number) => `The rest, ${esc(money(v * (1 - share)))}, in the investment account. Earlier balances are split in the same proportion.`;
 
 function summary(): void {
   if (!snap) return;

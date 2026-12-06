@@ -1,5 +1,5 @@
 // Monte Carlo: many seeded runs of the monthly simulation, summarised as percentile bands.
-// Only stock (ASK, free account) and pension returns are random; salary, inflation, home prices
+// Only stock (ASK, investment account) and pension returns are random; salary, inflation, home prices
 // and interest rates follow the inputs.
 import type { Inputs } from './types';
 import { run } from './simulate';

@@ -24,7 +24,7 @@ const RULES: Rule[] = [
   { key: 'salary', kind: 'money', re: /salary|wage|gross income|^income$/, not: /\bnet\b|after/ },
   { key: 'cash', kind: 'money', re: /^(bank|cash|savings account|bank account)\b/ },
   { key: 'ask', kind: 'money', re: /^(fund|ask|aktiesparekonto|share savings|index fund)/ },
-  { key: 'depot', kind: 'money', re: /frie midler|free (investment )?account|depot|brokerage/ },
+  { key: 'depot', kind: 'money', re: /frie midler|free (investment )?account|investment account|depot|brokerage/ },
   { key: 'pension', kind: 'money', re: /^pension/, not: /contribution|deposit|monthly|payout|age|own|employer/ },
 ];
 

@@ -142,9 +142,9 @@ function moveReadout(I: Inputs, c: CareerStep, end: number, open = false): strin
   const k = R.findIndex(r => r.from === day);
   if (k < 0) return `<p>You already live in ${esc(TAX_SYSTEM_NAMES[c.country || I.taxSystem])} then, so nothing changes.</p>`;
   const from = getTaxSystem(I, R[k - 1].id), to = getTaxSystem(I, R[k].id);
-  const short = `<b>From ${fmtDate(c.from)}: ${esc(countryShort(to.id))}'s tax rules.</b>${from.wrapper ? ` Your ${esc(from.wrapper)} moves to the free account.` : ''}`;
+  const short = `<b>From ${fmtDate(c.from)}: ${esc(countryShort(to.id))}'s tax rules.</b>${from.wrapper ? ` Your ${esc(from.wrapper)} moves to the investment account.` : ''}`;
   const lines = [`You live in ${esc(TAX_SYSTEM_NAMES[to.id])} from then on: its rules tax your salary, pension payouts and investments. Income earned before the move is taxed where you lived then.`];
-  if (from.wrapper) lines.push(`Your ${esc(from.wrapper)} is closed when you leave and its value moves to the free investment account${to.wrapper ? `; new savings can go into ${esc(to.wrapper)}` : ''}.`);
+  if (from.wrapper) lines.push(`Your ${esc(from.wrapper)} is closed when you leave and its value moves to the investment account${to.wrapper ? `; new savings can go into ${esc(to.wrapper)}` : ''}.`);
   else if (to.wrapper) lines.push(`New savings can go into ${esc(to.wrapper)}.`);
   lines.push('Homes keep the rules of the country they are in; amounts stay in your display currency.');
   return `<details class="mvmore"${open ? ' open' : ''}><summary><span>${short}</span></summary>${lines.map(l => `<p>${l}</p>`).join('')}</details>`;
