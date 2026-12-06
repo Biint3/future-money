@@ -42,6 +42,9 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   homes: [{ ...HOME_DEFAULTS }],
 };
 
-// Optional local override, never committed.
+// Optional local override, never committed, and only for the dev server (`npm run dev`): a build would
+// otherwise copy it into the page as every visitor's first inputs, and tests would run on it. Builds and
+// tests always use the example figures (scripts/check-public.mjs fails a build that contains its values).
 const local = import.meta.glob('../defaults.local.json', { eager: true, import: 'default' }) as Record<string, Partial<Inputs>>;
-export const DEFAULTS: Inputs = { ...EXAMPLE_DEFAULTS, ...(Object.values(local)[0] ?? {}) };
+const personal = import.meta.env.DEV && import.meta.env.MODE !== 'test' ? Object.values(local)[0] ?? {} : {};
+export const DEFAULTS: Inputs = { ...EXAMPLE_DEFAULTS, ...personal };

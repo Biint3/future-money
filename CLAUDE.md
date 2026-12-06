@@ -18,7 +18,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
   - `montecarlo.ts`: seeded runs → percentile bands, probability money lasts, FI-age percentiles. `run(inputs, { seed })` draws correlated stock, pension and home price shocks (`retCorr`, `homeCorr`).
   - `migrate.ts`: upgrades inputs saved by older versions (e.g. the v1 single purchase into `homes`). Keep old formats loading.
   - `replica.ts`: reproduces the original spreadsheet. Keep it unchanged; it proves the arithmetic.
-  - `defaults.ts`: example inputs only.
+  - `defaults.ts`: example inputs only. `src/defaults.local.json` is read by the dev server only; `scripts/check-public.mjs` (run after every build and in CI) fails a build containing its values.
 - `src/ui/`: the page (ECharts), fully typed.
   - `schema.ts`: every input field (label, unit kind, group, min/max) plus cross-field checks and sanitizing of saved inputs. Pure and unit-tested; add new inputs here.
   - `format.ts`: money/percent formatting, European number parsing, the `View` (currency, real vs. nominal). Pure.
