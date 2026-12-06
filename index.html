@@ -311,6 +311,7 @@ td .btn.small{min-height:32px;padding:4px 8px}
 .zoombar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;margin:6px 0 4px}.zoombar .zl{color:var(--mute)}.zoombar label{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}.zoombar select{font:inherit;padding:4px 6px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink)}.zoombar .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .ctry{display:inline-flex;gap:6px;align-items:center}.ctry span{color:var(--mute);font-size:14px}
 .firstrun{border:1px solid var(--ink);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;background:var(--bg)}.firstrun .btn{margin-top:6px}
+.firstrun-m{display:none}@media(max-width:900px){.firstrun-m:not([hidden]){display:block;margin:0 0 14px}}
 .btn:disabled{opacity:.45;cursor:default}
 .legend summary{list-style-position:inside}
 .kpi b{text-wrap:nowrap}
@@ -343,6 +344,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
 @media(max-width:600px){.fig{min-height:340px}table{font-size:13px}th,td{padding:5px 4px}}
 </style>
 <section class="charts" id="results" aria-label="Results">
+  <div class="firstrun firstrun-m" id="firstRunM" hidden><b>These are example figures.</b> <a href="#legend">Enter your own</a>: date of birth, salary, living costs and today's balances; everything updates as you type.</div>
   <div id="alerts"></div>
   <div class="card" id="todayCard">
     <h2>Where you stand today</h2>

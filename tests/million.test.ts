@@ -33,14 +33,15 @@ describe('reaching 1 M€', () => {
 import { milestoneHeadline } from '../src/ui/summary';
 describe('the milestones headline', () => {
   const res = run(I), ms = milestones(res, false);
-  it('lists 1 M€, financial independence and the stop age', () => {
+  it('leads with the stop age and 1 M€; financial independence only stands in while the stop age is worked out', () => {
     const h = milestoneHeadline(res, { ...ms, millionEur: 58, fiAge: 62 }, 59);
-    expect(h).toBe('1 M€ at 58 · Financially independent at 62 · Could stop working at 59');
+    expect(h).toBe('Could stop working at 59 · 1 M€ at 58');
+    expect(milestoneHeadline(res, { ...ms, millionEur: 58, fiAge: 62 }, undefined)).toBe('1 M€ at 58 · Financially independent at 62');
   });
-  it('leaves the stop age out while it is worked out, and says when you must work longer', () => {
+  it('says when you must work longer, or the money runs short', () => {
     const m = { ...ms, millionEur: null, fiAge: null };
     expect(milestoneHeadline(res, m, undefined)).toBe(`1 M€ not reached by ${I.endAge} · Not financially independent by ${I.endAge}`);
-    expect(milestoneHeadline(res, m, I.retireAge + 3)).toMatch(new RegExp(`Work until ${I.retireAge + 3} for the money to last$`));
-    expect(milestoneHeadline(res, m, null)).toMatch(new RegExp(`Money runs short before ${I.endAge}$`));
+    expect(milestoneHeadline(res, m, I.retireAge + 3)).toBe(`Work until ${I.retireAge + 3} for the money to last · 1 M€ not reached by ${I.endAge}`);
+    expect(milestoneHeadline(res, m, null)).toMatch(new RegExp(`^Money runs short before ${I.endAge}`));
   });
 });

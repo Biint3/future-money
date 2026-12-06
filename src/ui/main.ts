@@ -701,8 +701,10 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =
 const firstRun = byId('firstRun');
 const SEEN = 'nw-proj-seen';
 const seen = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return false; } };
-const markSeen = () => { firstRun.hidden = true; try { localStorage.setItem(SEEN, '1'); } catch { /* blocked */ } };
-firstRun.hidden = S.savedAt > 0 || seen();
+// on a phone the form comes after the results, so the results say it too
+const firstRunM = byId('firstRunM');
+const markSeen = () => { firstRun.hidden = firstRunM.hidden = true; try { localStorage.setItem(SEEN, '1'); } catch { /* blocked */ } };
+firstRun.hidden = firstRunM.hidden = S.savedAt > 0 || seen();
 saveListeners.add(markSeen);
 byId('firstRunOk').onclick = markSeen;
 
