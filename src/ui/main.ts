@@ -3,7 +3,7 @@ import './fonts.css';
 import * as echarts from 'echarts';
 import * as E from '../engine';
 import { esc, fmtDate, fmtMoneyExact, rulesAsOf } from './format';
-import { fillFields, readField, refreshShown, renderFields } from './inputs';
+import { fillFields, readField, refreshShown, renderFields, sliderText } from './inputs';
 import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { spendingHtml, spendingYears } from './spending';
 import { careerClick, renderCareerReadouts } from './career';
@@ -669,6 +669,8 @@ function keepFocusAfter(from: HTMLElement): void {
   }, 0);
 }
 byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (lockedControl(t) && (t as HTMLInputElement).type === 'checkbox') { e.preventDefault(); return; } if (scenarioFormClick(t)) return; if (homeClick(t) || careerClick(t) || childClick(t)) update(); });
+// a slider says what it is set to while it moves; the plan recalculates when it is let go
+byId('fields').addEventListener('input', e => { const t = e.target as HTMLInputElement; if (t.type === 'range' && t.id) sliderText(t.id, +t.value / 100); });
 byId('fields').addEventListener('toggle', e => homeToggle(e.target as HTMLElement), true);
 byId('undo').onclick = () => { if (undo()) { taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); } };
 byId('reset').onclick = () => { resetInputs(); taxSel.value = S.inp.taxSystem; fillFields(); save(); update(); };

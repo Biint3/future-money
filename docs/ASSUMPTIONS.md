@@ -56,6 +56,7 @@ file is the checklist for keeping them current. Last full review: **2026-12-06**
 | D15 | Kommuneskat default 23,39% (input) | Unverified | `defaults.ts` | 2026-12-05 | Each autumn |
 | D16 | Rentefradrag: loan interest and bidrag are negative capital income, worth the kommune (and kirke) rate plus an 8% nedslag on the first 50.000 kr a year (not indexed); married couples pool their capital income and get the 8% on up to 100.000 kr (PSL § 11). A partner's own capital income is counted as yours | Law (excerpt) + Choice | `tax/dk/index.ts` (nedslag, `spouses`) | 2026-12-06 | Each autumn |
 | D16b | The tax the interest saved (`interestRelief`) is the year's tax worked out again without the interest; it is split between homes by their interest and counted in a sold home's profit or loss | Choice | `simulate.ts`, `ui/homeResult.ts` | 2026-12-06 | — |
+| D17 | Investment account: a share is taxed yearly on its gains (lagerbeskatning: ETFs, accumulating funds) and the rest when sold (realisation: shares), as share income with one loss carry-forward. Each part keeps its share of the account: deposits and sales are split by it, both earn the stock return | Law + Choice (the mix is yours) | input `depotLager`; `simulate.ts` (basisL, basisR) | 2026-12-06 | — |
 
 ## Spain
 

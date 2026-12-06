@@ -47,7 +47,7 @@ describe('repaying the deferred exit tax', () => {
 const base = (over: Partial<Inputs> = {}): Inputs => ({
   ...DEFAULTS, homes: [], children: [], startDate: '2027-01-01', birthDate: '1990-01-01', retireAge: 65, endAge: 80,
   inflation: 0, thresholdIndex: 0, taxSystem: 'dk', cash: 2_000_000, ask: 0, depot: 1_000_000, invest: 0, sweep: false,
-  eqReturn: 0.1, eqVol: 0, depotMode: 'realisation', exitDefer: true,
+  eqReturn: 0.1, eqVol: 0, depotLager: 0, exitDefer: true,
   career: [{ ...CAREER_DEFAULTS, kind: 'move', name: 'Move', from: '2027-07-01', to: '2027-07-01', country: 'flat' }], ...over,
 });
 

@@ -41,8 +41,8 @@ describe('field schema', () => {
     expect(fieldError(numField('retireAge'), 64.5)).toBe('int');
     expect(fieldError(numField('salary'), NaN)).toBe('type');
     expect(fieldError(FIELD_BY_KEY.get('sweep')!, 'yes')).toBe('type');
-    expect(fieldError(FIELD_BY_KEY.get('depotMode')!, 'realisation')).toBeNull();
-    expect(fieldError(FIELD_BY_KEY.get('depotMode')!, 'other')).toBe('type');
+    expect(fieldError(FIELD_BY_KEY.get('depotLager')!, 0.6)).toBeNull();
+    expect(fieldError(FIELD_BY_KEY.get('depotLager')!, 1.2)).toBe('max');
     expect(fieldError(FIELD_BY_KEY.get('birthDate')!, '1990-02-30')).toBe('type');
     expect(fieldError(FIELD_BY_KEY.get('birthDate')!, '1850-01-01')).toBe('min');
     expect(fieldError(HOME_FIELD_BY_KEY.get('buyDate')!, '2028-03-01')).toBeNull();

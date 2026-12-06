@@ -23,6 +23,10 @@ export function fieldHtml<T>(f: Field<T>, o: T, id: string): string {
   if (f.kind === 'text') return `<div class="f"><label for="${id}">${label}</label><input id="${id}" maxlength="${f.maxLength}" aria-describedby="e_${id}">${err}</div>`;
   // the browser's date picker; its value is ISO whatever the display format
   if (f.kind === 'date') return `<div class="f"><label for="${id}">${label}</label><input type="date" id="${id}" min="${f.min}" max="${f.max}" required aria-describedby="e_${id}">${err}</div>`;
+  if (f.slider) {
+    const pc = (x: number) => +(x * 100).toFixed(6);
+    return `<div class="f fsl"><label for="${id}">${label}</label><input type="range" id="${id}" min="${pc(f.min)}" max="${pc(f.max)}" step="${pc(f.slider.step)}" aria-describedby="o_${id}${f.help ? ` h_${id}` : ''}"><output id="o_${id}" for="${id}" class="fslo"></output>${err}</div>`;
+  }
   const unit = unitOf(f);
   return `<div class="f"><label for="${id}">${label}${unit ? `<span class="sr"> (${unit === '%' ? 'percent' : unit})</span>` : ''}</label><span class="inu"><input id="${id}" inputmode="decimal" data-t="${f.kind}" aria-describedby="${desc}"${unit ? ` class="hasu"` : ''}>${unit ? `<span class="u" data-k="${f.kind}" aria-hidden="true">${unit}</span>` : ''}</span>${err}</div>`;
 }
@@ -34,7 +38,16 @@ export function fillControl<T>(f: Field<T>, v: unknown, id: string): void {
   if (f.kind === 'bool') el.checked = !!v;
   else if (f.kind === 'sel' || f.kind === 'text') { el.value = String(v); setError(id, null); }
   else if (f.kind === 'date') { el.value = String(v); setError(id, null); }
+  else if (f.slider) { el.value = String(Math.round((v as number) * 100)); sliderText(id, v as number); setError(id, null); }
   else { el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk); setError(id, null); }
+}
+
+/** A slider's readout of what its value means (also given to screen readers). */
+export function sliderText(id: string, v: number): void {
+  const f = FIELD_BY_KEY.get(id.replace(/^f_/, '')), out = byId('o_' + id), el = byId(id);
+  if (!f || f.kind === 'bool' || f.kind === 'sel' || f.kind === 'text' || f.kind === 'date' || !f.slider || !out) return;
+  const t = f.slider.text(v, S.inp);
+  out.textContent = t; el?.setAttribute('aria-valuetext', t.replace(/\n/g, ', '));
 }
 
 export function setError(id: string, msg: string | null): void {
@@ -79,7 +92,9 @@ export function commit<T>(next: Inputs, issueKey: string, f: Field<T>, el: HTMLI
   pushHistory(name ? `the change to ${name}` : undefined);
   S.inp = next; save();
   if (f.kind === 'date') el.value = v as string;
-  else if (f.kind !== 'bool' && f.kind !== 'sel' && f.kind !== 'text') el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk);
+  else if (f.kind !== 'bool' && f.kind !== 'sel' && f.kind !== 'text') {
+    if (f.slider) sliderText(el.id, v as number); else el.value = formatInput(v as number, f.kind, S.cur, S.inp.eurDkk);
+  }
   return true;
 }
 
