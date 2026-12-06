@@ -50,6 +50,12 @@ function chip(id: string): string {
   return `<button type="button" role="radio" class="sbchip" data-plan="${esc(id)}" aria-checked="${on}" tabindex="${on ? 0 : -1}" title="${esc(name)}${s ? `, ${n ? changesText(n) : 'no changes yet'}` : ''}"><span class="sbn">${esc(name)}</span>${s && n ? `<span class="sbc">·&nbsp;${changesText(n)}</span>` : ''}${mk ? '<span class="sbw" aria-hidden="true">⚠</span><span class="sr">, changes market assumptions</span>' : ''}</button>`;
 }
 
+/** Which plan a new scenario starts from: the baseline or a copy of a scenario's changes; the plan shown first. */
+function fromPicker(): string {
+  const ids = [BASE, ...S.scen.list.map(s => s.id)];
+  return `<label class="sbfrom note">Start from <select id="sbFrom">${ids.map(id => `<option value="${esc(id)}"${id === S.scen.active ? ' selected' : ''}>${esc(id === BASE ? BASE_NAME : planNameOf(id))}</option>`).join('')}</select></label>`;
+}
+
 /** Ready-made what-ifs not made yet, as buttons (`data-st`: their index in starters()). */
 function starterButtons(lead: string, line = false): string {
   const names = new Set(S.scen.list.map(s => s.name));
@@ -60,7 +66,7 @@ function starterButtons(lead: string, line = false): string {
 export function renderScenarioBar(): void {
   const bar = byId('scenBar'), row = byId('sbRow'), has = S.scen.list.length > 0, full = S.scen.list.length >= MAX_SCENARIOS;
   bar.dataset.on = has ? '1' : '0';
-  const add = mode === 'new' ? nameForm('Name of the new scenario (it starts from the baseline)', '', 'Create') + (has ? '<span class="note sbhint">Starts from the baseline. To start from this one, use ⋯ Duplicate.</span>' : '') + starterButtons('Or a ready-made one:', has)
+  const add = mode === 'new' ? nameForm('Name of the new scenario', '', 'Create') + (has ? fromPicker() : '') + starterButtons('Or a ready-made one:', has)
     : `<button type="button" class="btn small sbnew" id="sbNew" aria-label="New scenario"${full ? ' aria-disabled="true"' : ''}><span aria-hidden="true">+</span><span class="sbnt"> New scenario</span></button>`;
   if (!has) {
     row.innerHTML = `${add}${mode === 'new' ? '' : starterButtons('Try a what-if without changing your plan, for example:')}`;
@@ -121,7 +127,7 @@ function create(name: string, from = BASE, dup = false, changes?: Changes, told?
   const fresh = addScenario(S.scen, freeId('s', S.scen.list.map(s => s.id)), name, from, changes);
   if (!fresh) { say(FULL); return; }
   only = false;
-  pushHistory(dup ? `duplicating "${planNameOf(from)}"` : 'adding a scenario', false);
+  pushHistory(dup ? `duplicating "${planNameOf(from)}"` : from !== BASE ? `adding a scenario from "${planNameOf(from)}"` : 'adding a scenario', false);
   S.scen = fresh; reapply(); save();
   mode = 'idle'; menuOpen = false;
   say(told ? told() : dup ? `Duplicated as "${activeName()}"; you are editing the copy.` : `Created "${activeName()}". Edits now change this scenario only.`, undo);
@@ -214,7 +220,12 @@ export function initScenarioBar(onChange: () => void, onGo: (r: Revert) => void)
   bar.addEventListener('submit', e => {
     e.preventDefault();
     const name = byId<HTMLInputElement>('sbName').value;
-    if (mode === 'new') { create(name); return; }
+    if (mode === 'new') {
+      const from = (document.getElementById('sbFrom') as HTMLSelectElement | null)?.value ?? BASE;
+      const src = findScenario(S.scen, from), n = src ? changeCount(S.base, src) : 0;
+      create(name, from, false, undefined, src ? () => `Created "${activeName()}" from "${src.name}"${n ? ` with its ${changesText(n)}` : ''}. Edits change "${activeName()}" only; "${src.name}" stays as it is.` : undefined);
+      return;
+    }
     const s = findScenario(S.scen, S.scen.active);
     if (s && name.trim() && name.trim() !== s.name) { pushHistory(`renaming "${s.name}"`, false); S.scen = renameScenario(S.scen, s.id, name); save(); say(`Renamed to "${activeName()}".`); }
     mode = 'idle'; renderScenarioBar(); changed(); byId('sbMore')?.focus();
