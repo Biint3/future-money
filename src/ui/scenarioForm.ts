@@ -25,6 +25,8 @@ function markChanged(id: string, label: string, was: string, data: string): void
   const el = document.getElementById(id), box = el?.closest('.f, .chk');
   if (!el || !box) return;
   box.classList.add('chg');
+  // a tag in the label: the row's colour is not the only sign
+  box.querySelector(':scope > label')?.insertAdjacentHTML('beforeend', `<span class="${DEC} chgtag">Changed</span>`);
   place(box, chipHtml(label, was, data));
 }
 
@@ -60,10 +62,12 @@ const LIST = {
   career: { prefix: 'c', fields: CAREER_FIELD_BY_KEY as Map<string, Field<unknown>>, box: 'career', noun: 'work change' },
 } as const;
 
+let lastOpened: string | null = null;
+
 export function decorateForm(): void {
   clear();
   const s = findScenario(S.scen, S.scen.active);
-  if (!s || !inScenario()) return;
+  if (!s || !inScenario()) { lastOpened = null; return; }
   const B = S.base, I = S.inp, cur = S.cur, r = B.eurDkk;
   const changed = new Set<string>(changedKeys(B, s));
   for (const k of changed) {
@@ -125,9 +129,13 @@ export function decorateForm(): void {
   if (kids.remove.length) byId('kids')?.insertAdjacentHTML('beforeend', kids.remove.map(d => `<div class="${DEC} stub"><span>Child born <b>${esc(valueText({ kind: 'date' } as Field<unknown>, d, cur, r))}</b>: removed in this scenario</span><button type="button" class="btn small" data-rc="${d}">Bring it back</button></div>`).join(''));
   add(gi => !!GROUPS[gi].children, kids.add.length + kids.remove.length);
 
+  // on switching to a scenario, the groups it changes open (later redraws leave them as you set them)
+  const opening = s.id !== lastOpened;
+  lastOpened = s.id;
   document.querySelectorAll<HTMLElement>('#fields > details > summary').forEach((sum, gi) => {
     const n = counts.get(gi) ?? 0;
-    if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg">·&nbsp;${n} changed</span>`);
+    if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg">${n} changed</span>`);
+    if (n && opening) sum.parentElement?.setAttribute('open', '');
   });
 }
 
