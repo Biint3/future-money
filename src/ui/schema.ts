@@ -121,6 +121,9 @@ export const GROUPS: FieldGroup[] = [
     num('partnerStatePension', "Partner's state pension per month (today's money)", 'money', 0, M, I => I.partner),
     { ...bool('married', 'Married (Denmark: shared aktieindkomst threshold, an ASK each)'), show: I => I.partner && countriesLivedIn(I).has('dk') },
   ] },
+  { title: 'Housing', open: false, homes: true, fields: [
+    num('rent', 'Rent + utilities per month while not living in a home you own', 'money', 0, M),
+  ] },
   { title: 'Spending', open: true, children: true, fields: [
     num('living', 'Living costs per month (excl. housing)', 'money', 0, M),
     num('yearly', 'Yearly costs (travel, sport)', 'money', 0, 10 * M),
@@ -151,9 +154,6 @@ export const GROUPS: FieldGroup[] = [
     ] },
     // only when the plan moves away from Denmark
     { ...bool('exitDefer', 'Moving away from Denmark: defer the exit tax on shares (henstand: interest-free, repaid as you sell them)'), show: I => countriesLivedIn(I).has('dk') && countriesLivedIn(I).size > 1 },
-  ] },
-  { title: 'Housing', open: false, homes: true, fields: [
-    num('rent', 'Rent + utilities per month while not living in a home you own', 'money', 0, M),
   ] },
   { title: 'Markets', open: false, fields: [
     num('inflation', 'Inflation', 'pct', -0.05, 0.2),
