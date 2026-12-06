@@ -8,8 +8,8 @@ import { byId } from './inputs';
 import { S, inScenario } from './state';
 import { BASE, TODAY_HOME_KEYS, changedKeys, childChanges, findScenario, itemChanges, removedItems, sharedKeys, type ListKey } from './scenarios';
 import { CAREER_FIELD_BY_KEY, FIELD_BY_KEY, GROUPS, HOME_FIELD_BY_KEY, labelOf, type Field } from './schema';
-import { valueText } from './scenarioText';
-import { revert as revertChange, sayInBar, showPlan } from './scenarioBar';
+import { valueText, type Revert } from './scenarioText';
+import { onlyChanges, revert as revertChange, sayInBar, showPlan } from './scenarioBar';
 const DEC = 'sbdec';
 
 /** Inserts a decoration into a field's box: after its error box, before its help line. */
@@ -25,6 +25,8 @@ function markChanged(id: string, label: string, was: string, data: string): void
   const el = document.getElementById(id), box = el?.closest('.f, .chk');
   if (!el || !box) return;
   box.classList.add('chg');
+  // a tag in the label: the row's colour is not the only sign
+  box.querySelector(':scope > label')?.insertAdjacentHTML('beforeend', `<span class="${DEC} chgtag"><span class="vh">, </span>Changed</span>`);
   place(box, chipHtml(label, was, data));
 }
 
@@ -53,17 +55,39 @@ function clear(): void {
   document.querySelectorAll<HTMLElement>('#fields [data-sbhide]').forEach(e => { e.hidden = false; delete e.dataset.sbhide; });
 }
 
-const hide = (el: Element | null | undefined) => { if (el instanceof HTMLElement) { el.hidden = true; el.dataset.sbhide = '1'; } };
+// (already hidden ones, such as another country's settings, are left as they are)
+const hide = (el: Element | null | undefined) => { if (el instanceof HTMLElement && !el.hidden) { el.hidden = true; el.dataset.sbhide = '1'; } };
+
+/** What marks a change in the form: a changed input, an added item, a removed one's stub. */
+const MARK = '.chg, .addbadge, .stub';
+/**
+ * "Only the changes": hides everything in a box that shows no change. Headings (group and country
+ * summaries, a card's name) and the decorations stay; a changed input or an added card stays whole.
+ */
+function prune(box: Element, keep: Element | null): void {
+  if (box instanceof HTMLDetailsElement) box.open = true;
+  for (const c of [...box.children]) {
+    // the row being edited stays, even once it is back to the baseline's, so the focus is not lost
+    if (keep && c.contains(keep)) { if (c !== keep) prune(c, keep); continue; }
+    if (c.matches('summary, .hhead') || (c.matches(`.${DEC}`) && !c.matches('.locknote'))) continue;
+    if (c.matches('.chg') || (c.matches('.hcard') && c.querySelector(':scope > .addbadge'))) continue;
+    if (c.matches('.f, .chk')) { if (!c.querySelector('.addbadge')) hide(c); continue; }
+    if (c.querySelector(MARK)) prune(c, keep); else hide(c);
+  }
+}
 
 const LIST = {
   homes: { prefix: 'h', fields: HOME_FIELD_BY_KEY as Map<string, Field<unknown>>, box: 'homes', noun: 'home' },
   career: { prefix: 'c', fields: CAREER_FIELD_BY_KEY as Map<string, Field<unknown>>, box: 'career', noun: 'work change' },
 } as const;
 
+let lastOpened: string | null = null;
+
 export function decorateForm(): void {
+  const keep = document.activeElement?.closest('#fields .f, #fields .chk') ?? null;
   clear();
   const s = findScenario(S.scen, S.scen.active);
-  if (!s || !inScenario()) return;
+  if (!s || !inScenario()) { lastOpened = null; return; }
   const B = S.base, I = S.inp, cur = S.cur, r = B.eurDkk;
   const changed = new Set<string>(changedKeys(B, s));
   for (const k of changed) {
@@ -125,10 +149,45 @@ export function decorateForm(): void {
   if (kids.remove.length) byId('kids')?.insertAdjacentHTML('beforeend', kids.remove.map(d => `<div class="${DEC} stub"><span>Child born <b>${esc(valueText({ kind: 'date' } as Field<unknown>, d, cur, r))}</b>: removed in this scenario</span><button type="button" class="btn small" data-rc="${d}">Bring it back</button></div>`).join(''));
   add(gi => !!GROUPS[gi].children, kids.add.length + kids.remove.length);
 
+  // on switching to a scenario, the groups it changes open (later redraws leave them as you set them)
+  const opening = s.id !== lastOpened;
+  lastOpened = s.id;
   document.querySelectorAll<HTMLElement>('#fields > details > summary').forEach((sum, gi) => {
     const n = counts.get(gi) ?? 0;
-    if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg">·&nbsp;${n} changed</span>`);
+    if (n) sum.insertAdjacentHTML('beforeend', `<span class="${DEC} gchg"><span class="vh">, </span>${n} changed</span>`);
+    if (n && opening) sum.parentElement?.setAttribute('open', '');
   });
+  if (onlyChanges()) document.querySelectorAll('#fields > details').forEach(g => { if (g.querySelector(MARK) || (keep && g.contains(keep))) prune(g, keep); else hide(g); });
+}
+
+/** Opens the form where a change is (its group, country card) and puts the focus on its input. */
+export function goToChange(r: Revert): void {
+  let el: HTMLElement | null;
+  if (r.kind === 'input') el = document.getElementById('f_' + r.key);
+  else if (r.kind === 'item') {
+    const i = (S.inp[r.list] as { id?: string }[]).findIndex(x => x.id === r.id);
+    // a removed item: its stub's "Bring it back"
+    el = i >= 0 ? document.getElementById(`${LIST[r.list].prefix}${i}_${r.field ?? 'name'}`)
+      : document.querySelector<HTMLElement>(`#${LIST[r.list].box} [data-ri="${CSS.escape(`${r.list}:${r.id}`)}"]`);
+  } else {
+    const i = S.inp.children.indexOf(r.date);
+    el = i >= 0 ? document.getElementById(`k${i}`) : document.querySelector<HTMLElement>(`[data-rc="${CSS.escape(r.date)}"]`);
+  }
+  if (!el) return;
+  for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+  // a setting this plan does not use (another country's) is hidden: its group's heading instead
+  const to = el.offsetParent ? el : el.closest('#fields > details')?.querySelector<HTMLElement>(':scope > summary');
+  if (!to) return;
+  // on a touch screen, focusing a text box would open the keyboard: the row gets the focus instead
+  const row = to === el ? el.closest<HTMLElement>('.f, .chk') : null;
+  if (row && matchMedia('(pointer: coarse)').matches && el instanceof HTMLInputElement && el.type !== 'checkbox') {
+    row.tabIndex = -1;
+    row.scrollIntoView({ block: 'center' });
+    row.focus({ preventScroll: true });
+    return;
+  }
+  to.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  to.focus({ preventScroll: true });
 }
 
 /** Clicks on the chips, stubs and "Edit it there". Returns true when it handled the click. */

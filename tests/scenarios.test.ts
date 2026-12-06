@@ -4,7 +4,7 @@ import { sanitizeSaved } from '../src/ui/state';
 import {
   BASE, MAX_COMPARE, MAX_SCENARIOS, NAME_MAX, activeInputs, addScenario, applyScenario, changedKeys, commitEdit, copyName,
   changeCount, childChanges, deleteScenario, diffInputs, emptyScenarios, itemChanges, marketChanges, removedItems, renameScenario,
-  promoteScenario, revertChild, revertInput, revertItem, sanitizeScenarios, scenarioFromPlan, setActive, shortName, shownPlans, starters, toggleCompare, uniqueName,
+  promoteScenario, revertChild, revertInput, revertItem, sanitizeScenarios, scenarioFromPlan, setActive, shortName, shownPlans, starters, toggleCompare, uniqueName, withBaseline,
   type Changes, type ScenarioState,
 } from '../src/ui/scenarios';
 
@@ -217,6 +217,21 @@ describe('comparing', () => {
     expect(toggleCompare(st, 'c')).toBeNull();
     expect(toggleCompare(st, 'd')).toBe(st); // the active plan is always shown
     expect(shownPlans(toggleCompare(st, 'a')!)).toEqual(['d', BASE, 'b']);
+  });
+
+  it('in a scenario, the baseline is drawn next to it unless taken out or the comparison is full', () => {
+    const st = four();
+    expect(shownPlans(withBaseline(st))).toEqual(['d', BASE]);
+    expect(withBaseline(st, true)).toBe(st);
+    // already there: unchanged, keeping its place
+    const a = toggleCompare(toggleCompare(st, 'a')!, BASE)!;
+    expect(withBaseline(a)).toBe(a);
+    // full: nothing pushed out
+    const full = toggleCompare(toggleCompare(toggleCompare(st, 'a')!, 'b')!, 'c')!;
+    expect(withBaseline(full)).toBe(full);
+    // on the baseline itself: nothing to add
+    const onBase = setActive(st, BASE);
+    expect(withBaseline(onBase)).toBe(onBase);
   });
 
   it('making a compared plan active swaps it with the active one', () => {

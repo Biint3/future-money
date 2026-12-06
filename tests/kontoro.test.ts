@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/kontoro-snapshot-v1.json';
 import schema from '../docs/kontoro-snapshot.schema.json';
-import { checkInBalances, formBalances, guessBucket, parseSnapshot, pastBalances, readMapping, totals, type Snapshot } from '../src/ui/kontoro';
+import { askShare, checkInBalances, formBalances, guessBucket, parseSnapshot, pastBalances, readMapping, readSplits, totals, type Snapshot } from '../src/ui/kontoro';
 
 const raw = fixture as Record<string, unknown> & { accounts: Record<string, unknown>[] };
 const snap = (): Snapshot => { const r = parseSnapshot(raw); if ('error' in r) throw new Error(r.error); return r.snap; };
@@ -54,6 +54,26 @@ describe('Kontoro snapshot', () => {
     expect(b.ask).toBe(194_600);
     expect(b.depot).toBe(0);
     expect(b.pension).toBe(0);
+  });
+
+  it('one broker account split between ASK and the free account, today and in the past', () => {
+    // the brokerage (74.600 kr) with 18.650 kr in ASK: a quarter
+    const share = askShare(18_650, 74_600), m = { acc_brokerage: 'split' } as const;
+    expect(share).toBe(0.25);
+    const { b } = totals(snap(), m, fx, { acc_brokerage: share });
+    expect(b.ask).toBe(120_000 + 18_650);
+    expect(b.depot).toBe(74_600 - 18_650);
+    // 31.10: 9.000 € = 67.140 kr, a quarter of it in ASK
+    expect(pastBalances(snap(), m, fx, { acc_brokerage: share })[0].b).toMatchObject({ ask: 16_785, depot: 50_355 });
+    // no share chosen: all of it in the free account
+    expect(totals(snap(), m, fx).b).toMatchObject({ ask: 120_000, depot: 74_600 });
+  });
+
+  it('the share in ASK stays within the account', () => {
+    expect(askShare(100_000, 74_600)).toBe(1);
+    expect(askShare(-5, 74_600)).toBe(0);
+    expect(askShare(10, 0)).toBe(0);
+    expect(readSplits({ a: 0.4, b: 1.2, c: 'x' })).toEqual({ a: 0.4 });
   });
 
   it('past month-ends: each account at its latest point on or before the date', () => {
