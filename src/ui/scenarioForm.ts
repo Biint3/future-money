@@ -9,7 +9,7 @@ import { S, inScenario } from './state';
 import { BASE, TODAY_HOME_KEYS, changedKeys, childChanges, findScenario, itemChanges, removedItems, sharedKeys, type ListKey } from './scenarios';
 import { CAREER_FIELD_BY_KEY, FIELD_BY_KEY, GROUPS, HOME_FIELD_BY_KEY, labelOf, type Field } from './schema';
 import { valueText, type Revert } from './scenarioText';
-import { onlyChanges, revert as revertChange, sayInBar, showPlan } from './scenarioBar';
+import { adopt, onlyChanges, revert as revertChange, sayInBar, showPlan } from './scenarioBar';
 const DEC = 'sbdec';
 
 /** Inserts a decoration into a field's box: after its error box, before its help line. */
@@ -18,8 +18,12 @@ function place(box: Element, html: string): void {
   if (help) help.insertAdjacentHTML('beforebegin', html); else box.insertAdjacentHTML('beforeend', html);
 }
 
+/** "Use in baseline": the same change made the baseline's too. `data` is the reset button's, e.g. data-rk="x". */
+const adoptBtn = (label: string, data: string, text = 'Use in baseline') =>
+  `<button type="button" class="chipb adopt" ${data.replace(/^data-r/, 'data-a')} title="Make this the baseline's too: every scenario that doesn't change it follows" aria-label="${esc(text)}: ${esc(label)}">${esc(text)}</button>`;
+
 const chipHtml = (label: string, was: string, data: string) =>
-  `<div class="${DEC} chiprow"><button type="button" class="chipb" ${data} aria-label="Reset ${esc(label)} to the baseline, ${esc(was)}">Baseline: ${esc(was)} ↺</button></div>`;
+  `<div class="${DEC} chiprow"><button type="button" class="chipb" ${data} aria-label="Reset ${esc(label)} to the baseline, ${esc(was)}">Baseline: ${esc(was)} ↺</button>${adoptBtn(label, data)}</div>`;
 
 function markChanged(id: string, label: string, was: string, data: string): void {
   const el = document.getElementById(id), box = el?.closest('.f, .chk');
@@ -70,7 +74,7 @@ function prune(box: Element, keep: Element | null): void {
     // the row being edited stays, even once it is back to the baseline's, so the focus is not lost
     if (keep && c.contains(keep)) { if (c !== keep) prune(c, keep); continue; }
     if (c.matches('summary, .hhead') || (c.matches(`.${DEC}`) && !c.matches('.locknote'))) continue;
-    if (c.matches('.chg') || (c.matches('.hcard') && c.querySelector(':scope > .addbadge'))) continue;
+    if (c.matches('.chg') || (c.matches('.hcard') && c.querySelector(':scope > .addrow'))) continue;
     if (c.matches('.f, .chk')) { if (!c.querySelector('.addbadge')) hide(c); continue; }
     if (c.querySelector(MARK)) prune(c, keep); else hide(c);
   }
@@ -119,7 +123,7 @@ export function decorateForm(): void {
       if (!card) return;
       if (c.added) {
         n++;
-        card.querySelector('.hhead')?.insertAdjacentHTML('afterend', `<p class="${DEC} addbadge">Added in this scenario</p>`);
+        card.querySelector('.hhead')?.insertAdjacentHTML('afterend', `<div class="${DEC} addrow"><p class="addbadge">Added in this scenario</p>${adoptBtn(x.name, `data-ri="${list}:${x.id}"`, 'Add to the baseline')}</div>`);
         return;
       }
       n += c.fields.length;
@@ -137,7 +141,7 @@ export function decorateForm(): void {
     });
     const gone = removedItems(B, s, list) as (Home | CareerStep)[];
     n += gone.length;
-    if (gone.length) byId(L.box)?.insertAdjacentHTML('beforeend', gone.map(x => `<div class="${DEC} stub"><span><b>${esc(x.name)}</b>: removed in this scenario</span><button type="button" class="btn small" data-ri="${list}:${x.id}">Bring it back</button></div>`).join(''));
+    if (gone.length) byId(L.box)?.insertAdjacentHTML('beforeend', gone.map(x => `<div class="${DEC} stub"><span><b>${esc(x.name)}</b>: removed in this scenario</span><span class="stubb"><button type="button" class="btn small" data-ri="${list}:${x.id}">Bring it back</button>${adoptBtn(x.name, `data-ri="${list}:${x.id}"`, 'Remove from the baseline')}</span></div>`).join(''));
     add(gi => (list === 'homes' ? !!GROUPS[gi].homes : list === 'career' ? !!GROUPS[gi].career : !!GROUPS[gi].partnerCareer), n);
   }
 
@@ -145,9 +149,9 @@ export function decorateForm(): void {
   const kids = childChanges(B, s);
   I.children.forEach((d, i) => {
     if (d <= I.startDate) { lock(`k${i}`, undefined, `<p class="${DEC} locknote">Born by today: the same in every scenario.</p>`); hide(document.querySelector(`[data-kid-rm="${i}"]`)); }
-    else if (kids.add.includes(d)) document.getElementById(`k${i}`)?.closest('.f')?.insertAdjacentHTML('beforeend', `<p class="${DEC} addbadge">Added in this scenario</p>`);
+    else if (kids.add.includes(d)) document.getElementById(`k${i}`)?.closest('.f')?.insertAdjacentHTML('beforeend', `<div class="${DEC} addrow"><p class="addbadge">Added in this scenario</p>${adoptBtn('the child', `data-rc="${d}"`, 'Add to the baseline')}</div>`);
   });
-  if (kids.remove.length) byId('kids')?.insertAdjacentHTML('beforeend', kids.remove.map(d => `<div class="${DEC} stub"><span>Child born <b>${esc(valueText({ kind: 'date' } as Field<unknown>, d, cur, r))}</b>: removed in this scenario</span><button type="button" class="btn small" data-rc="${d}">Bring it back</button></div>`).join(''));
+  if (kids.remove.length) byId('kids')?.insertAdjacentHTML('beforeend', kids.remove.map(d => `<div class="${DEC} stub"><span>Child born <b>${esc(valueText({ kind: 'date' } as Field<unknown>, d, cur, r))}</b>: removed in this scenario</span><span class="stubb"><button type="button" class="btn small" data-rc="${d}">Bring it back</button>${adoptBtn('the child', `data-rc="${d}"`, 'Remove from the baseline')}</span></div>`).join(''));
   add(gi => !!GROUPS[gi].children, kids.add.length + kids.remove.length);
 
   // on switching to a scenario, the groups it changes open (later redraws leave them as you set them)
@@ -201,6 +205,28 @@ export function scenarioFormClick(t: HTMLElement): boolean {
     const el = document.getElementById(id);
     el?.closest('details')?.setAttribute('open', '');
     el?.focus();
+    return true;
+  }
+  const ak = t.closest<HTMLElement>('[data-ak]');
+  if (ak) {
+    const k = ak.dataset.ak!, f = FIELD_BY_KEY.get(k);
+    adopt({ kind: 'input', key: k as never }, f ? labelOf(f, S.inp) : k);
+    document.getElementById('f_' + k)?.focus();
+    return true;
+  }
+  const ai = t.closest<HTMLElement>('[data-ai]');
+  if (ai) {
+    const [list, id, field] = ai.dataset.ai!.split(':') as [ListKey, string, string | undefined];
+    const name = ([...S.inp[list], ...S.base[list]] as { id?: string; name: string }[]).find(x => x.id === id)?.name ?? LIST[list].noun;
+    const f = field ? LIST[list].fields.get(field) : undefined;
+    adopt({ kind: 'item', list, id, field }, field ? `${name}, ${f ? labelOf(f, S.inp).toLowerCase() : field}` : name);
+    const i = (S.inp[list] as { id?: string }[]).findIndex(x => x.id === id);
+    if (i >= 0) document.getElementById(`${LIST[list].prefix}${i}_${field ?? 'name'}`)?.focus();
+    return true;
+  }
+  const ac = t.closest<HTMLElement>('[data-ac]');
+  if (ac) {
+    adopt({ kind: 'child', date: ac.dataset.ac! }, 'the child');
     return true;
   }
   const rk = t.closest<HTMLElement>('[data-rk]');

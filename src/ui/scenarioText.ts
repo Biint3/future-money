@@ -2,7 +2,7 @@
 import { DEFAULTS, type Inputs, type Milestones, type RunResult } from '../engine';
 import { fmtDate, type Currency } from './format';
 import { CAREER_FIELD_BY_KEY, FIELD_BY_KEY, HOME_FIELD_BY_KEY, labelOf, type Field } from './schema';
-import { applyScenario, changedKeys, childChanges, itemChanges, removedItems, type ListKey, type ScalarKey, type Scenario } from './scenarios';
+import { applyScenario, changedKeys, childChanges, itemChanges, removedItems, type ChangeRef, type ListKey, type ScalarKey, type Scenario } from './scenarios';
 
 /** A stored value as the form shows it: "6.000.000 kr", "806.000 €", "3,5%", "01.01.2028", "Yes". */
 export function valueText<T>(f: Field<T>, v: unknown, cur: Currency, eurDkk: number): string {
@@ -21,7 +21,7 @@ export function valueText<T>(f: Field<T>, v: unknown, cur: Currency, eurDkk: num
 }
 
 /** How to put one change back: a plain input, a field of a home or work change (or the whole item), a child. */
-export type Revert = { kind: 'input'; key: ScalarKey } | { kind: 'item'; list: ListKey; id: string; field?: string } | { kind: 'child'; date: string };
+export type Revert = ChangeRef;
 
 /** One line of "what this scenario changes": "Retirement age: 65 → 60". */
 export interface ChangeLine { text: string; revert: Revert }
