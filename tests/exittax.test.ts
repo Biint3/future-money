@@ -7,7 +7,7 @@ import { DK_2026 as R } from '../src/engine/tax/dk/rates-2026';
 const base = (depot: number, over: Partial<Inputs> = {}): Inputs => ({
   ...DEFAULTS, homes: [], children: [], startDate: '2027-01-01', birthDate: '1990-01-01', retireAge: 65, endAge: 80,
   inflation: 0, thresholdIndex: 0, taxSystem: 'dk', cash: 2_000_000, ask: 0, depot, invest: 0, sweep: false,
-  eqReturn: 0.1, eqVol: 0, depotMode: 'realisation',
+  eqReturn: 0.1, eqVol: 0, depotMode: 'realisation', exitDefer: false,
   career: [{ ...CAREER_DEFAULTS, kind: 'move', name: 'Move', from: '2027-07-01', to: '2027-07-01', country: 'flat' }], ...over,
 });
 const move = (I: Inputs) => run(I).events.find(e => e.kind === 'move')!;

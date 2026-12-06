@@ -110,6 +110,8 @@ export const GROUPS: FieldGroup[] = [
       ['lager', 'Yearly on gains (ETFs, lagerbeskatning)'],
       ['realisation', 'When sold (shares, realisation)'],
     ] },
+    // only when the plan moves away from Denmark
+    { ...bool('exitDefer', 'Moving away from Denmark: defer the exit tax on shares (henstand: interest-free, repaid as you sell them)'), show: I => countriesLivedIn(I).has('dk') && countriesLivedIn(I).size > 1 },
   ] },
   { title: 'Housing', open: false, homes: true, fields: [
     num('rent', 'Rent + utilities per month while not living in a home you own', 'money', 0, M),

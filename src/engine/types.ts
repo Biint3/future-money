@@ -62,6 +62,11 @@ export interface Inputs {
   cash: number; ask: number; depot: number; pension: number;
   // investing
   invest: number; investGrowth: number; bufferMonths: number; sweep: boolean; depotMode: DepotMode;
+  /**
+   * Denmark, moving abroad: defer the exit tax on shares (henstand, form 04.065: interest-free, repaid as the
+   * shares you left with are sold). false: paid when you leave. Missing in older saves: true.
+   */
+  exitDefer: boolean;
   // markets
   inflation: number; eqReturn: number; eqVol: number; penReturn: number; penVol: number; cashRate: number; swr: number;
   /** Correlation between monthly stock and pension return shocks (Monte Carlo only), −1 to 1. */
@@ -247,8 +252,13 @@ export interface YearRow {
   gross: number; salary: number; pensionContrib: number; penPay: number; statePen: number;
   /** Of penPay: the tax-free part (aldersopsparing). */
   penPayFree: number;
-  /** Of shareTax: tax on unrealised share gains when moving abroad (Denmark: 100.000 kr or more in shares). */
+  /**
+   * Of shareTax: exit tax paid this year on share gains when moving abroad (Denmark: 100.000 kr or more in
+   * shares): all of it when you leave, or with the deferral, the repayments as the shares are sold.
+   */
   exitTax: number;
+  /** Exit tax deferred and still owed at the end of the year (henstandssaldo; not counted in net worth). */
+  exitDeferred: number;
   /** Retirement living costs as a share of the plan this year (1 unless the guardrails cut them). */
   spendLevel: number;
   /** Of salary, gross, pensionContrib, penPay, statePen and incomeTax: the partner's part. */
@@ -284,7 +294,7 @@ export interface PlanEvent {
   /**
    * What happened that day, DKK nominal. buy: price, cashOut (deposit and costs), loans. sell: net (after
    * costs and loans), gain (taxable). move: askTax (closing the tax-advantaged account), exitTax (on
-   * unrealised share gains), shares (their value when leaving), gain (untaxed), limit (Denmark's share limit, 0 elsewhere). refi: cost.
+   * unrealised share gains), deferred (of exitTax, not paid now: henstand), shares (their value when leaving), gain (untaxed), limit (Denmark's share limit, 0 elsewhere). refi: cost.
    */
   amounts?: Record<string, number>;
   /** move: the country you leave. */

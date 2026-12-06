@@ -29,7 +29,10 @@ describe('event consequences', () => {
       career: [{ ...CAREER_DEFAULTS, kind: 'move', name: 'Move', from: '2028-07-01', to: '2028-07-01', country: 'es' }] };
     const r = run(J), e = r.events.find(x => x.kind === 'move')!, info = eventInfo(r, e);
     expect(e.from).toBe('Denmark');
-    expect(info.facts.some(x => /Exit tax/.test(x.text))).toBe(true);
+    expect(info.facts.some(x => /Exit tax.*deferred \(henstand\)/.test(x.text))).toBe(true);
+    // paid at once when not deferred
+    const paid = run({ ...J, exitDefer: false }), ep = paid.events.find(x => x.kind === 'move')!;
+    expect(eventInfo(paid, ep).facts.some(x => /paid now/.test(x.text))).toBe(true);
     expect(info.alt!.label).toBe('staying in Denmark');
     expect(info.alt!.diff[1].b).toBeCloseTo(at({ ...J, career: [] }, J.endAge), 4);
   });

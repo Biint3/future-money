@@ -34,7 +34,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   partnerRetireAge: 67, partnerPension: 0, partnerStatePension: 7000, married: false,
   living: 7000, yearly: 40000, rent: 9000, retireSpend: 0.85, spendRule: 'fixed', spendFloor: 0.8,
   cash: 150000, ask: 100000, depot: 0, pension: 50000,
-  invest: 5000, investGrowth: 0.02, bufferMonths: 6, sweep: true, depotMode: 'lager',
+  invest: 5000, investGrowth: 0.02, bufferMonths: 6, sweep: true, depotMode: 'lager', exitDefer: true,
   inflation: 0.025, eqReturn: 0.07, eqVol: 0.16, penReturn: 0.055, penVol: 0.11, cashRate: 0.01, swr: 0.035, retCorr: 0.8, homeVol: 0.08, homeCorr: 0.3, rateVol: 0.01,
   kommune: 0.2339, kirke: 0, thresholdIndex: 0.025,
   flatIncome: 0.37, flatGains: 0.17, flatProperty: 0.005, flatBuyCost: 0.03,

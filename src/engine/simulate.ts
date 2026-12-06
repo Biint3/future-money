@@ -4,6 +4,7 @@ import { DEFAULTS, HOME_DEFAULTS } from './defaults';
 import { getTaxSystem } from './tax';
 import { DK_2026 } from './tax/dk/rates-2026';
 import { careerSegments, residence } from './career';
+import { NO_DEFERRAL, deferOnLeaving, defers, repayOnSale, type ExitDeferral } from './tax/dk/exitDeferral';
 
 export function annuity(principal: number, rateY: number, months: number): number {
   if (principal <= 0 || months <= 0) return 0;
@@ -161,6 +162,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   let pA = Math.min(Math.max(0, I.alderNow ?? 0), pen), pL = I.pensionPayout === 'life' ? pen - pA : 0;
   let depotBasis = I.depot, askDepCum = I.ask;
   let askLoss = 0, depotLoss = 0, palLoss = 0;
+  // Denmark's deferred exit tax on shares, after a move abroad (henstand)
+  let exitD: ExitDeferral = NO_DEFERRAL;
   let lastNki = 0, ranOut: number | null = null, ranOutRetired: number | null = null, gapAge: number | null = null, gapWorst = 0, gapMonths = 0, buyShortfall = 0, buyShortfallYear: number | null = null;
   const homes: HomeState[] = I.homes.map(h => {
     const s: HomeState = {
@@ -295,6 +298,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const s = Math.min(need, depot);
         // gains are tracked either way; they are taxed when sold only where the free account is taxed so
         realisedGain += s * (1 - depotBasis / depot); depotBasis -= s * depotBasis / depot;
+        // selling shares you left Denmark with repays the deferred exit tax on them
+        if (exitD.balance > 0) { const r = repayOnSale(exitD, s, depot); exitD = r.next; cash -= r.repay; exitTaxYear += r.repay; }
         depot -= s; y0.depotDep -= s; got += s;
       }
       if (got < need && ask > 0) { const s = Math.min(need - got, ask); ask -= s; y0.askDep -= s; askDepCum = Math.max(0, askDepCum - s); got += s; }
@@ -314,18 +319,19 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           depot += ask; depotBasis += ask; y0.depotDep += ask;
           ask = 0; y0.ask = 0; y0.askDep = 0; askDepCum = 0; askLoss = 0;
         }
-        // Denmark: leaving with shares worth 100.000 kr or more, their unrealised gains are taxed as if sold
-        // (paid now; the deferral you can apply for is not modelled)
+        // Denmark: leaving with shares worth 100.000 kr or more, their unrealised gains are taxed as if sold,
+        // paid now or deferred (henstand) and repaid as those shares are sold
         const shares = depot;
+        let deferred = 0;
         if (R.id === 'dk' && to.id !== 'dk') limit = DK_2026.exitShareLimit * f;
         if (R.id === 'dk' && to.id !== 'dk' && depot >= limit) {
           const gain = depot - depotBasis - depotLoss; exitGain = gain;
           exitTax = R.shareIncomeTax(Math.max(0, gain), married ? 2 * f : f);
-          cash -= exitTax; exitTaxYear += exitTax;
+          if (defers(I)) { deferred = exitTax; exitD = deferOnLeaving(exitD, exitTax, gain, depot); } else { cash -= exitTax; exitTaxYear += exitTax; }
           depotBasis = depot; y0.depot = depot; y0.depotDep = 0; depotLoss = Math.max(0, -gain);
         }
         ri++; R = to; cb = bucket(R.id); askRoom = room();
-        events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name.replace(/ \(.*\)$/, ''), from, amounts: { askTax: closeTax, exitTax, shares, gain: exitGain, limit } });
+        events.push({ date: isoOf(day), age: ageAt(day), kind: 'move', name: R.name.replace(/ \(.*\)$/, ''), from, amounts: { askTax: closeTax, exitTax, deferred, shares, gain: exitGain, limit } });
       }
       homes.forEach((s, i) => {
         const h = s.h;
@@ -453,7 +459,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
 
         const z = shocks ? shocks() : null;
         const re = ret(eqRate, z ? z[0] : null, fm), rp = ret(penRate, z ? z[1] : null, fm);
-        ask *= 1 + re; depot *= 1 + re; pen *= 1 + rp; pL *= 1 + rp; pA *= 1 + rp; pen2 *= 1 + rp;
+        ask *= 1 + re; depot *= 1 + re;
+        if (exitD.balance > 0) exitD = { ...exitD, part: exitD.part * (1 + re), growth: exitD.growth * (1 + re) }; pen *= 1 + rp; pL *= 1 + rp; pA *= 1 + rp; pen2 *= 1 + rp;
         if (cash > 0) { const ci = cash * I.cashRate / 12 * fm; cash += ci; cashInterest += ci; }
         cash += (cashSalary + penPay + penFree + statePen + benefit - est + pSal - pOwn + pPay + pState - pEst) / 12 * fm - living / 12 * fm - housingFixed / 12 * fm + rentalIncome / 12 * fm;
         pen += penDeposit / 12 * fm - (penPay + penFree) / 12 * fm;
@@ -559,7 +566,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     years.push({
       year, age, working: yearStart < retireDay, spendLevel: retiredYear ? guard : 1, country: R.id, months, priceIndex: pi, deflator,
       gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT, penPayFree: penFreeT,
-      partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT,
+      partnerSalary: pSalT, partnerTax: pTax, exitTax: exitTaxYear, exitDeferred: exitD.balance, childCost: kidCostT, childBenefit: benefitT, statePen: statePenT + pStateT,
       incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + palTax2, propTax: propTaxT,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
