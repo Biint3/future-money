@@ -26,7 +26,16 @@ type El = InstanceType<typeof graphic.Group>;
 const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 let W = 12, H = 20, HIT_W = 32, HIT_H = 36, GAP = 38;
 
-let cur: { chart: ECharts; res: RunResult; on: DragHandlers; layer: El | null; key: string; dragging: boolean } | null = null;
+let cur: { chart: ECharts; res: RunResult; on: DragHandlers; layer: El | null; key: string; dragging: boolean; marks: Marks | null } | null = null;
+
+/** The chart's milestone markers ("Financial independence", "1 M€") as rendered, before any lift. */
+interface MarkItem { name: string; coord: [number, number]; label?: { position?: string; distance?: number } }
+interface Marks { series: number; data: MarkItem[]; lifted?: boolean }
+const marksOf = (chart: ECharts): Marks | null => {
+  const S = ((chart.getOption() as { series?: { markPoint?: { data?: MarkItem[] } }[] }).series ?? []);
+  const i = S.findIndex(x => (x.markPoint?.data?.length ?? 0) > 0);
+  return i < 0 ? null : { series: i, data: S[i].markPoint!.data!.map(d => ({ ...d, label: { ...d.label } })) };
+};
 
 const plotRect = (chart: ECharts): Rect | null => {
   const m = (chart as unknown as { getModel(): { getComponent(t: string, i: number): { coordinateSystem?: { getRect(): Rect } } | undefined } }).getModel();
@@ -52,7 +61,7 @@ function gripsOf(res: RunResult): Grip[] {
 /** Draws the handles for a freshly rendered chart. */
 export function setEventGrips(chart: ECharts, res: RunResult, on: DragHandlers): void {
   if (cur?.layer && cur.chart === chart) chart.getZr().remove(cur.layer);
-  cur = { chart, res, on, layer: null, key: '', dragging: false };
+  cur = { chart, res, on, layer: null, key: '', dragging: false, marks: marksOf(chart) };
   redrawGrips();
 }
 
@@ -84,6 +93,40 @@ export function redrawGrips(): void {
   onTop(layer, 100);
   chart.getZr().add(layer);
   cur.layer = layer;
+  // a milestone's label that would sit on a handle (or its number) is lifted above the handles
+  const boxes = withSlot.map(g => ({ x: g.x - HIT_W / 2, y: rect.y + rect.height - H - 6 - g.slot * GAP - 18, width: HIT_W, height: 0 }))
+    .map(b => ({ ...b, height: rect.y + rect.height - b.y }));
+  clearMarks(chart, rect, boxes);
+}
+
+function clearMarks(chart: ECharts, rect: Rect, boxes: Rect[]): void {
+  const m = cur?.marks;
+  if (!m) return;
+  const hit = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  let moved = false;
+  const placed: Rect[] = [];
+  const data = m.data.map(d => {
+    const [px, py] = chart.convertToPixel({ gridIndex: 0 }, d.coord) as unknown as [number, number];
+    const t = new graphic.Text({ style: { text: d.name, font: `12px ${FONT}` } } as object);
+    const w = t.getBoundingRect().width + 12, h = 20;
+    if (!Number.isFinite(px) || d.label?.position === 'left') return d;
+    let dist = d.label?.distance ?? 8;
+    const box = () => ({ x: px - w / 2, y: py - 5 - dist - h, width: w, height: h });
+    // above any handle it would cover, then above any label already lifted there
+    for (let n = 0; n < 6; n++) {
+      const over = [...boxes, ...placed].filter(b => hit(box(), b));
+      if (!over.length) break;
+      dist = py - 5 - Math.min(...over.map(b => b.y)) + 4;
+    }
+    dist = Math.min(dist, Math.max(8, py - 5 - h - rect.y));
+    placed.push(box());
+    if (dist === (d.label?.distance ?? 8)) return d;
+    moved = true;
+    return { ...d, label: { ...d.label, distance: dist } };
+  });
+  if (!moved && !m.lifted) return;
+  m.lifted = moved;
+  chart.setOption({ series: Array.from({ length: m.series + 1 }, (_, i) => (i === m.series ? { markPoint: { data } } : {})) });
 }
 
 function grip(g: Grip, x: number, y: number, rect: Rect, stacked: boolean): El {
@@ -102,10 +145,9 @@ function grip(g: Grip, x: number, y: number, rect: Rect, stacked: boolean): El {
   tip.traverse(c => { (c as unknown as { z: number }).z = 102; });
   tip.hide();
   el.add(tip);
-  // the chart's own tooltip would cover the hint
-  el.on('mouseover', () => { if (!cur?.dragging) tip.show(); cur?.chart.dispatchAction({ type: 'hideTip' }); });
-  el.on('mousemove', () => cur?.chart.dispatchAction({ type: 'hideTip' }));
-  el.on('mouseout', () => tip.hide());
+  // the chart's own tooltip would cover the hint: it is off while the pointer is on a handle
+  el.on('mouseover', () => { if (cur?.dragging) return; tip.show(); tipOn(false); });
+  el.on('mouseout', () => { tip.hide(); if (!cur?.dragging) tipOn(true); });
 
   let guide: El | null = null, target = '', cancelled = false, p0: [number, number] = [0, 0], p1: [number, number] = [0, 0];
   const startX = x, startY = y, n = cur!.res.points.length;

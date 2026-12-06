@@ -1,5 +1,5 @@
 /**
- * Replica of the original spreadsheet's "Future calculation" sheet (Money_check_v4.xlsx), yearly, in EUR.
+ * Replica of the original spreadsheet's "Future calculation" sheet (the owner's original workbook), yearly, in EUR.
  * Kept to prove the engine's arithmetic: with the owner's real inputs it reproduced the sheet's
  * totals to within 0.001% at every checked age (verified 2026-12-05). The real inputs are not
  * committed; tests use example inputs.
