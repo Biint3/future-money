@@ -6,7 +6,7 @@ import { axisFmt, esc, fmtDate, fmtMoney, formatInput, inputToEngine, parseDate,
 import { S, activeName, editBaseline, inScenario, inputsFrom, loadIntoBaseline, pushHistory, save } from './state';
 import { MAX_PLANS, addPlan, balancesToday, checkInFromInputs, checkInNetWorth, newId, planFromRun, planPointDay, planValueAt, trackVerdict, uniquePlanName, upsertCheckIn, type CheckIn, type Track } from './tracking';
 import { FONT, moneyAxis, palette, type Option } from './charts/theme';
-import { tryAsScenario } from './scenarioBar';
+import { SCENARIOS_FULL, tryAsScenario } from './scenarioBar';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const msg = (t: string) => { byId('trackMsg').textContent = t; };
@@ -109,7 +109,9 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
     const p = S.track.plans.find(x => x.id === id);
     if (!p) return false;
     // the scenario bar re-runs the page and puts the focus on the new scenario: nothing more to do here
-    tryAsScenario(p.name, inputsFrom({ ...p.inputs, startDate: S.inp.startDate }));
+    const r = tryAsScenario(p.name, inputsFrom({ ...p.inputs, startDate: S.inp.startDate }));
+    if (r === 'same') msg(`"${p.name}" makes the same choices as your baseline: nothing to try.`);
+    if (r === 'full') msg(SCENARIOS_FULL);
     return false;
   }
   if (act.dataset.tr === 'loadplan') {
@@ -157,7 +159,7 @@ export function renderTrack(chart: ECharts, v: View): void {
   };
   const plans = PL.map(p => `<li><b>${esc(p.name)}</b>, saved ${fmtDate(p.savedOn)}: ${v.money(p.nw[0])} then → ${v.money(endValue(p))} projected at ${p.inputs.endAge} (${v.basisLabel}).
     <button type="button" class="btn small" data-tr="tryplan" data-id="${esc(p.id)}" aria-label="Try ${esc(p.name)} as a scenario">Try as a scenario</button>
-    <button type="button" class="btn small" data-tr="loadplan" data-id="${esc(p.id)}" aria-label="Load the inputs of ${esc(p.name)} into the baseline">Load its inputs</button>
+    <button type="button" class="btn small" data-tr="loadplan" data-id="${esc(p.id)}" aria-label="Make ${esc(p.name)} my baseline">Make it my baseline</button>
     <button type="button" class="btn small" data-tr="delplan" data-id="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">Delete</button></li>`).join('');
   const tv = trackVerdict(S.track);
   const onPlan = tv !== null && !/[1-9]/.test(v.money(Math.abs(tv.diff)));
@@ -166,7 +168,7 @@ export function renderTrack(chart: ECharts, v: View): void {
   byId('trackTable').innerHTML = verdict + (empty
     ? '<p class="note">Nothing recorded yet. Every month or two, update the balances in the form and press "Update my balances"; save the plan you follow so you can see later how reality compares.</p>'
     : `${CK.length ? `${PL.length > 1 ? `<label class="cmpsel">Compare with <select id="trCmp">${PL.map(p => `<option value="${esc(p.id)}"${p === cmp ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}<div class="scroll"><table><thead><tr><th>Check-in</th><th>Net worth</th>${cmp ? `<th>${PL.length > 1 ? 'Projected' : `"${esc(cmp.name)}" projected`}</th><th>Difference</th>` : ''}<th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
-       ${PL.length ? `<p class="note">Saved plans (${PL.length} of ${MAX_PLANS}):</p><ul class="check">${plans}</ul>` : ''}`);
+       ${PL.length ? `<p class="note">Saved plans (${PL.length} of ${MAX_PLANS}). Try as a scenario keeps your plan and compares its choices with today's balances; Make it my baseline replaces your plan with it, balances as they were then (Undo brings yours back).</p><ul class="check">${plans}</ul>` : ''}`);
   if (empty) return;
 
   // chart: time axis from the earliest record to 3 years after today (or the last check-in)

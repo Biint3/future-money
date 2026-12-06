@@ -6,7 +6,7 @@ import { byId } from './inputs';
 import { S, activeName, planNameOf, inScenario, pushHistory, reapply, save, switchPlan } from './state';
 import {
   BASE, BASE_NAME, MAX_SCENARIOS, NAME_MAX, addScenario, changeCount, copyName, deleteScenario, findScenario,
-  marketChanges, renameScenario, revertChild, revertInput, revertItem, scenarioFromPlan, starters, type Changes,
+  marketChanges, renameScenario, revertChild, revertInput, revertItem, scenarioFromPlan, shortName, starters, type Changes,
 } from './scenarios';
 import type { Inputs } from '../engine';
 import { changeLines, type Revert } from './scenarioText';
@@ -48,7 +48,7 @@ function chip(id: string): string {
 /** Ready-made what-ifs not made yet, as buttons (`data-st`: their index in starters()). */
 function starterButtons(lead: string, line = false): string {
   const names = new Set(S.scen.list.map(s => s.name));
-  const b = starters(S.base).map((x, i) => (names.has(x.name) ? '' : `<button type="button" class="btn small sbst" data-st="${i}" title="${esc(x.what)}">${esc(x.name)}<span class="sr">: ${esc(x.what)}</span></button>`)).join('');
+  const b = starters(S.base).map((x, i) => (names.has(x.name) ? '' : `<button type="button" class="btn small sbst" data-st="${i}" title="${esc(x.what)}">${esc(x.name)}${x.market ? '<span class="sbw" aria-hidden="true">⚠</span>' : ''}<span class="sr">, ${esc(x.what)}</span></button>`)).join('');
   return b ? `<div class="sbstart${line ? ' line' : ''}" role="group" aria-labelledby="sbStartLab"><span class="note" id="sbStartLab">${lead}</span>${b}</div>` : '';
 }
 
@@ -65,8 +65,9 @@ export function renderScenarioBar(): void {
     row.innerHTML = mode === 'rename' && act
       ? `<span class="sblab">Rename "${esc(activeName())}"</span>${nameForm(`New name for ${esc(activeName())}`, activeName(), 'Save')}`
       : `<span class="sblab" id="sbLab">Plan</span><div class="sbchips" role="radiogroup" aria-label="Plan shown and edited">${ids.map(chip).join('')}</div>`
-        + `<label class="sbsel"><span class="sr">Plan</span><select id="sbSelect">${ids.map(id => `<option value="${esc(id)}"${id === S.scen.active ? ' selected' : ''}>${esc(id === BASE ? BASE_NAME : findScenario(S.scen, id)!.name)}</option>`).join('')}</select></label>`
-        + `${add}${more}`;
+        + `<label class="sbsel"><span class="sr">Plan</span><select id="sbSelect">${ids.map(id => { const s = findScenario(S.scen, id); return `<option value="${esc(id)}"${id === S.scen.active ? ' selected' : ''}>${esc(s ? s.name : BASE_NAME)}${s && marketChanges(S.base, s).length ? ' ⚠ (changes market assumptions)' : ''}</option>`; }).join('')}</select></label>`
+        // the actions menu waits while a new scenario is being named
+        + `${add}${mode === 'new' ? '' : more}`;
   }
   if (mode !== 'idle') { const i = byId<HTMLInputElement>('sbName'); i?.focus(); i?.select(); }
   renderStrip();
@@ -110,13 +111,13 @@ function measure(): void {
 const FULL = `You have ${MAX_SCENARIOS} scenarios, the most kept. Delete one to add another.`;
 
 /** `changes`: a ready-made one's; `told`: the message, else the one for a new or duplicated scenario. */
-function create(name: string, from = BASE, dup = false, changes?: Changes, told?: () => string): void {
+function create(name: string, from = BASE, dup = false, changes?: Changes, told?: () => string, undo = false): void {
   const fresh = addScenario(S.scen, freeId('s', S.scen.list.map(s => s.id)), name, from, changes);
   if (!fresh) { say(FULL); return; }
   pushHistory(dup ? `duplicating "${planNameOf(from)}"` : 'adding a scenario', false);
   S.scen = fresh; reapply(); save();
   mode = 'idle'; menuOpen = false;
-  say(told ? told() : dup ? `Duplicated as "${activeName()}"; you are editing the copy.` : `Created "${activeName()}". Edits now change this scenario only.`);
+  say(told ? told() : dup ? `Duplicated as "${activeName()}"; you are editing the copy.` : `Created "${activeName()}". Edits now change this scenario only.`, undo);
   changed();
   focusChip();
 }
@@ -124,24 +125,31 @@ function create(name: string, from = BASE, dup = false, changes?: Changes, told?
 /** A ready-made what-if (index in starters()) as a new scenario. */
 function startWith(i: number): void {
   const x = starters(S.base)[i];
-  if (x) create(x.name, BASE, false, x.changes, () => `Created "${activeName()}": ${x.what}. Edit it like any scenario; the baseline is unchanged.`);
+  if (x) create(x.name, BASE, false, x.changes, () => `Created "${activeName()}": ${x.what}. Edit it like any scenario; the baseline is unchanged.`, true);
 }
 
 /**
  * A saved plan as a new scenario, shown: what its inputs change from today's baseline. Its balances and
- * dates are not used: today's are the baseline's.
+ * dates are not used: today's are the baseline's. Nothing is made when it has no changes ('same') or
+ * the most scenarios are kept ('full'); the caller says so where the user is.
  */
-export function tryAsScenario(name: string, inputs: Inputs): void {
-  const fresh = scenarioFromPlan(S.scen, S.base, freeId('s', S.scen.list.map(s => s.id)), name, inputs);
-  if (!fresh) { say(FULL); return; }
+export function tryAsScenario(name: string, inputs: Inputs): 'done' | 'same' | 'full' {
+  if (S.scen.list.length >= MAX_SCENARIOS) return 'full';
+  const fresh = scenarioFromPlan(S.scen, S.base, freeId('s', S.scen.list.map(s => s.id)), shortName(name), inputs);
+  if (!fresh) return 'full';
+  if (!changeCount(S.base, findScenario(fresh, fresh.active)!)) return 'same';
   pushHistory(`trying "${name}" as a scenario`, false);
   S.scen = fresh; reapply(); save();
   mode = 'idle'; menuOpen = false;
   const n = changeCount(S.base, findScenario(S.scen, S.scen.active)!);
-  say(`"${activeName()}" is now a scenario with the saved plan's choices: ${n ? changesText(n) : 'no changes'} from the baseline. Today's balances and dates stay the baseline's.`, true);
+  say(`Trying "${activeName()}": ${changesText(n)} from your baseline.`, true);
   changed();
+  // the results are at the top of the page: the headline and its comparison with the baseline
+  window.scrollTo({ top: 0 });
   focusChip();
+  return 'done';
 }
+export { FULL as SCENARIOS_FULL };
 
 /** Focus on the plan control that is showing: the active chip, or the select on narrow screens. */
 const focusChip = () => [document.querySelector<HTMLElement>('#sbRow .sbchip[aria-checked=true]'), byId('sbSelect'), byId('sbNew')].find(e => e && e.offsetParent !== null)?.focus();

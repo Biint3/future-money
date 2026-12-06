@@ -7,7 +7,7 @@
 // owned today, children already born) always comes from the baseline: one today, many futures.
 // Pure: no DOM, unit-tested.
 import { DEFAULTS, ageOn, dayOf, type CareerStep, type Home, type Inputs } from '../engine';
-import { freeId, sanitizeCareerStep, sanitizeHome, sanitizeInputs } from './schema';
+import { FIELD_BY_KEY, freeId, sanitizeCareerStep, sanitizeHome, sanitizeInputs } from './schema';
 
 /** The id that names the baseline in `active` and `compare`. */
 export const BASE = 'base';
@@ -310,24 +310,41 @@ export function scenarioFromPlan(st: ScenarioState, base: Inputs, id: string, na
   return addScenario(st, id, name, BASE, diffInputs(base, { ...inputs, homes: match(inputs.homes, base.homes), career: match(inputs.career, base.career) }));
 }
 
-/** A ready-made what-if offered in the scenario bar: its name, what it changes in words, and its changes. */
-export interface Starter { name: string; what: string; changes: Changes }
+/** A name cut to NAME_MAX at a word boundary, with "…" when cut. */
+export function shortName(t: string): string {
+  const s = t.replace(/\s+/g, ' ').trim();
+  if (s.length <= NAME_MAX) return s;
+  const cut = s.slice(0, NAME_MAX - 1), sp = cut.lastIndexOf(' ');
+  return (sp > NAME_MAX / 2 ? cut.slice(0, sp) : cut).replace(/[\s,.;:]+$/, '') + '…';
+}
+
+/**
+ * A ready-made what-if offered in the scenario bar: its name, what it changes in words (read out and
+ * in the message once made), whether it changes a market assumption, and its changes.
+ */
+export interface Starter { name: string; what: string; market: boolean; changes: Changes }
+
+const pctText = (x: number) => `${+(x * 100).toFixed(2)}%`.replace('.', ',');
 
 /**
  * Ready-made what-ifs for the baseline: retiring 3 years earlier (when that is still ahead), spending
  * 10% less (living and yearly costs, to the nearest 100 kr), leaving out the first home not bought yet,
- * and stock and pension returns 1 percentage point lower (a market assumption).
+ * and stock and pension returns 1 percentage point lower (a market assumption; not offered below the
+ * inputs' minimum). Names carry the values the scenario keeps, since they stay when the baseline changes.
  */
 export function starters(base: Inputs): Starter[] {
   const out: Starter[] = [];
-  const age = ageOn(dayOf(base.birthDate), dayOf(base.startDate));
-  if (base.retireAge - 3 > age) out.push({ name: 'Retire 3 years earlier', what: `retirement age ${base.retireAge} → ${base.retireAge - 3}`, changes: { retireAge: base.retireAge - 3 } });
+  const age = ageOn(dayOf(base.birthDate), dayOf(base.startDate)), r = base.retireAge - 3;
+  if (r > age) out.push({ name: `Retire at ${r}`, what: `retirement age from ${base.retireAge} to ${r}`, market: false, changes: { retireAge: r } });
   const less = (x: number) => Math.round(x * 0.9 / 100) * 100;
-  if (base.living > 0 || base.yearly > 0) out.push({ name: 'Spend 10% less', what: 'living and yearly costs 10% lower', changes: { living: less(base.living), yearly: less(base.yearly) } });
+  if (base.living > 0 || base.yearly > 0) out.push({ name: 'Spend 10% less', what: 'living and yearly costs 10% lower', market: false, changes: { living: less(base.living), yearly: less(base.yearly) } });
   const h = base.homes.find(x => !x.ownedNow && x.buyDate > base.startDate);
-  if (h?.id) out.push({ name: `Without ${h.name}`.slice(0, NAME_MAX), what: `${h.name} not bought`, changes: { homes: { remove: [h.id] } } });
-  const pt = (x: number) => +(x - 0.01).toFixed(4);
-  out.push({ name: 'Returns 1 point lower', what: 'stock and pension returns 1 percentage point lower each year', changes: { eqReturn: pt(base.eqReturn), penReturn: pt(base.penReturn) } });
+  if (h?.id) out.push({ name: shortName(`Without ${h.name}`), what: `${h.name} not bought`, market: false, changes: { homes: { remove: [h.id] } } });
+  const pt = (x: number) => +(x - 0.01).toFixed(4), eq = pt(base.eqReturn), pen = pt(base.penReturn);
+  const min = (k: string) => (FIELD_BY_KEY.get(k) as { min?: number } | undefined)?.min ?? -Infinity;
+  if (eq >= min('eqReturn') && pen >= min('penReturn')) {
+    out.push({ name: `Returns ${pctText(eq)} and ${pctText(pen)}`, what: `stock and pension returns 1 percentage point lower each year, a market assumption`, market: true, changes: { eqReturn: eq, penReturn: pen } });
+  }
   return out;
 }
 

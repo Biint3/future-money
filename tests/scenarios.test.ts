@@ -4,7 +4,7 @@ import { sanitizeSaved } from '../src/ui/state';
 import {
   BASE, MAX_COMPARE, MAX_SCENARIOS, NAME_MAX, activeInputs, addScenario, applyScenario, changedKeys, commitEdit, copyName,
   changeCount, childChanges, deleteScenario, diffInputs, emptyScenarios, itemChanges, marketChanges, removedItems, renameScenario,
-  promoteScenario, revertChild, revertInput, revertItem, sanitizeScenarios, scenarioFromPlan, setActive, shownPlans, starters, toggleCompare, uniqueName,
+  promoteScenario, revertChild, revertInput, revertItem, sanitizeScenarios, scenarioFromPlan, setActive, shortName, shownPlans, starters, toggleCompare, uniqueName,
   type Changes, type ScenarioState,
 } from '../src/ui/scenarios';
 
@@ -312,7 +312,8 @@ describe('starter scenarios', () => {
   it('retire earlier, spend less, without the planned home, lower returns', () => {
     const B = { ...base(), birthDate: '1990-03-01', yearly: 40_000, eqReturn: 0.07, penReturn: 0.055 };
     const S = starters(B);
-    expect(S.map(x => x.name)).toEqual(['Retire 3 years earlier', 'Spend 10% less', 'Without House', 'Returns 1 point lower']);
+    expect(S.map(x => x.name)).toEqual(['Retire at 62', 'Spend 10% less', 'Without House', 'Returns 6% and 4,5%']);
+    expect(S.map(x => x.market)).toEqual([false, false, false, true]);
     expect(S[0].changes).toEqual({ retireAge: 62 });
     // 20.000 × 0,9 = 18.000; 40.000 × 0,9 = 36.000
     expect(S[1].changes).toEqual({ living: 18_000, yearly: 36_000 });
@@ -325,8 +326,15 @@ describe('starter scenarios', () => {
     // aged 36 on 06.12.2026: retiring at 38 − 3 = 35 is already past
     const B = { ...base(), birthDate: '1990-03-01', retireAge: 38, living: 7_777, yearly: 0, homes: [owned('h1', 'Flat', 3_000_000, 2_000_000)] };
     const S = starters(B);
-    expect(S.map(x => x.name)).toEqual(['Spend 10% less', 'Returns 1 point lower']);
+    expect(S.map(x => x.name)).toEqual(['Spend 10% less', 'Returns 6% and 4,5%']);
     // 7.777 × 0,9 = 6.999,3 → 7.000
     expect(S[0].changes).toEqual({ living: 7_000, yearly: 0 });
+  });
+  it('no lower returns below the inputs\' minimum (−10%); long home names cut at a word', () => {
+    const B = { ...base(), eqReturn: -0.095, homes: [later('h2', 'Apartment on Nørrebrogade 12, Copenhagen N', 1)] };
+    const S = starters(B);
+    expect(S.some(x => x.market)).toBe(false);
+    expect(S.find(x => x.name.startsWith('Without'))!.name).toBe('Without Apartment on Nørrebrogade 12…');
+    expect(shortName('Short')).toBe('Short');
   });
 });
