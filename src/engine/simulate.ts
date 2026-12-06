@@ -506,7 +506,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         const investPlan = employed ? investR : 0;
         if (investPlan > 0) { const amt = Math.min(investPlan / 12 * fm, Math.max(0, cash - buffer)); cash -= amt; putInvest(amt); }
         if (cash < 0) cash += takeInvest(-cash);
-        else if (I.sweep && employed && cash > buffer * 1.5) { const amt = cash - buffer; cash -= amt; putInvest(amt); }
+        // cash above the buffer is invested in every year, retired too (pension payouts above spending)
+        else if (I.sweep && cash > buffer * 1.5) { const amt = cash - buffer; cash -= amt; putInvest(amt); }
         if (cash < -1 && depot + ask < 1) {
           if (ranOut === null) ranOut = age;
           // before retirement it is a cash gap that income may close; after, the money has run out
