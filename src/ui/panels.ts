@@ -72,15 +72,14 @@ const OTHER_RULES: [string, [string, string][], string][] = [
 
 /** Model check and rules: static per page load. */
 export function renderStaticPanels(): void {
-  byId('panelC').innerHTML = `<p>The engine was checked against the original spreadsheet (Money_check_v4, sheet <i>Future calculation</i>): a replica of the sheet's own logic reproduced its totals to within 0,001% at every checked age. Differences in this projection therefore come from the corrected rules below, not from arithmetic. The check runs as a test in <code>tests/replica.test.ts</code>.</p>
+  byId('panelC').innerHTML = `<p>Every rule in the engine is checked by automated tests, most against amounts worked out by hand from the rule's own definition, and they run before every release. What the model covers:</p>
   <ul class="check">
-   <li>Home purchase is now in the cash flow and in net worth (the old Asset block was disconnected).</li>
-   <li>Starting balances are inputs, not hard-coded cells.</li>
+   <li>Homes are bought and sold in the cash flow and count in net worth, as value less mortgage and bank loan.</li>
    <li>Pension contributions are a share of each year's salary, paid before income tax with 8% AM-bidrag (labour market contribution), and returns pay 15,3% PAL-skat (pension return tax).</li>
    <li>A partner's salary, pension and state pension are taxed on their own, by the rules of the country you live in; capital income and rent count as yours. Married: the aktieindkomst threshold is shared (2 × 79.400 kr) and each of you can have an ASK.</li>
    <li>Børne- og ungeydelse (child benefit), tax-free, per child: 5.370 kr a quarter at 0–2, 4.248 kr at 3–6, 3.342 kr at 7–14 and 1.114 kr a month at 15–17; cut by 2% of income above 961.100 kr. Half if you share it with the other parent.</li>
    <li>Ratepension (instalment pension) is deductible up to 68.700 kr a year; contributions above that go to a livrente (life annuity), paid until the plan ends. Choose "For life" to pay the whole pension as a livrente. Aldersopsparing (age savings) takes up to 9.900 kr a year of your own contribution (64.200 kr in the last 7 years before folkepension): no deduction, and paid out tax-free over the payout period while you live in Denmark. Living abroad, that country taxes them; Denmark taxes a ratepension, livrente and folkepension at source, and Spain (no treaty since 2009) credits that tax. Other treaties are not modelled: check with a tax adviser.</li>
-   <li>Income tax uses the 2026 brackets instead of a flat 37%.</li>
+   <li>Income tax uses each country's brackets (Denmark's 2026 rates), not a flat rate.</li>
    <li>Retirement is modelled: salary stops, spending changes, pensions pay out, investments are drawn down.</li>
    <li>Results can be shown in today's money.</li>
   </ul>`;
