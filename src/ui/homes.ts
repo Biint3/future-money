@@ -1,7 +1,7 @@
 // Home cards in the Housing group: one card per home, the main choices always visible, the
 // details (loans, running costs, buying & selling costs) folded behind a one-line summary.
 import { dayOf, getTaxSystem, type Home, type Inputs, type RunResult } from '../engine';
-import { esc, fmtDate, fmtDecimal, fmtMoney, fmtMoneyExact, type View } from './format';
+import { esc, fmtDate, fmtDecimal, fmtMoney, fmtMoneyExact, unitRate, unitSymbol, type View } from './format';
 import { HOME_FIELD_BY_KEY, HOME_PRESETS, HOME_SECTIONS, homeKey, newHome, shown, type HomeSection } from './schema';
 import { S, newItemId, pushHistory, save } from './state';
 import { byId, commit, fieldHtml, fillControl, readControl, setError } from './inputs';
@@ -36,8 +36,13 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
   }
   if (id === 'running') {
     const pt = T.propertyTax(h.price, h.price * h.landShare, h.grundPromille, 1, h.use);
-    const monthly = h.ownerCosts + h.utilities + (h.price * h.maintenance + pt.evs + pt.grund) / 12;
-    return `≈ ${fmtMoneyExact(monthly, S.cur, S.inp.eurDkk)} a month incl. property taxes, at today's prices; loan interest and bidrag come on top (under Loans)`;
+    const maint = h.price * h.maintenance / 12, monthly = h.ownerCosts + h.utilities + maint + (pt.evs + pt.grund) / 12;
+    // to the euro or krone, so the parts match the fields and add up to the total
+    const m = (x: number) => `${Math.round(x / unitRate(S.cur, S.inp.eurDkk)).toLocaleString('da-DK')} ${unitSymbol(S.cur)}`;
+    const dk = h.country === 'dk';
+    const parts: [string, number][] = [[dk ? 'fællesudgifter + insurance' : 'charges + insurance', h.ownerCosts], ['utilities', h.utilities], ['maintenance', maint],
+      ...(dk ? [['ejendomsværdiskat', pt.evs / 12], ['grundskyld', pt.grund / 12]] as [string, number][] : [['property tax', (pt.evs + pt.grund) / 12]] as [string, number][])];
+    return `≈ ${m(monthly)} a month at today's prices: ${parts.filter(([, x]) => x > 0.5).map(([n, x]) => `${n} ${m(x)}`).join(', ')}. Loan interest and bidrag come on top (under Loans).`;
   }
   if (id === 'costs') {
     const parts: string[] = [];
