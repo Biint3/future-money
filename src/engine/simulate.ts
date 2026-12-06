@@ -539,12 +539,13 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       else { tax53 = R.pensionReturnTax(net); pS -= tax53; }
     }
     const pNet = (pen - y0.pen - penDepT + penPayT) - ret53 - palLoss; palLoss = Math.max(0, -pNet);
-    const palTax = R.pensionReturnTax(pNet);
+    // PAL-skat is collected by the pension company, so it follows the scheme's country (today's), not where you live
+    const palTax = T.pensionReturnTax(pNet);
     const ord = pen - (pS + tax53);
     if (ord > 0) { const keep = Math.max(0, 1 - palTax / ord); pL *= keep; pA *= keep; }
     pen -= palTax + tax53;
     const pNet2 = (pen2 - y0p - pDepT + pPayT) - palLoss2; palLoss2 = Math.max(0, -pNet2);
-    const palTax2 = P ? R.pensionReturnTax(pNet2) : 0;
+    const palTax2 = P ? T.pensionReturnTax(pNet2) : 0;
     pen2 = Math.max(0, pen2 - palTax2);
     const nki = cashInterest - interestPaid + nki53; // recurring part; a sale gain is one-off
     // A short first year is taxed as if its income ran all year, then cut to the months covered
