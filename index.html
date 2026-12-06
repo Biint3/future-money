@@ -52,7 +52,8 @@ h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
 .wrap{max-width:1320px;margin:0 auto;padding-inline:max(16px,3vw)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 dialog#sheetDlg{max-width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}
-dialog#sheetDlg::backdrop,dialog#kontoroDlg::backdrop{background:rgb(0 0 0/.45)}
+dialog#sheetDlg::backdrop,dialog#kontoroDlg::backdrop,dialog#promoteDlg::backdrop{background:rgb(0 0 0/.45)}
+dialog#promoteDlg{max-width:min(560px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}#promoteDlg h2{margin:0 0 8px;font-size:20px}#promoteDlg p{margin:0 0 8px}#promoteDlg .btn.primary{background:var(--ink);color:var(--bg)}.promlist{margin:0 0 10px;padding-left:20px;font-size:14px;max-height:40vh;overflow:auto}.promlist li{margin:2px 0}
 dialog#kontoroDlg{max-width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}
 #kontoroDlg h2{margin:0 0 6px;font-size:20px}.ksumh{font-size:16px;margin:14px 0 4px}
 .ktab{border-collapse:collapse;width:100%;font-size:15px}.ktab th,.ktab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
@@ -271,6 +272,15 @@ html{scroll-padding-top:calc(var(--sbh,0px) + var(--minih,0px) + 8px)}
     <p id="kontoroPastBox" hidden><label class="cmpck"><input type="checkbox" id="kontoroPast" checked> Also record its balances of <span id="kontoroPastN"></span> as check-ins (Plan vs. reality)</label></p>
     <p class="note">These replace Cash, ASK, Investment account and Pension in the form, shared by every scenario, and are recorded as today's check-in. A check-in already on one of these dates is replaced. Undo brings yours back.</p>
     <div class="btns"><button class="btn primary" value="apply">Update my balances</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="promoteDlg" aria-labelledby="promoteTitle" aria-describedby="promoteWhat">
+  <form method="dialog">
+    <h2 id="promoteTitle"></h2>
+    <p id="promoteWhat"></p>
+    <ul class="promlist" id="promoteList"></ul>
+    <p class="note" id="promoteAfter"></p>
+    <div class="btns"><button class="btn primary" value="apply" id="promoteOk"></button><button class="btn" value="cancel" id="promoteCancel" autofocus>Cancel</button></div>
   </form>
 </dialog>
 <dialog id="sheetDlg" aria-labelledby="sheetTitle">
