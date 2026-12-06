@@ -52,21 +52,37 @@ Same source, two builds: the GitHub Pages site as the public face, the artifact 
 
 ### (d) Hosting on kontoro.app
 
-The app is one static file (`npm run build:single` → `dist/index.html`, about 1,5 MB, 0,55 MB gzipped) with no server
-part and no request to any other site, so any host can serve it. kontoro.app could not be reached from the build
-environment, so which of these fits depends on how that site is hosted:
+**How kontoro.app is hosted** (read from the Kontoro repository, `biint3/finance-app`, on 2026-12-06): one Cloudflare
+Worker, `finance-app` (`worker/wrangler.jsonc`), on the custom domain `kontoro.app`, so the domain's DNS is on
+Cloudflare. It serves the Expo web export from `dist/` as static assets with the Worker running first for every
+request: `/api/*` is the app's server (Durable Objects per user, KV backups, crons), the public pages are written
+under `dist/about/` by `web/landing/build.js` and mapped by the Worker to `/`, `/es/`, `/signin/`, the split-expenses
+calculator and so on (`/` is the landing page without a session and the app with one), and any other address falls
+back to the app (`not_found_handling: single-page-application`). `dist/_headers` (written by `web/build-sw.js`) sets a
+strict content policy: scripts only from the app and its own inline scripts by hash; the public pages get their own.
+A service worker (`web/sw.js`) answers every page opened on the origin, falling back to the kept app when the network
+is slow. Deploys are by hand: `npm run deploy` (a guard that the checkout has `origin/master`, the web build, then
+`wrangler deploy`); GitHub CI only checks.
 
-- **A subdomain, e.g. `money.kontoro.app`** (recommended: its own origin, so its browser storage is separate from the
-  rest of the site). Run the *Deploy* workflow (`.github/workflows/pages.yml`) with the domain as its input, set
-  Settings → Pages → Source to "GitHub Actions" and add a DNS record `money CNAME biint3.github.io`. HTTPS is issued
-  by GitHub. The same works on Netlify, Cloudflare Pages or Vercel by pointing them at the repository with the build
-  command `npm run build:single` and output folder `dist`.
-- **A path, e.g. `kontoro.app/money/`**: copy `dist/index.html` into that folder of the site (it uses only relative
-  paths), by hand or from the site's own deploy. Inputs are kept in `localStorage`, which is shared by the whole
-  origin: keys start with `nw-proj`, so they don't clash with other pages, but any script on kontoro.app could read
-  them.
-- Either way: serve it over HTTPS, and consider the headers `Content-Security-Policy: default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'`
-  (the page needs inline scripts and styles, a data: font and a blob: worker) and `Referrer-Policy: no-referrer`.
+**Recommended: its own subdomain, `plan.kontoro.app`, as a second Worker** (this repository's `wrangler.jsonc`):
+- Nothing in Kontoro changes, and Kontoro's content policy, service worker, "unknown address → app" rule and
+  `localStorage` can't touch the planner (and the other way round): a subdomain is another origin.
+- Same tools as Kontoro: `npx wrangler login` once (the account that holds kontoro.app), then `npm run deploy`
+  (tests, build, `wrangler deploy`). Cloudflare makes the DNS record and the certificate on the first deploy.
+- The build writes `dist/_headers` (`scripts/headers.mjs`): a strict content policy (the page's inline scripts by
+  hash, the Monte Carlo worker as `blob:`, the font as `data:`, no connections out), no framing, no referrer.
+  Checked in Chromium with those headers: no violations, the simulations run, the font loads.
+- To use another name, change the `routes` pattern in `wrangler.jsonc`. Link to it from Kontoro's landing page.
+- The GitHub Pages workflow (`.github/workflows/pages.yml`) stays as a fallback; not needed with Cloudflare.
+
+**Alternative: a page of kontoro.app itself, e.g. `kontoro.app/net-worth-planner/`**, like the split-expenses
+calculator (same domain for search). It needs changes in the Kontoro repository, under its rules: copy the built file
+into `dist/` after `expo export` (which empties it) in `web:build`; a `_headers` block for that path with this page's
+policy (Kontoro's own `/*` policy blocks its inline scripts and `blob:` worker); leave that path out of the service
+worker's page answers (else a slow network shows the Kontoro app) and of `build-sw.js`'s offline list; map the
+address in the Worker if it should be indexed (other HTML gets `noindex`). Kontoro's `CLAUDE.md` also asks for every
+text in English and Spanish and its own look (`docs/DESIGN.md`), so the page would need a Spanish version and
+Kontoro's styling. Its `localStorage` would be shared with the app (the `nw-proj-*` keys don't clash).
 
 Outside Claude the "private copy in your Claude account" is off; inputs stay in the browser, and Export/Import
 moves them between devices.
@@ -133,7 +149,7 @@ Proposed guards (any one closes the hole, the first two together are best):
 4. ✅ Footer and tooltip. **Privacy note** and reword the off-Claude save tooltip (S).
 5. ✅ Overpass variable (Latin) bundled. **Self-host the font** (or system fonts) so no third-party request remains (S).
 6. Notices ✅ (`THIRD_PARTY_NOTICES.md`, linked from the footer). **LICENSE** still open: the owner's choice (MIT for the widest reuse, or AGPL-3.0 so hosted copies must share their changes) (S).
-7. ✅ `.github/workflows/pages.yml`, run by hand. **Pages deployment workflow** with tests, typecheck, build, public check; optional custom domain (S–M).
+7. ✅ Cloudflare: `wrangler.jsonc` + `npm run deploy` for `plan.kontoro.app`, headers from `scripts/headers.mjs`; GitHub Pages workflow as a fallback. **Pages deployment workflow** with tests, typecheck, build, public check; optional custom domain (S–M).
 8. ✅ **Global error message** with a report link; footer with GitHub Issues link and version/date (S).
 9. Banner ✅ (from 1 January 2027 the footer says the 2027 amounts are not in yet); the 2027 rates file waits for what is enacted. **Rates for 2027** or an explicit "2026 rules, indexed" banner from 1 January 2027 (M; depends on what is enacted).
 10. If also sharing the artifact: drop the `email`/`profile` scopes, run the two-account and signed-out tests above, then share (S, plus waiting on results).

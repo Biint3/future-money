@@ -1,0 +1,37 @@
+// After a build: writes dist/_headers, the security headers a static host that reads that file serves with the
+// page (Cloudflare Workers / Pages, Netlify). The content policy allows only this page's own inline scripts, by
+// their hash (worked out here, so an edit can't silently break the page), the Monte Carlo worker (a blob: URL,
+// src/ui/mc.ts) and the bundled font (data:). The page sends nothing anywhere: no connections out.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+const PAGE = 'dist/index.html';
+if (!existsSync(PAGE)) { console.error('headers: no dist/index.html; build first'); process.exit(1); }
+const page = readFileSync(PAGE, 'utf8');
+const inline = [...page.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+// browsers hash the script as parsed: line ends are \n
+const hashes = inline.map(code => `'sha256-${createHash('sha256').update(code.replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`);
+const csp = [
+  "default-src 'none'",
+  `script-src ${hashes.join(' ')}`,
+  "worker-src blob:",
+  "style-src 'unsafe-inline'",
+  "font-src data:",
+  "img-src 'self' data: blob:",
+  "connect-src 'self' data: blob:",
+  "manifest-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+writeFileSync('dist/_headers', [
+  '/*',
+  `  Content-Security-Policy: ${csp}`,
+  '  X-Content-Type-Options: nosniff',
+  '  X-Frame-Options: DENY',
+  '  Referrer-Policy: no-referrer',
+  '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  '  Cache-Control: no-cache',
+  '',
+].join('\n'));
+console.log(`headers: dist/_headers written, ${inline.length} inline script(s) allowed by hash`);

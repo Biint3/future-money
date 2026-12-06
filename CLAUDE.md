@@ -6,7 +6,8 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
 - `npm run dev`: local dev server
 - `npm test`: Vitest (engine + spreadsheet replica). Must pass before every commit.
 - `npm run typecheck`
-- `npm run build:single`: one self-contained `dist/index.html`, used to publish the app as a claude.ai artifact
+- `npm run build:single`: one self-contained `dist/index.html`, used to publish the app as a claude.ai artifact, plus `dist/_headers` (security headers for a static host, `scripts/headers.mjs`)
+- `npm run deploy`: tests, build, `wrangler deploy` to plan.kontoro.app (Cloudflare, `wrangler.jsonc`; by hand, after `npx wrangler login`). Hosting notes: `docs/PUBLIC.md` §1 (d)
 
 ## Layout
 - `src/engine/`: pure TypeScript, no DOM. Everything numeric lives here and is unit-tested.
