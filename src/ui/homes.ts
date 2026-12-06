@@ -5,7 +5,7 @@ import { esc, fmtDate, fmtDecimal, fmtMoney, fmtMoneyExact, type View } from './
 import { HOME_FIELD_BY_KEY, HOME_PRESETS, HOME_SECTIONS, homeKey, newHome, shown, type HomeSection } from './schema';
 import { S, newItemId, pushHistory, save } from './state';
 import { byId, commit, fieldHtml, fillControl, readControl, setError } from './inputs';
-import { homeResult } from './homeResult';
+import { INVEST_TAX, homeResult } from './homeResult';
 
 /** Sections the user has opened, as "<index>:<section id>", kept across re-renders. */
 const openSections = new Set<string>();
@@ -37,7 +37,7 @@ export function sectionSummary(id: HomeSection['id'], h: Home, I: Inputs): strin
   if (id === 'running') {
     const pt = T.propertyTax(h.price, h.price * h.landShare, h.grundPromille, 1, h.use);
     const monthly = h.ownerCosts + h.utilities + (h.price * h.maintenance + pt.evs + pt.grund) / 12;
-    return `≈ ${fmtMoneyExact(monthly, S.cur, S.inp.eurDkk)} a month incl. property taxes, at today's prices`;
+    return `≈ ${fmtMoneyExact(monthly, S.cur, S.inp.eurDkk)} a month incl. property taxes, at today's prices; loan interest and bidrag come on top (under Loans)`;
   }
   if (id === 'costs') {
     const parts: string[] = [];
@@ -234,9 +234,10 @@ function resultHtml(res: RunResult, i: number, v: View): string {
   lines.push(`<p>${R.fromToday ? `Owned from today to ${fmtDate(h.sellDate)}` : `Bought ${fmtDate(h.buyDate)}, sold ${fmtDate(h.sellDate)}`} (${span(R.months)}). You put in ${v.money(R.putIn)} (${R.fromToday ? 'your equity in it today' : 'the cash at purchase'} and every payment on it) and get ${v.money(R.gotBack)} back${R.rent > 0.5 ? ' from the sale and the rent' : ' from the sale'}. Price ${v.money(R.bought)} → ${v.money(R.sold)}.</p>`);
   lines.push(`<p class="hresh">Where it comes from:</p><ul class="hres">${rows.filter(([, x], k) => k === 0 || Math.abs(x) > 0.5).map(([n, x]) => `<li><span>${n}</span><span>${signed(v, x)}</span></li>`).join('')}<li class="tot"><span>Profit or loss</span><span>${signed(v, R.result)}</span></li></ul>`);
   if (R.rentInstead > 0.5) {
-    const d = R.result + R.rentInstead;
-    lines.push(big('Compared with renting', d));
-    lines.push(`<p>Renting for the same time at your rent under Housing would have cost about ${v.money(R.rentInstead)}, so buying comes out ${v.money(Math.abs(d))} ${d >= 0 ? 'better' : 'worse'}. Not counted: what the down payment could have earned invested.</p>`);
+    const d = R.vsRenting, plain = R.result + R.rentInstead;
+    lines.push(big('Compared with renting and investing', d));
+    lines.push(`<p>Renting instead at your rent under Housing (${v.money(R.rentInstead)} over the time), you would invest ${R.fromToday ? 'your equity in the home' : 'the cash put in at purchase'} and, each month, what owning costs above the rent, at ${pct(R.investReturn)} a year (your stock return less ${pct(INVEST_TAX, 0)} tax). On ${fmtDate(res.inputs.homes[i].sellDate)} that comes to ${v.money(R.renterHas)}, against ${v.money(R.gotBack - R.rent)} from the sale: buying comes out ${v.money(Math.abs(d))} ${d >= 0 ? 'better' : 'worse'}.</p>`);
+    lines.push(`<p class="note">Without the investing, just the rent: buying comes out ${v.money(Math.abs(plain))} ${plain >= 0 ? 'better' : 'worse'}.</p>`);
   }
   const notes = ['Repayments are part of what you put in but not a cost: the sale gets them back, as it repays less loan.'];
   if (R.taxableGain > 0.5) notes.push(`A gain of ${v.money(R.taxableGain)} is taxed as income in ${R.to}, not counted here.`);
