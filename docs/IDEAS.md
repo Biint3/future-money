@@ -87,6 +87,8 @@ source and written into `docs/RATES.md` when the idea is built.
 - **Linked scenarios** (L): a scenario built on another that keeps following it (design notes in `docs/ROADMAP.md`).
 - **Kontoro** (`docs/KONTORO.md`): Kontoro's export button, then a Connect popup on plan.kontoro.app, then spending as a
   suggested living cost.
+- **Accounts, next steps** (S each): sign in with Google, or with the Kontoro account (one sign-in for both: needs
+  an endpoint in the Kontoro repository); a weekly backup of the accounts' database (Kontoro keeps one in KV).
 - **Inputs in other languages** (L): Danish and Spanish labels, with the same terms glossed.
 
 ## Project

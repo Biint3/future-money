@@ -87,8 +87,34 @@ address in the Worker if it should be indexed (other HTML gets `noindex`). Konto
 text in English and Spanish and its own look (`docs/DESIGN.md`), so the page would need a Spanish version and
 Kontoro's styling. Its `localStorage` would be shared with the app (the `nw-proj-*` keys don't clash).
 
-Outside Claude the "private copy in your Claude account" is off; inputs stay in the browser, and Export/Import
-moves them between devices.
+Outside Claude the "private copy in your Claude account" is off. On plan.kontoro.app the site's own accounts take
+its place (section (e)); anywhere else inputs stay in the browser, and Export/Import moves them between devices.
+
+### (e) Accounts on plan.kontoro.app (sign up with an email code)
+
+Since 7 Dec 2026 the Worker also answers `/api/*` (`worker/`; `wrangler.jsonc` sends only those addresses to it,
+every other one is served from the files directly):
+- **Sign up or sign in** with a 6-digit code by email (10 minutes, 5 tries), no password. A new email makes an account
+  on its first code. The session is a random token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie (`__Host-plan`),
+  stored only as its SHA-256, for 180 days from its last use. Writes are refused unless the browser's `Origin` is the
+  site itself.
+- **What is kept**: one Durable Object, `PlanDB` (SQLite), holds each account's email, its sessions, a pending code's
+  hash, and the saved plan: the same `state` and `track` parts as the Claude account copy, as JSON, with the save
+  time that decides between copies (the newer wins; an older one from another device is refused and the page takes
+  the newer). Plus counters for the limits, kept a day. Nothing else: no names, no addresses, no analytics.
+- **Who can read it**: the person, signed in. The owner of the Cloudflare account can technically read the database
+  (it is not end-to-end encrypted); the in-app note says the account holds the email and the plan.
+- **Deleting**: *Delete my account* in the account dialog removes the email, sessions and plan at once.
+- **Email**: through Resend (`worker/mail.ts`), the same account and domain Kontoro uses, from
+  `Net worth planner <hello@kontoro.app>` (`MAIL_FROM` in `wrangler.jsonc`). Its key is the Worker secret
+  `RESEND_API_KEY`: set it once with `npx wrangler secret put RESEND_API_KEY`, or add a repository secret of that name
+  and the deploy stores it. **Without the key sign-up is off**: `/api/me` says `mail: false`, the page shows no
+  sign-up and saves in the browser as before. Resend's free plan sends 100 emails a day across both apps: this page
+  keeps to 40 codes a day (`LIMITS` in `worker/api.ts`; also 5 an hour to one email, 20 an hour from one address).
+- **Locally**: `npm run build:single`, then `npx wrangler dev` with `DEV_MAIL=1` in `.dev.vars` (gitignored): the
+  codes are written to the log instead of sent.
+- The offline copy's service worker never answers `/api/`. The Claude artifact, a file and the GitHub Pages copy have
+  no `/api/`: the page finds none (`account.ts probe`) and works as before.
 
 ## 2. Privacy and safety
 
