@@ -18,8 +18,10 @@
   // The accounts (worker/api.ts): sessions, codes and each account's saved plan
   "durable_objects": { "bindings": [{ "name": "PLAN_DB", "class_name": "PlanDB" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlanDB"] }],
-  // The sign-in codes go out through Resend (worker/mail.ts) from this address; its key is the RESEND_API_KEY secret
-  // (`npx wrangler secret put RESEND_API_KEY`, or the repository secret of the same name, deploy.yml). Without the
-  // key, sign-up stays off and the page saves in the browser only.
-  "vars": { "MAIL_FROM": "Net worth planner <hello@kontoro.app>" }
+  // The sign-in codes (worker/mail.ts), from MAIL_FROM. Cloudflare's own Email Service through the EMAIL binding when
+  // MAIL_VIA is "cloudflare" (set it once kontoro.app is onboarded in the dashboard, Email › Email Service; reaching any
+  // inbox needs Workers Paid); Resend with the RESEND_API_KEY secret, also the fallback. With neither, sign-up stays
+  // off and the page saves in the browser only. docs/PUBLIC.md §1 (e).
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": { "MAIL_FROM": "Net worth planner <hello@kontoro.app>", "MAIL_VIA": "" }
 }

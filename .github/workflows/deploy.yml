@@ -4,9 +4,10 @@
 #   CLOUDFLARE_API_TOKEN   an API token made from the "Edit Cloudflare Workers" template
 #   CLOUDFLARE_ACCOUNT_ID  the account's id (Cloudflare dashboard, Workers & Pages, on the right)
 # Without them the run says so and deploys nothing. docs/PUBLIC.md, "Hosting on kontoro.app".
-# Optional: RESEND_API_KEY, the key that sends the sign-in codes of the accounts (worker/mail.ts; the same Resend
-# account as Kontoro's). When it is set, each deploy also stores it as the Worker's secret; without it (and no secret
-# set by hand with `npx wrangler secret put RESEND_API_KEY`), sign-up stays off and the page saves in the browser.
+# Optional: RESEND_API_KEY, the key that sends the sign-in codes of the accounts through Resend (worker/mail.ts; the
+# same Resend account as Kontoro's; not needed once Cloudflare's Email Service sends them, MAIL_VIA in
+# wrangler.jsonc). When it is set, each deploy also stores it as the Worker's secret. With neither way to send,
+# sign-up stays off and the page saves in the browser.
 name: Deploy to Cloudflare
 on:
   push:
