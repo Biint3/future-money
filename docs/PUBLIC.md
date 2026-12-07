@@ -105,14 +105,23 @@ every other one is served from the files directly):
 - **Who can read it**: the person, signed in. The owner of the Cloudflare account can technically read the database
   (it is not end-to-end encrypted); the in-app note says the account holds the email and the plan.
 - **Deleting**: *Delete my account* in the account dialog removes the email, sessions and plan at once.
-- **Email**: through Resend (`worker/mail.ts`), the same account and domain Kontoro uses, from
-  `Net worth planner <hello@kontoro.app>` (`MAIL_FROM` in `wrangler.jsonc`). Its key is the Worker secret
-  `RESEND_API_KEY`: set it once with `npx wrangler secret put RESEND_API_KEY`, or add a repository secret of that name
-  and the deploy stores it. **Without the key sign-up is off**: `/api/me` says `mail: false`, the page shows no
-  sign-up and saves in the browser as before. Resend's free plan sends 100 emails a day across both apps: this page
-  keeps to 40 codes a day (`LIMITS` in `worker/api.ts`; also 5 an hour to one email, 20 an hour from one address).
+- **Email**, from `Net worth planner <hello@kontoro.app>` (`MAIL_FROM` in `wrangler.jsonc`), by either of two
+  ways (`worker/mail.ts`), tried in this order:
+  1. **Cloudflare Email Service**, through the `send_email` binding `EMAIL`, once `MAIL_VIA` is `"cloudflare"` in
+     `wrangler.jsonc` (empty until then). Before switching it on: onboard kontoro.app in the Cloudflare dashboard
+     (Email › Email Service; it adds the domain's sending DNS records), and be on the **Workers Paid** plan: on
+     Workers Free, Email Service only sends to the account's verified addresses, not to visitors' inboxes (per
+     Cloudflare's Email Service docs, Dec 2026; recheck when switching on). Kontoro's own email through Resend is not
+     affected.
+  2. **Resend**, the same account and domain Kontoro uses, with the Worker secret `RESEND_API_KEY` (set it once with
+     `npx wrangler secret put RESEND_API_KEY`, or add a repository secret of that name and the deploy stores it).
+     Also the fallback when a Cloudflare send fails. Resend's free plan sends 100 emails a day across both apps.
+  **With neither, sign-up is off**: `/api/me` says `mail: false`, the page shows no sign-up and saves in the browser as
+  before. Either way the page keeps to 40 codes a day (`LIMITS` in `worker/api.ts`; also 5 an hour to one email, 20 an
+  hour from one address).
 - **Locally**: `npm run build:single`, then `npx wrangler dev` with `DEV_MAIL=1` in `.dev.vars` (gitignored): the
-  codes are written to the log instead of sent.
+  codes are written to the log instead of sent. With `MAIL_VIA=cloudflare` there instead, wrangler simulates the
+  Email Service binding: it logs each email and writes its text and HTML under `.wrangler/tmp/email/`.
 - The offline copy's service worker never answers `/api/`. The Claude artifact, a file and the GitHub Pages copy have
   no `/api/`: the page finds none (`account.ts probe`) and works as before.
 

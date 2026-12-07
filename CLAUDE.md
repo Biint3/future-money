@@ -29,7 +29,7 @@ Net worth projection web app: a monthly simulation of salary, spending, investin
   - `charts/*.ts`: one file per chart; `charts/theme.ts` resolves CSS colours so both themes work.
   - `mc.ts` + `mc.worker.ts`: Monte Carlo in an inline Web Worker (`?worker&inline`, so `build:single` stays one file), falling back to main-thread chunks if workers are blocked.
   - `main.ts`: wiring only. On plan.kontoro.app it also adds the manifest and registers `public/sw.js` (the offline copy; keep its cache name in step when its file list changes).
-- `worker/`: the Cloudflare Worker of plan.kontoro.app for `/api/*` only (the files are served directly): accounts with an email code and the plan kept in the account. `api.ts` (pure apart from its SQLite, clock and mail; tested in `tests/api.test.ts` on Node's SQLite), `plandb.ts` (the Durable Object), `mail.ts` (Resend; off without the `RESEND_API_KEY` secret, `DEV_MAIL=1` in `.dev.vars` logs codes locally). Docs: `docs/PUBLIC.md` §1 (e).
+- `worker/`: the Cloudflare Worker of plan.kontoro.app for `/api/*` only (the files are served directly): accounts with an email code and the plan kept in the account. `api.ts` (pure apart from its SQLite, clock and mail; tested in `tests/api.test.ts` on Node's SQLite), `plandb.ts` (the Durable Object), `mail.ts` (Cloudflare Email Service through the `EMAIL` binding when `MAIL_VIA` is `"cloudflare"`, else or on failure Resend with the `RESEND_API_KEY` secret; off with neither; `DEV_MAIL=1` in `.dev.vars` logs codes locally). Docs: `docs/PUBLIC.md` §1 (e).
 - `index.html`: markup and CSS.
 
 ## Conventions
