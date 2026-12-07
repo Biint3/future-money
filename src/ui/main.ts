@@ -44,6 +44,7 @@ import { editTarget, eventInfo, partnerStepAt, stepAt } from './eventInfo';
 import { renderWaterfall, waterfallKeys } from './charts/waterfall';
 import { McRunner } from './mc';
 import { Cloud, claudeUse, type CloudStatus } from './cloud';
+import { openAccount, wireAccount } from './accountDialog';
 import { renderCheckInForm, renderTrack, trackChange, trackClick } from './trackPanel';
 import { renderToday } from './today';
 import { Z, pointYear, rangeFromIndices, renderZoomBar, renderZoomNotes, saveRange, zoomControl } from './zoom';
@@ -749,23 +750,32 @@ byId('firstRunOk').onclick = markSeen;
 // ---- save status and the cloud copy ----
 const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 function showSave(st: CloudStatus): void {
-  // one short line; the longer explanation is in the tooltip. The account's email is never shown.
+  // one short line; the longer explanation is in the tooltip. A Claude account's email is never shown; the site's
+  // own account shows its email in the account dialog.
+  const site = st.via === 'site';
+  const where = site ? `your account${st.email ? ` (${st.email})` : ''}` : 'your Claude account';
   const text: Record<CloudStatus['state'], [string, string]> = {
     local: ['Saved in this browser', 'Your inputs stay in this browser; this page sends them nowhere. Opened in Claude while signed in, it also keeps a private copy in your account.'],
-    connecting: ['Saved in this browser', 'Looking for your Claude account to keep a private copy there.'],
-    synced: [`Saved to your account${st.at ? `, ${fmtTime(st.at)}` : ''}`, 'A private copy in your Claude account, and one in this browser. Only you can see them.'],
-    saving: ['Saving to your account…', 'Saving a private copy in your Claude account.'],
+    connecting: ['Saved in this browser', 'Looking for your account to keep a copy there.'],
+    synced: [`Saved to your account${st.at ? `, ${fmtTime(st.at)}` : ''}`, site ? `A copy in ${where}, and one in this browser. It opens on any device you sign in on.` : 'A private copy in your Claude account, and one in this browser. Only you can see them.'],
+    saving: ['Saving to your account…', `Saving a copy in ${where}.`],
     error: ['Saved in this browser only', 'Could not reach your account just now; it will try again on your next change.'],
-    signedOut: ['Saved in this browser only', 'Sign in to Claude to keep a private copy in your account.'],
+    signedOut: ['Saved in this browser only', site ? 'Sign up or sign in with your email to keep your plan in an account and open it on other devices.' : 'Sign in to Claude to keep a private copy in your account.'],
   };
   const [t, tip] = text[st.state];
   byId('saveNote').dataset.s = st.state;
   byId('saveNote').title = tip;
   byId('saveText').textContent = t;
+  // the site's accounts: sign up when signed out, the account otherwise
+  const b = byId<HTMLButtonElement>('acctBtn');
+  b.hidden = !site || st.state === 'connecting';
+  b.textContent = st.email ? 'Account' : 'Sign up to save it to an account';
 }
 const cloud = new Cloud(showSave, () => {
   taxSel.value = S.inp.taxSystem; setSeg(); fillFields(); renderCheckInForm(); update();
 });
+wireAccount(cloud);
+byId('acctBtn').onclick = () => openAccount(cloud);
 
 // ---- export and import: everything saved, as one file ----
 interface Downloads { save(r: { filename: string; data: string | Blob }): Promise<unknown> }

@@ -1,4 +1,5 @@
-// Cloudflare: serves the built page (dist/) as static files from its own subdomain of kontoro.app, apart from
+// Cloudflare: serves the built page (dist/) as static files, and the accounts under /api/ (worker/: sign up with an
+// email code, the plan kept in the account; one Durable Object with SQLite) from its own subdomain of kontoro.app, apart from
 // the Kontoro app (another Worker on kontoro.app itself), so neither's headers, service worker or storage touch
 // the other. Deploy: `npm run deploy` (needs `npx wrangler login` once, on the account that holds kontoro.app).
 // Cloudflare creates the DNS record and certificate for the custom domain on the first deploy.
@@ -7,10 +8,18 @@
   "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
   "name": "future-money",
   "compatibility_date": "2025-09-01",
+  "main": "worker/index.ts",
   // the address: change the subdomain here
   "routes": [{ "pattern": "plan.kontoro.app", "custom_domain": true }],
   // (with routes set, wrangler turns workers.dev off unless it's said; off: one address only)
   "workers_dev": false,
   // dist/: index.html and _headers (scripts/headers.mjs)
-  "assets": { "directory": "./dist", "not_found_handling": "404-page" }
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
+  // The accounts (worker/api.ts): sessions, codes and each account's saved plan
+  "durable_objects": { "bindings": [{ "name": "PLAN_DB", "class_name": "PlanDB" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlanDB"] }],
+  // The sign-in codes go out through Resend (worker/mail.ts) from this address; its key is the RESEND_API_KEY secret
+  // (`npx wrangler secret put RESEND_API_KEY`, or the repository secret of the same name, deploy.yml). Without the
+  // key, sign-up stays off and the page saves in the browser only.
+  "vars": { "MAIL_FROM": "Net worth planner <hello@kontoro.app>" }
 }

@@ -1,5 +1,5 @@
 // App state: inputs, scenarios, display settings and plan-vs-reality tracking. Saved in this browser
-// (localStorage) and, when the page runs in Claude with a signed-in account, in that account (cloud.ts).
+// (localStorage) and, signed in to an account (plan.kontoro.app's own, or Claude's), in that account (cloud.ts).
 //
 // S.inp is the plan being edited and shown: the baseline, or the active scenario applied to it. The
 // form, the charts and every edit work on S.inp; save() turns an edit of a scenario into that

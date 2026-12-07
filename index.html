@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Net Worth Planner for Denmark, Spain and Switzerland: pension, investing, home and tax</title>
-<meta name="description" content="Free net worth projection for life in Denmark, Spain or Switzerland: salary, pension, investing, buying a home and retiring, simulated month by month under each country's tax rules, even if you move between them. In € or DKK; nothing leaves your browser.">
+<meta name="description" content="Free net worth projection for life in Denmark, Spain or Switzerland: salary, pension, investing, buying a home and retiring, simulated month by month under each country's tax rules, even if you move between them. In € or DKK; no sign-up needed, and your plan stays in your browser unless you save it to an account.">
 <link rel="canonical" href="https://plan.kontoro.app/">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#bfe3ee" media="(prefers-color-scheme: light)">
@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="Kontoro">
 <meta property="og:url" content="https://plan.kontoro.app/">
 <meta property="og:title" content="Net Worth Planner for Denmark, Spain and Switzerland">
-<meta property="og:description" content="Salary, pension, investing, a home and retirement, month by month under Danish, Spanish and Swiss tax rules. Free, no sign-up, nothing leaves your browser.">
+<meta property="og:description" content="Salary, pension, investing, a home and retirement, month by month under Danish, Spanish and Swiss tax rules. Free, no sign-up needed; your plan stays in your browser unless you save it to an account.">
 <meta property="og:image" content="https://plan.kontoro.app/og.png?v=2">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Net Worth Planner for Denmark, Spain and Switzerland">
-<meta name="twitter:description" content="Salary, pension, investing, a home and retirement, month by month under Danish, Spanish and Swiss tax rules. Free, no sign-up, nothing leaves your browser.">
+<meta name="twitter:description" content="Salary, pension, investing, a home and retirement, month by month under Danish, Spanish and Swiss tax rules. Free, no sign-up needed; your plan stays in your browser unless you save it to an account.">
 <meta name="twitter:image" content="https://plan.kontoro.app/og.png?v=2">
 <meta name="twitter:image:alt" content="Net worth planner: a stacked chart of savings, investments, pension and home equity growing over a lifetime">
 <script type="application/ld+json">
@@ -54,6 +54,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
 dialog#sheetDlg{max-width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}
 dialog#sheetDlg::backdrop,dialog#kontoroDlg::backdrop,dialog#promoteDlg::backdrop{background:rgb(0 0 0/.45)}
 dialog#promoteDlg{max-width:min(560px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}#promoteDlg h2{margin:0 0 8px;font-size:20px}#promoteDlg p{margin:0 0 8px}#promoteDlg .btn.primary{background:var(--ink);color:var(--bg)}.promlist{margin:0 0 10px;padding-left:20px;font-size:14px;max-height:40vh;overflow:auto}.promlist li{margin:2px 0}
+dialog#acctDlg{max-width:min(480px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}dialog#acctDlg::backdrop{background:rgb(0 0 0/.45)}#acctDlg h2{margin:0 0 8px;font-size:20px}#acctDlg p{margin:0 0 10px}#acctDlg .btns{margin:12px 0 10px}#acctDlg .btns .btn:first-child{margin-left:0}#acctDlg .btn.primary{background:var(--ink);color:var(--bg)}#acctDlg .btn:disabled{opacity:.6;cursor:progress}.acctf{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px}.acctf input{font:inherit;font-weight:400;font-size:16px;padding:10px 12px;min-height:44px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink)}#acctCode{letter-spacing:4px;font-variant-numeric:tabular-nums;max-width:12em}.acctlinks{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.acctmsg:empty{display:none}.acctmsg{font-weight:600}.acctch{display:flex;flex-wrap:wrap;gap:8px}.acctch .btn{margin-left:0}.btn.danger{border-color:light-dark(#b3261e,#ff8a7f);color:light-dark(#b3261e,#ff8a7f)}
 dialog#kontoroDlg{max-width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px 22px}
 #kontoroDlg h2{margin:0 0 6px;font-size:20px}.ksumh{font-size:16px;margin:14px 0 4px}
 .ktab{border-collapse:collapse;width:100%;font-size:15px}.ktab th,.ktab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
@@ -274,7 +275,7 @@ body{background:#fff!important;color:#111;padding:0!important;margin:0!important
   <div class="firstrun" id="firstRun" hidden><b>These are example figures.</b> Start with your date of birth, salary, living costs and today's balances; everything updates as you type. <button type="button" class="btn small" id="firstRunOk">Got it</button></div>
   <div id="fields"></div>
   <div class="btns"><button class="btn" id="undo" disabled>Undo</button><button class="btn" id="reset">Reset to defaults</button></div>
-  <p class="note savenote" id="saveNote" data-s="local" aria-live="polite"><span class="dot"></span><span id="saveText">Saved in this browser</span></p>
+  <p class="note savenote" id="saveNote" data-s="local" aria-live="polite"><span class="dot"></span><span><span id="saveText">Saved in this browser</span> <button type="button" class="linkb" id="acctBtn" hidden></button></span></p>
   <div class="btns"><button type="button" class="btn small" id="exportBtn" title="A file with your inputs, check-ins and saved plans, to keep or open elsewhere">Export to a file</button><button type="button" class="btn small" id="printBtn" title="One page with the key figures, the net worth chart and your assumptions">Print or save as PDF</button><button type="button" class="btn small" id="importBtn" title="Open a file exported from this app, a balances file from Kontoro, or a spreadsheet (.xlsx) to prefill the inputs from">Import a file</button><input type="file" id="importFile" accept=".json,application/json,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
   <p class="kline">Import a file also reads a balances file from Kontoro. New to it? <a href="https://kontoro.app/?demo=alex&amp;lang=en&amp;from=planner" target="_blank" rel="noopener">Try the demo, no account needed<span class="sr"> (opens in a new tab)</span></a>.</p>
   <p class="note" id="ioMsg" aria-live="polite"></p>
@@ -290,6 +291,40 @@ body{background:#fff!important;color:#111;padding:0!important;margin:0!important
     <p class="note">These replace Cash, ASK, Investment account and Pension in the form, shared by every scenario, and are recorded as today's check-in. A check-in already on one of these dates is replaced. Undo brings yours back.</p>
     <div class="btns"><button class="btn primary" value="apply">Update my balances</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
   </form>
+</dialog>
+<dialog id="acctDlg" aria-labelledby="acctTitle">
+  <div data-v="email">
+    <h2 id="acctTitle">Save your plan to an account</h2>
+    <p>Sign up or sign in with your email: we send you a 6-digit code, no password needed. Your plan, scenarios and check-ins are then kept in your account and open on any device you sign in on.</p>
+    <label class="acctf">Email<input type="email" id="acctEmail" autocomplete="email" inputmode="email" maxlength="254" required spellcheck="false"></label>
+    <div class="btns"><button type="button" class="btn primary" id="acctSend">Send me a code</button><button type="button" class="btn" data-close>Not now</button></div>
+    <p class="note">We keep your email and your plan, nothing else, and use the email only to send sign-in codes. You can delete the account at any time.</p>
+  </div>
+  <div data-v="code" hidden>
+    <h2>Enter your code</h2>
+    <p id="acctSent"></p>
+    <label class="acctf">Code<input type="text" id="acctCode" autocomplete="one-time-code" inputmode="numeric" maxlength="7" pattern="[0-9 ]*" spellcheck="false"></label>
+    <div class="btns"><button type="button" class="btn primary" id="acctCheck">Sign in</button><button type="button" class="btn" data-close>Cancel</button></div>
+    <p class="note acctlinks"><button type="button" class="linkb" id="acctResend">Send a new code</button><span aria-hidden="true">·</span><button type="button" class="linkb" id="acctOther">Use another email</button></p>
+  </div>
+  <div data-v="choose" hidden>
+    <h2>Which plan do you keep?</h2>
+    <p id="acctBoth"></p>
+    <div class="btns acctch"><button type="button" class="btn primary" id="acctUseAccount">Use my account's plan</button><button type="button" class="btn" id="acctUseBrowser">Keep this browser's plan</button></div>
+    <p class="note">The one you keep replaces the other. If you take the account's, <i>Undo</i> brings this browser's plan back (and saves it to the account).</p>
+  </div>
+  <div data-v="account" hidden>
+    <h2>Your account</h2>
+    <p id="acctWho"></p>
+    <div class="btns"><button type="button" class="btn primary" data-close>Done</button><button type="button" class="btn" id="acctOut">Sign out</button></div>
+    <p class="note">Signing out keeps the copy in this browser; <i>Reset to defaults</i> clears it. <button type="button" class="linkb" id="acctDel">Delete my account…</button></p>
+  </div>
+  <div data-v="delete" hidden>
+    <h2>Delete your account?</h2>
+    <p>This deletes your account, your email and the plan saved in it, for good. The copy in this browser stays.</p>
+    <div class="btns"><button type="button" class="btn danger" id="acctDelYes">Delete my account</button><button type="button" class="btn" id="acctDelNo">Cancel</button></div>
+  </div>
+  <p class="note acctmsg" id="acctMsg" role="status" aria-live="polite"></p>
 </dialog>
 <dialog id="promoteDlg" aria-labelledby="promoteTitle" aria-describedby="promoteWhat">
   <form method="dialog">
@@ -483,7 +518,7 @@ table.today{max-width:560px}table.today td:first-child{text-align:left;white-spa
 <section class="printsum" id="printSum" hidden aria-hidden="true"></section>
 <footer class="foot"><div class="wrap">
   <p><b>A planning model, not financial advice.</b> It simplifies the tax rules (see <button type="button" class="linkbtn" id="footRules">Rules used</button>) and cannot know everything about your situation. <span id="rulesAsOf"></span> Check with <span id="checkWith">skat.dk</span> or an adviser before you act on a figure.</p>
-  <p><b>Your data.</b> Your inputs are kept in this browser; the page sends them nowhere and loads nothing from other sites. Opened in Claude while signed in, it also keeps a private copy in your Claude account that only you can see. <i>Export to a file</i> saves a copy; <i>Reset to defaults</i>, or clearing this site's data, deletes the copy in this browser.</p>
+  <p><b>Your data.</b> Your inputs are kept in this browser; the page loads nothing from other sites, and sends your plan nowhere unless you sign up. On plan.kontoro.app you can sign up with your email to keep the plan in an account and open it on other devices: the account holds your email and your plan, nothing else, and <i>Delete my account</i> removes both. Opened in Claude while signed in, the page instead keeps a private copy in your Claude account that only you can see. <i>Export to a file</i> saves a copy; <i>Reset to defaults</i>, or clearing this site's data, deletes the copy in this browser.</p>
   <p class="meta"><a href="https://github.com/biint3/future-money" target="_blank" rel="noopener">Source code<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/issues" target="_blank" rel="noopener">Report a problem<span class="sr"> (opens in a new tab)</span></a><a href="https://github.com/biint3/future-money/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party notices<span class="sr"> (opens in a new tab)</span></a><span id="buildInfo"></span></p>
   <p>Track what you spend and your balances today with <a href="https://kontoro.app/?from=planner">Kontoro</a>, a free money app; its <i>Export for the net worth planner</i> brings your balances here.</p>
   <p>Charts: Apache ECharts (Apache-2.0) · Font: Overpass (SIL OFL 1.1)</p>

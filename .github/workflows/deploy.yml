@@ -4,6 +4,9 @@
 #   CLOUDFLARE_API_TOKEN   an API token made from the "Edit Cloudflare Workers" template
 #   CLOUDFLARE_ACCOUNT_ID  the account's id (Cloudflare dashboard, Workers & Pages, on the right)
 # Without them the run says so and deploys nothing. docs/PUBLIC.md, "Hosting on kontoro.app".
+# Optional: RESEND_API_KEY, the key that sends the sign-in codes of the accounts (worker/mail.ts; the same Resend
+# account as Kontoro's). When it is set, each deploy also stores it as the Worker's secret; without it (and no secret
+# set by hand with `npx wrangler secret put RESEND_API_KEY`), sign-up stays off and the page saves in the browser.
 name: Deploy to Cloudflare
 on:
   push:
@@ -30,12 +33,21 @@ jobs:
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MAIL: ${{ secrets.RESEND_API_KEY }}
         run: |
+          if [ -n "$MAIL" ]; then echo "mail=1" >> "$GITHUB_OUTPUT"; fi
           if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
           else echo "::warning::Not deployed: add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets (see this file's header)."; fi
       - name: Deploy
         if: steps.secrets.outputs.ok == '1'
         run: npx --yes wrangler@4 deploy
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Mail key for the sign-in codes
+        if: steps.secrets.outputs.ok == '1' && steps.secrets.outputs.mail == '1'
+        run: printf '%s' "$RESEND_API_KEY" | npx --yes wrangler@4 secret put RESEND_API_KEY
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
