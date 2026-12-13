@@ -90,3 +90,10 @@ A baseline and up to 8 what-ifs, each kept as the inputs it changes, compared up
 
 - ✅ **Sign up with your email to save your plan** (the "Sign up to save it to an account" link under the inputs): a 6-digit code by email, no password; the plan, scenarios and check-ins are then kept in the account as you work and open on any device you sign in on. The newer copy wins between devices (and when you come back to a tab); at sign-in, when the account and the browser hold different plans, you choose which to keep (taking the account's, Undo brings the browser's back). Sign out keeps the browser copy; *Delete my account* removes everything. Server: `worker/` (one Durable Object with SQLite, codes through Resend), tested in `tests/api.test.ts`; the page: `src/ui/account.ts`, `accountDialog.ts`, `cloud.ts`. Off until the `RESEND_API_KEY` secret is set (`docs/PUBLIC.md` §1 (e)).
 - ✅ **The codes through Cloudflare's own Email Service** (`worker/mail.ts`, tested in `tests/mail.test.ts`): the `send_email` binding `EMAIL`, used once `MAIL_VIA` is `"cloudflare"` (kontoro.app onboarded in Email Service, Workers Paid to reach any inbox); Resend stays as the fallback. Checked against wrangler's local Email Service simulator.
+
+## v8: homes compared fairly, and the apartment analyzer (2026-12-13)
+
+- ✅ **The home result leads with renting**: "Compared with renting and investing" comes first, with the price growth and stock return it rests on; the profit or loss on the home itself (which leaves out the rent you save) comes second and says so. Property taxes worked out from the price are flagged, with where to find the real ones.
+- ✅ **Tinglysningsafgift on a mortgage 1,25%** from 1 January 2026 (was 1,45%).
+- ✅ **Example home price growth 3%** (inflation plus half a point) and the 2% selling costs checked against agents' fees (`docs/ASSUMPTIONS.md` D19–D20).
+- ✅ **Homes from the apartment analyzer**: its "Add to my plan" button opens the plan with the flat as a new home (`#home=`, `docs/HOME_LINK.md`).

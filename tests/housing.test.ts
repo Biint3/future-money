@@ -65,7 +65,7 @@ describe('buying a home', () => {
       { inflation: 0.02, cash: 5_000_000 }).years;
     const P = 2_000_000 * 1.03 ** 3;              // 2030 is three years after 2027
     const loans = P * 0.95;                       // 80% realkredit + 15% bank loan
-    const tinglysning = 1850 + 0.006 * P + 1825 + 0.0145 * loans;
+    const tinglysning = 1850 + 0.006 * P + 1825 + 0.0125 * loans;
     const other = 40_000 * 1.02 ** 3;             // other buying costs rise with inflation
     expect(r[3].homes[0].purchasePrice).toBeCloseTo(P, 4);
     expect(r[3].purchaseCash).toBeCloseTo(0.05 * P + tinglysning + other, 4);

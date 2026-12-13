@@ -14,11 +14,12 @@ import { decorateForm, goToChange, lockedControl, scenarioFormClick } from './sc
 import { changeLines, kpiDeltas } from './scenarioText';
 import { BASE, MAX_COMPARE, applyScenario, withBaseline, changeCount, findScenario, planName, promoteScenario, toggleCompare } from './scenarios';
 import { dashSwatch, solidSwatch } from './charts/dashes';
-import { S, activeName, canUndo, editBaseline, inScenario, inputsFrom, loadIntoBaseline, reapply, resetInputs, save, saveListeners, savedPart, undo, undoWhat, view, pushHistory } from './state';
+import { S, newItemId, activeName, canUndo, editBaseline, inScenario, inputsFrom, loadIntoBaseline, reapply, resetInputs, save, saveListeners, savedPart, undo, undoWhat, view, pushHistory } from './state';
 import { backupName, backupText, mergeTrack, parseBackup } from './backup';
 import { readXlsx } from './xlsx';
 import { looksLikeSnapshot, parseSnapshot } from './kontoro';
 import { initKontoro, openKontoro } from './kontoroDialog';
+import { readHomeLink } from './homeLink';
 import { csvName, tableCsv } from './csv';
 import { findInputs, type Found } from './sheetImport';
 import { COUNTRY_OPTIONS, FIELDS, FIELD_BY_KEY, countriesLivedIn, fieldError, wrapperShort } from './schema';
@@ -917,6 +918,23 @@ initKontoro(m => { taxSel.value = S.inp.taxSystem; fillFields(); renderCheckInFo
 setSeg(); renderFields(); renderStaticPanels(); renderCheckInForm();
 initCharts(); update();
 void cloud.start();
+
+/** A home sent from the apartment analyzer in the address (#home=…, docs/HOME_LINK.md): added to the plan shown, Undo takes it out. */
+function takeHomeLink(): void {
+  const L = readHomeLink(location.hash, S.inp);
+  if (L === 'none') return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (L === 'bad') { sayInBar('That home link could not be read: it may be cut short or from a newer version. Nothing was changed.'); return; }
+  pushHistory(`adding "${L.home.name}"`);
+  S.inp = { ...S.inp, homes: [...S.inp.homes, { ...L.home, id: newItemId('h') }] }; save();
+  fillFields(); update();
+  const rentNote = L.rent !== null && Math.abs(L.rent - S.inp.rent) >= 50 ? ` It compared it with renting a similar flat at ${fmtMoneyExact(L.rent, 'DKK', S.inp.eurDkk)} a month; your rent under Housing stays as it is.` : '';
+  sayInBar(`Added "${L.home.name}" from ${L.from} as home ${S.inp.homes.length}: check its dates and loans under Homes.${rentNote}`, true);
+  byId('homes').closest('details')?.setAttribute('open', '');
+  byId(`h${S.inp.homes.length - 1}_name`)?.scrollIntoView({ block: 'center' });
+}
+takeHomeLink();
+addEventListener('hashchange', takeHomeLink);
 
 // plan.kontoro.app only: installable, and usable offline once visited (public/sw.js, public/manifest.webmanifest).
 // Not inside Claude, nor in a copy opened from a file, where neither file exists.
