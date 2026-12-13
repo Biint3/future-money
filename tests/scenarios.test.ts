@@ -4,7 +4,7 @@ import { sanitizeSaved } from '../src/ui/state';
 import {
   BASE, MAX_COMPARE, MAX_SCENARIOS, NAME_MAX, activeInputs, addScenario, applyScenario, changedKeys, commitEdit, copyName,
   changeCount, childChanges, deleteScenario, diffInputs, emptyScenarios, itemChanges, marketChanges, removedItems, renameScenario,
-  promoteScenario, revertChild, revertInput, revertItem, sanitizeScenarios, scenarioFromPlan, setActive, shortName, shownPlans, starters, toggleCompare, uniqueName, withBaseline,
+  promoteScenario, revertChild, revertInput, revertItem, sanitizeScenarios, scenarioFromPlan, setActive, shortName, shownPlans, starters, outlookStarter, OUTLOOK_OFFSETS, toggleCompare, uniqueName, withBaseline,
   type Changes, type ScenarioState,
 } from '../src/ui/scenarios';
 
@@ -332,8 +332,8 @@ describe('starter scenarios', () => {
   it('retire earlier, spend less, without the planned home, lower returns', () => {
     const B = { ...base(), birthDate: '1990-03-01', yearly: 40_000, eqReturn: 0.07, penReturn: 0.055 };
     const S = starters(B);
-    expect(S.map(x => x.name)).toEqual(['Retire at 62', 'Spend 10% less', 'Without House', 'Returns 6% and 4,5%']);
-    expect(S.map(x => x.market)).toEqual([false, false, false, true]);
+    expect(S.map(x => x.name)).toEqual(['Retire at 62', 'Spend 10% less', 'Without House', 'Returns 6% and 4,5%', 'Pessimistic outlook', 'Optimistic outlook']);
+    expect(S.map(x => x.market)).toEqual([false, false, false, true, true, true]);
     expect(S[0].changes).toEqual({ retireAge: 62 });
     // 20.000 × 0,9 = 18.000; 40.000 × 0,9 = 36.000
     expect(S[1].changes).toEqual({ living: 18_000, yearly: 36_000 });
@@ -346,15 +346,45 @@ describe('starter scenarios', () => {
     // aged 36 on 06.12.2026: retiring at 38 − 3 = 35 is already past
     const B = { ...base(), birthDate: '1990-03-01', retireAge: 38, living: 7_777, yearly: 0, homes: [owned('h1', 'Flat', 3_000_000, 2_000_000)] };
     const S = starters(B);
-    expect(S.map(x => x.name)).toEqual(['Spend 10% less', 'Returns 6% and 4,5%']);
+    expect(S.map(x => x.name)).toEqual(['Spend 10% less', 'Returns 6% and 4,5%', 'Pessimistic outlook', 'Optimistic outlook']);
     // 7.777 × 0,9 = 6.999,3 → 7.000
     expect(S[0].changes).toEqual({ living: 7_000, yearly: 0 });
   });
   it('no lower returns below the inputs\' minimum (−10%); long home names cut at a word', () => {
     const B = { ...base(), eqReturn: -0.095, homes: [later('h2', 'Apartment on Nørrebrogade 12, Copenhagen N', 1)] };
     const S = starters(B);
-    expect(S.some(x => x.market)).toBe(false);
+    expect(S.filter(x => x.market).map(x => x.name)).toEqual(['Pessimistic outlook', 'Optimistic outlook']);
+    // the pessimistic outlook stops at the inputs' minimum
+    expect(S.find(x => x.name === 'Pessimistic outlook')!.changes.eqReturn).toBe(-0.1);
     expect(S.find(x => x.name.startsWith('Without'))!.name).toBe('Without Apartment on Nørrebrogade 12…');
     expect(shortName('Short')).toBe('Short');
+  });
+});
+
+describe('pessimistic and optimistic outlooks', () => {
+  it('move every guess about the years ahead, homes included', () => {
+    const v = { ...later('h2', 'Flat', 3_000_000), rateType: 'variable' as const, rateLater: 0.03, appreciation: 0.03 };
+    const B = { ...base(), eqReturn: 0.07, penReturn: 0.055, cashRate: 0.02, inflation: 0.025, salaryGrowth: 0.03, partner: false, homes: [owned('h1', 'Flat', 3_000_000, 2_000_000), v] };
+    const P = outlookStarter(B, 'pessimistic'), O = outlookStarter(B, 'optimistic');
+    expect(P.changes).toEqual({
+      eqReturn: 0.05, penReturn: 0.04, cashRate: 0.01, inflation: 0.035, salaryGrowth: 0.02,
+      homes: { edit: { h1: { appreciation: +(B.homes[0].appreciation - 0.02).toFixed(4) }, h2: { appreciation: 0.01, rateLater: 0.04 } } },
+    });
+    expect(O.changes.eqReturn).toBe(0.08);
+    expect(O.changes.homes!.edit!.h2).toEqual({ appreciation: 0.04, rateLater: 0.02 });
+    // no partner: their raises left alone, and not named
+    expect('partnerGrowth' in P.changes).toBe(false);
+    expect(P.what).not.toMatch(/partner/);
+    expect(P.what).toMatch(/stocks −2 pp/);
+    expect(P.market && O.market).toBe(true);
+  });
+  it('pessimistic ends lower and optimistic higher than the baseline', () => {
+    const B = { ...base(), partner: false };
+    const end = (I: Inputs) => run(I).years.at(-1)!.netWorth;
+    const p = end(applyScenario(B, { id: 'p', name: 'p', changes: outlookStarter(B, 'pessimistic').changes }));
+    const o = end(applyScenario(B, { id: 'o', name: 'o', changes: outlookStarter(B, 'optimistic').changes }));
+    expect(p).toBeLessThan(end(B));
+    expect(o).toBeGreaterThan(end(B));
+    expect(OUTLOOK_OFFSETS.pessimistic.eqReturn).toBeLessThan(0);
   });
 });
