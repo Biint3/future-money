@@ -7,7 +7,7 @@
 // owned today, children already born) always comes from the baseline: one today, many futures.
 // Pure: no DOM, unit-tested.
 import { DEFAULTS, ageOn, dayOf, migrateInputs, type CareerStep, type Home, type Inputs } from '../engine';
-import { FIELD_BY_KEY, freeId, sanitizeCareerStep, sanitizeHome, sanitizeInputs } from './schema';
+import { FIELD_BY_KEY, HOME_FIELD_BY_KEY, freeId, sanitizeCareerStep, sanitizeHome, sanitizeInputs } from './schema';
 
 /** The id that names the baseline in `active` and `compare`. */
 export const BASE = 'base';
@@ -385,7 +385,51 @@ export function starters(base: Inputs): Starter[] {
   if (eq >= min('eqReturn') && pen >= min('penReturn')) {
     out.push({ name: `Returns ${pctText(eq)} and ${pctText(pen)}`, what: `stock and pension returns 1 percentage point lower each year, a market assumption`, market: true, changes: { eqReturn: eq, penReturn: pen } });
   }
+  for (const k of ['pessimistic', 'optimistic'] as const) out.push(outlookStarter(base, k));
   return out;
+}
+
+/**
+ * Pessimistic and optimistic outlooks: every guess about the years ahead moved at once, against you or
+ * for you, in percentage points a year from the baseline's. Returns and pay move most (they are the
+ * least certain); inflation raises costs while returns stay nominal; homes' price growth and the rate
+ * their variable loans reset to. Downside moves are larger than upside ones. See docs/ASSUMPTIONS.md M2.
+ */
+export const OUTLOOK_OFFSETS = {
+  pessimistic: { eqReturn: -0.02, penReturn: -0.015, cashRate: -0.01, inflation: 0.01, salaryGrowth: -0.01, partnerGrowth: -0.01, appreciation: -0.02, rateLater: 0.01 },
+  optimistic: { eqReturn: 0.01, penReturn: 0.01, cashRate: 0.005, inflation: -0.005, salaryGrowth: 0.005, partnerGrowth: 0.005, appreciation: 0.01, rateLater: -0.01 },
+} as const;
+type OutlookKey = keyof typeof OUTLOOK_OFFSETS.pessimistic;
+const OUTLOOK_LABELS: Record<OutlookKey, string> = {
+  eqReturn: 'stocks', penReturn: 'pensions', cashRate: 'cash interest', inflation: 'inflation', salaryGrowth: 'raises',
+  partnerGrowth: "partner's raises", appreciation: 'home prices', rateLater: 'variable mortgage rates at reset',
+};
+const ptsText = (x: number) => `${x > 0 ? '+' : '−'}${pctText(Math.abs(x)).replace('%', '')} pp`;
+
+/** The baseline under a pessimistic or optimistic outlook, as a ready-made scenario (values kept within each input's bounds). */
+export function outlookStarter(base: Inputs, kind: 'pessimistic' | 'optimistic'): Starter {
+  const o = OUTLOOK_OFFSETS[kind];
+  const bound = (min: number | undefined, max: number | undefined, x: number) => +Math.min(max ?? Infinity, Math.max(min ?? -Infinity, x)).toFixed(4);
+  const field = (k: string) => FIELD_BY_KEY.get(k) as { min?: number; max?: number } | undefined;
+  const changes: Changes = {};
+  const scalars: ('eqReturn' | 'penReturn' | 'cashRate' | 'inflation' | 'salaryGrowth' | 'partnerGrowth')[] = ['eqReturn', 'penReturn', 'cashRate', 'inflation', 'salaryGrowth', ...(base.partner ? ['partnerGrowth' as const] : [])];
+  for (const k of scalars) {
+    const f = field(k), v = bound(f?.min, f?.max, (base[k] as number) + o[k]);
+    if (v !== base[k]) (changes as Record<string, number>)[k] = v;
+  }
+  const edit: Record<string, Partial<Home>> = {};
+  for (const h of base.homes) {
+    if (!h.id) continue;
+    const e: Partial<Home> = {};
+    const af = HOME_FIELD_BY_KEY.get('appreciation') as { min?: number; max?: number } | undefined, a = bound(af?.min, af?.max, h.appreciation + o.appreciation);
+    if (a !== h.appreciation) e.appreciation = a;
+    if (h.rateType === 'variable') { const r = bound(0, 0.2, h.rateLater + o.rateLater); if (r !== h.rateLater) e.rateLater = r; }
+    if (Object.keys(e).length) edit[h.id] = e;
+  }
+  if (Object.keys(edit).length) changes.homes = { edit };
+  const keys = (Object.keys(o) as OutlookKey[]).filter(k => (k === 'appreciation' || k === 'rateLater' ? base.homes.length > 0 && (k === 'appreciation' || base.homes.some(h => h.rateType === 'variable')) : k !== 'partnerGrowth' || base.partner));
+  const what = `every guess about the years ahead ${kind === 'pessimistic' ? 'against you' : 'in your favour'}: ${keys.map(k => `${OUTLOOK_LABELS[k]} ${ptsText(o[k])}`).join(', ')} a year, market assumptions`;
+  return { name: kind === 'pessimistic' ? 'Pessimistic outlook' : 'Optimistic outlook', what, market: true, changes };
 }
 
 /** Renames a scenario; an empty name keeps the old one. */

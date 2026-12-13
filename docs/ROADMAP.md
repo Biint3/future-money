@@ -97,3 +97,4 @@ A baseline and up to 8 what-ifs, each kept as the inputs it changes, compared up
 - ✅ **Tinglysningsafgift on a mortgage 1,25%** from 1 January 2026 (was 1,45%).
 - ✅ **Example home price growth 3%** (inflation plus half a point) and the 2% selling costs checked against agents' fees (`docs/ASSUMPTIONS.md` D19–D20).
 - ✅ **Homes from the apartment analyzer**: its "Add to my plan" button opens the plan with the flat as a new home (`#home=`, `docs/HOME_LINK.md`).
+- ✅ **Pessimistic and optimistic outlooks** as ready-made scenarios in the bar of plans: returns, cash interest, inflation, raises, home prices and variable mortgage rates all moved at once against you or for you (`OUTLOOK_OFFSETS`, ASSUMPTIONS M2b). Like any scenario they can be edited, compared side by side, or made the baseline.

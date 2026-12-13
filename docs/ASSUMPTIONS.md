@@ -140,6 +140,7 @@ file is the checklist for keeping them current. Last full review: **2026-12-06**
 |---|---|---|---|
 | M1 | Returns, volatility, inflation, home price growth and their correlations are inputs (lognormal monthly draws in Monte Carlo) | Choice | `montecarlo.ts`, `defaults.ts` |
 | M2 | Monthly steps split on events, flows prorated by days, taxes settled each 31 December | Choice | `simulate.ts` |
+| M2b | Pessimistic and optimistic outlooks (ready-made scenarios): every guess about the years ahead moved at once, in points a year from the baseline. Pessimistic: stocks −2, pensions −1,5, cash −1, inflation +1, raises −1 (partner's too), home prices −2, variable mortgage rates at reset +1. Optimistic: stocks +1, pensions +1, cash +0,5, inflation −0,5, raises +0,5, home prices +1, variable rates at reset −1. Downside moves are larger than upside ones; each stays within its input's bounds. All going wrong together is unlikely: a wide range, not a forecast. Monte Carlo already draws returns and home prices around each plan's own | Choice | `OUTLOOK_OFFSETS`, `outlookStarter` in `ui/scenarios.ts` |
 | M3 | Spare cash above 1,5 × the buffer is invested, also in retirement (option `sweep`) | Choice | `simulate.ts` |
 | M3b | Retired, the cash buffer is kept: investments are sold each month to refill it (investment account first, then ASK). While working, pay refills it | Choice | `simulate.ts` |
 | M4 | Interest rates fixed except variable mortgages' resets | Choice | `simulate.ts` |
