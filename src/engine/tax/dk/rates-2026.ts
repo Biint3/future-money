@@ -35,7 +35,7 @@ export const DK_2026 = {
   evsLow: 0.0051, evsHigh: 0.014, evsGr: 10018000, // ejendomsværdiskat (on assessed value)
   assessFactor: 0.8,        // tax base = 80% of the public valuation
   tinglysSkoede: [1850, 0.006] as const,
-  tinglysPant: [1825, 0.0145] as const,
+  tinglysPant: [1825, 0.0125] as const, // 1.25% from 1 January 2026 (was 1.45%)
   /** ASK deposit cap. Until 2027 measured on account value at 31 Dec; from 2028 on net deposits.
    *  2027+ values come from the Nov 2026 political agreement and still need legislation. */
   askCap: { 2026: 174200, 2027: 257300, 2028: 334300, from2029_2027level: 514600 },
