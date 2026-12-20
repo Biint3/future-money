@@ -1,4 +1,7 @@
-import type { CareerStep, Home, Inputs } from './types';
+import type { CareerStep, Home, Inputs, Thing } from './types';
+
+/** Template for a new thing you own: keeps its value (the person picks how it changes). `until` is set by the UI. */
+export const THING_DEFAULTS: Thing = { name: 'Car', value: 100000, rule: 'fixed', perYear: 0.15, floor: 0, until: '2032-01-01', residual: 0 };
 
 /** Template for a new break or job change (the UI fills in dates, rates and names). */
 export const CAREER_DEFAULTS: CareerStep = {
@@ -41,6 +44,7 @@ export const EXAMPLE_DEFAULTS: Inputs = {
   flatIncome: 0.37, flatGains: 0.17, flatProperty: 0.005, flatBuyCost: 0.03,
   usdDkk: 6.4, chfDkk: 8.0, esRegion: 'madrid', esPensionWealth: true, esFreePayout: 'all', palExemptAbroad: true, esIndex: 0, take53: 'payout', abroadPension: 'salary', take53Date: '2040-01-01', yearsAbroad: 0, usStateTax: 0.05, usPropertyTax: 0.01, chMultiplier: 2.14,
   homes: [{ ...HOME_DEFAULTS }],
+  things: [],
 };
 
 // Optional local override, never committed, and only for the dev server (`npm run dev`): a build would

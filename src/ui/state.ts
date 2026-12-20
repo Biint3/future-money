@@ -31,7 +31,7 @@ const HISTORY_MAX = 50;
 
 /** The plan always starts today: balances are entered as of today. */
 export const TODAY = todayIso();
-export const freshInputs = (): Inputs => ({ ...DEFAULTS, homes: withIds(DEFAULTS.homes.map(h => ({ ...h })), 'h'), career: withIds(DEFAULTS.career.map(c => ({ ...c })), 'c'), startDate: TODAY });
+export const freshInputs = (): Inputs => ({ ...DEFAULTS, homes: withIds(DEFAULTS.homes.map(h => ({ ...h })), 'h'), career: withIds(DEFAULTS.career.map(c => ({ ...c })), 'c'), things: withIds(DEFAULTS.things.map(t => ({ ...t })), 't'), startDate: TODAY });
 /** Valid inputs from anything, starting today. */
 export const inputsFrom = (raw: unknown): Inputs => sanitizeInputs({ ...(raw && typeof raw === 'object' ? raw : {}), startDate: TODAY }, freshInputs());
 

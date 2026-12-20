@@ -1,7 +1,7 @@
 // Field schema for the input form: labels, units, groups and validation bounds.
 // Pure (no DOM) so the bounds and cross-field checks are unit-tested.
 // Bounds are in engine units: DKK for money, decimals for percentages.
-import { CAREER_DEFAULTS, DEFAULTS, HOME_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, birthday, dayOf, isIsoDate, isoOf, migrateInputs, partnerWork, planEnd, stepIgnored, ymd, type CareerStep, type Home, type Inputs, type TaxSystemId } from '../engine';
+import { CAREER_DEFAULTS, DEFAULTS, HOME_DEFAULTS, THING_DEFAULTS, TAX_SYSTEM_NAMES, ageOn, birthday, dayOf, isIsoDate, isoOf, migrateInputs, partnerWork, planEnd, stepIgnored, ymd, type CareerStep, type Home, type Inputs, type TaxSystemId, type Thing } from '../engine';
 import { fmtDate, fmtDecimal } from './format';
 
 type KeysOfType<T, V> = { [K in keyof T]-?: T[K] extends V ? K : never }[keyof T];
@@ -28,6 +28,7 @@ export interface FieldGroup {
   /** render the breaks and job changes after the fields */ career?: boolean;
   /** render the partner's breaks and job changes after the fields */ partnerCareer?: boolean;
   /** render the children's dates of birth after the fields */ children?: boolean;
+  /** render the things you own after the fields */ things?: boolean;
   /** a line of text under the title */ note?: (I: Inputs) => string;
 }
 
@@ -170,7 +171,7 @@ export const GROUPS: FieldGroup[] = [
     num('childCost', 'Extra costs per child per month, until 18', 'money', 0, M, I => (I.children ?? []).length > 0),
     { key: 'childBenefit', label: 'Børne- og ungeydelse (child benefit) you receive', kind: 'sel', show: I => (I.children ?? []).length > 0 && countriesLivedIn(I).has('dk'), options: [['full', 'All of it'], ['half', 'Half (shared with the other parent)'], ['none', 'None']] },
   ] },
-  { title: 'Savings & investing', open: true, fields: [
+  { title: 'Savings & investing', open: true, things: true, fields: [
     num('cash', 'Cash today', 'money', 0, 1000 * M),
     { ...num('ask', I => `${wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account'} today`, 'money', 0, 1000 * M, I => !!wrapperLabel(I.taxSystem) || I.ask > 0),
       help: I => (I.taxSystem === 'dk' ? ASK_CAP_PENDING : '') },
@@ -340,6 +341,48 @@ export const careerKey = (i: number, k: keyof CareerStep) => `career.${i}.${k}`;
 export const partnerCareerKey = (i: number, k: keyof CareerStep) => `partnerCareer.${i}.${k}`;
 
 export const HOME_FIELDS: Field<Home>[] = HOME_SECTIONS.flatMap(s => s.fields);
+
+// ---- things you own ----
+
+/** How a thing's value changes, as the person picks it. */
+export const THING_RULES: ReadonlyArray<readonly [Thing['rule'], string]> = [
+  ['fixed', 'Keeps its value (you update it)'],
+  ['declining', 'Loses value: a share a year'],
+  ['straight', 'Loses value evenly until a date'],
+  ['growing', 'Gains value: a share a year'],
+];
+/** At most this many things. */
+export const MAX_THINGS = 50;
+const tNum = (key: KeysOfType<Thing, number>, label: NumField<Thing>['label'], kind: NumKind, min: number, max: number, show?: (t: Thing) => boolean): NumField<Thing> =>
+  ({ key, label, kind, min, max, show });
+export const THING_FIELDS: Field<Thing>[] = [
+  { key: 'name', label: 'Name', kind: 'text', maxLength: 40 },
+  tNum('value', 'Value today', 'money', 0, 1000 * M),
+  { key: 'rule', label: 'How its value changes', kind: 'sel', options: THING_RULES },
+  tNum('perYear', t => (t.rule === 'growing' ? 'Gains per year' : 'Loses per year'), 'pct', 0, 1, t => t.rule === 'declining' || t.rule === 'growing'),
+  { ...tNum('floor', 'Never worth less than', 'money', 0, 1000 * M, t => t.rule === 'declining'), help: 'What it will still sell for when old: a car for parts, a well-kept piece of furniture.' },
+  { key: 'until', label: 'Reaches its end value on', kind: 'date', min: DATE_MIN, max: DATE_MAX, show: t => t.rule === 'straight' },
+  tNum('residual', 'Worth at the end', 'money', 0, 1000 * M, t => t.rule === 'straight'),
+];
+export const THING_FIELD_BY_KEY = new Map<string, Field<Thing>>(THING_FIELDS.map(f => [f.key, f]));
+export const thingKey = (i: number, k: keyof Thing) => `things.${i}.${k}`;
+
+/** A thing's id: the app's own (t1, t2, …) or Kontoro's account id, which may be any text up to 100 characters. */
+const validThingId = (x: unknown): x is string => typeof x === 'string' && x.length >= 1 && x.length <= 100 && !/[\u0000-\u001f]/.test(x);
+
+/** A valid thing from anything; invalid values fall back to `defaults` (a new thing). */
+export function sanitizeThing(raw: unknown, defaults?: Thing): Thing {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const { id: _, ...d } = defaults ?? THING_DEFAULTS;
+  const out = sanitizeObject(src, THING_FIELDS, d as Thing);
+  return validThingId(src.id) ? { id: src.id, ...out } : out;
+}
+
+/** A new thing for the "Add a thing" button: keeps its value; a straight line, if chosen, ends in 5 years. */
+export function newThing(I: Inputs): Thing {
+  const y = ymd(dayOf(I.startDate)).y;
+  return { ...THING_DEFAULTS, id: freeId('t', I.things.map(t => t.id)), name: I.things.length ? `Thing ${I.things.length + 1}` : THING_DEFAULTS.name, until: `${y + 5}-01-01` };
+}
 export const HOME_FIELD_BY_KEY = new Map<string, Field<Home>>(HOME_FIELDS.map(f => [f.key, f]));
 
 /** Why a value is not accepted for a field, or null when it is. */
@@ -480,6 +523,7 @@ export function sanitizeInputs(raw: unknown, defaults: Inputs = DEFAULTS): Input
   const out = sanitizeObject(src, FIELDS, defaults);
   out.homes = withIds(Array.isArray(src.homes) ? src.homes.map((h, i) => sanitizeHome(h, `Home ${i + 1}`)) : defaults.homes.map(h => ({ ...h })), 'h');
   out.children = Array.isArray(src.children) ? src.children.filter(isIsoDate).slice(0, 12) : [...defaults.children];
+  out.things = withIds(Array.isArray(src.things) ? src.things.slice(0, MAX_THINGS).map(t => sanitizeThing(t)) : (defaults.things ?? []).map(t => ({ ...t })), 't');
   out.career = withIds(Array.isArray(src.career) ? src.career.slice(0, 20).map(c => sanitizeCareerStep(c)) : defaults.career.map(c => ({ ...c })), 'c');
   // the partner has breaks and job changes only (no moves: the household lives where you do), and no country of their own
   out.partnerCareer = withIds(Array.isArray(src.partnerCareer) ? src.partnerCareer.slice(0, 20).map(c => sanitizeCareerStep(c)).filter(c => c.kind !== 'move').map(c => ({ ...c, country: '' as const })) : (defaults.partnerCareer ?? []).map(c => ({ ...c })), 'p');
