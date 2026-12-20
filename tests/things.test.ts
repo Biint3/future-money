@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { EXAMPLE_DEFAULTS, THING_DEFAULTS, dayOf, migrateInputs, run, thingValue, type Inputs, type Thing } from '../src/engine';
 import { sanitizeInputs, sanitizeThing } from '../src/ui/schema';
 import { applyScenario, diffInputs } from '../src/ui/scenarios';
+import { tableCsv } from '../src/ui/csv';
+import { makeView } from '../src/ui/format';
+import { summaryRows } from '../src/ui/printSummary';
+import { balancesToday, checkInNetWorth, sanitizeTrack } from '../src/ui/tracking';
 
 const BASE: Inputs = { ...EXAMPLE_DEFAULTS, startDate: '2027-01-01', homes: [], things: [] };
 const thing = (o: Partial<Thing>): Thing => ({ ...THING_DEFAULTS, value: 100_000, ...o });
@@ -91,5 +95,22 @@ describe('saved inputs and scenarios', () => {
     const ch = diffInputs(base, edited);
     expect(ch).toEqual({ retireAge: 60 });
     expect(applyScenario(base, { id: 's', name: 'S', changes: { things: [] } }).things).toEqual(base.things);
+  });
+});
+
+describe('things in the table, the summary and check-ins', () => {
+  it('the CSV has a column for them, the printed summary a line each', () => {
+    const r = go([thing({ name: 'Car', rule: 'declining', perYear: 0.2, floor: 10_000 })]);
+    const [head, first] = tableCsv(r, makeView('DKK', false, 7.46)).split('\r\n');
+    const col = head.split(';').indexOf('Things you own');
+    expect(col).toBeGreaterThan(0);
+    expect(first.split(';')[col]).toBe('80000');
+    expect(new Map(summaryRows(r.inputs, 'DKK')).get('Car')).toBe('100.000 kr today, loses 20% a year, at least 10.000 kr');
+  });
+  it('a check-in counts them; one saved before they were counted has none', () => {
+    const t = sanitizeTrack({ checkins: [{ id: 'a', date: '2026-01-31', cash: 1, ask: 0, depot: 0, pension: 0, home: 0, debt: 0, note: '' }] }, x => sanitizeInputs(x));
+    expect(t.checkins[0].things).toBe(0);
+    expect(checkInNetWorth({ ...t.checkins[0], things: 500 })).toBe(501);
+    expect(balancesToday({ ...BASE, things: [thing({}), thing({ value: 20_000 })] }).things).toBe(120_000);
   });
 });

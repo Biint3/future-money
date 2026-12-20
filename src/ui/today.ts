@@ -10,10 +10,10 @@ export function renderToday(I: Inputs, v: View): void {
   const b = balancesToday(I);
   const equity = b.home - b.debt;
   const liquid = b.cash + b.ask + b.depot;
-  const total = liquid + b.pension + equity;
+  const total = liquid + b.pension + equity + b.things;
   // composition bar, in the net worth chart's colour order; negative equity is left out of the bar
   const parts: [string, number, number][] = [
-    ['Cash', b.cash, 1], [wrapperShort(I), b.ask, 2], ['Investment account', b.depot, 3], ['Pension', b.pension, 4], ['Home equity', Math.max(0, equity), 5],
+    ['Cash', b.cash, 1], [wrapperShort(I), b.ask, 2], ['Investment account', b.depot, 3], ['Pension', b.pension, 4], ['Home equity', Math.max(0, equity), 5], ['Things you own', b.things, 6],
   ];
   const pos = parts.reduce((s, p) => s + Math.max(0, p[1]), 0);
   const bar = pos > 0
@@ -32,6 +32,7 @@ export function renderToday(I: Inputs, v: View): void {
     `<b>${esc(v.money(liquid))}</b> liquid (cash and investments you can sell)`,
     b.pension ? `<b>${esc(v.money(b.pension))}</b> in pension (locked until payout)` : '',
     homes ? `<b>${esc(v.money(equity))}</b> home equity (${esc(v.money(b.home))} home − ${esc(v.money(b.debt))} loans)` : '',
+    b.things ? `<b>${esc(v.money(b.things))}</b> in things you own (never spent)` : '',
   ].filter(Boolean);
   byId('todayBody').innerHTML = `
     <p class="todayline">${figures.join(sep)}</p>
@@ -40,7 +41,7 @@ export function renderToday(I: Inputs, v: View): void {
     <details class="todaymore"><summary>Show the breakdown</summary>
     <table class="today"><tbody>
       ${row('Cash', b.cash, 1)}${wrapperLabel(I.taxSystem) || b.ask ? row(wrapperLabel(I.taxSystem) ?? 'Tax-advantaged account', b.ask, 2) : ''}${row('Investment account', b.depot, 3)}${row('Pension', b.pension, 4)}
-      ${homes ? row(`${homes === 1 ? 'Home' : `${homes} homes`}, today's value`, b.home, null) + row('Mortgage and bank loans', -b.debt, null) + row('Home equity', equity, 5) : ''}
+      ${homes ? row(`${homes === 1 ? 'Home' : `${homes} homes`}, today's value`, b.home, null) + row('Mortgage and bank loans', -b.debt, null) + row('Home equity', equity, 5) : ''}${row('Things you own', b.things, 6)}
       ${row('Net worth', total, null, 'tot')}
     </tbody></table></details>
     ${total === 0 ? '<p class="note">Enter your balances under "Savings &amp; investing" (and any home you own under Housing) to see where you stand.</p>' : ''}`;

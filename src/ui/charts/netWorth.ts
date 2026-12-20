@@ -9,14 +9,18 @@ import { countryShort } from '../taxNames';
 import { FONT, monthAgeAxis, moneyAxis, palette, tipItems, tooltipBase, type Option } from './theme';
 
 type Acc = (p: Point) => number;
-/** The stacked accounts; the tax-advantaged one is named after the country's account (ASK, Roth IRA). */
-export const accounts = (wrapper = 'ASK'): [string, Acc][] => [
+/**
+ * The stacked accounts; the tax-advantaged one is named after the country's account (ASK, Roth IRA). Things you own
+ * come last, only in a plan that has some (`things`).
+ */
+export const accounts = (wrapper = 'ASK', things = true): [string, Acc][] => [
   ['Cash', p => p.cash], [wrapper, p => p.ask], ['Investment account', p => p.depot], ['Pension', p => p.pension], ['Home equity', p => p.home - p.debt],
+  ...(things ? [['Things you own', (p: Point) => p.things ?? 0] as [string, Acc]] : []),
 ];
 
 /** `total`: what the total line is called (the plan's name when other plans are compared). */
-export function netWorthKeys(wrapper = 'ASK', total = 'Total'): string {
-  return accounts(wrapper).map(([n], i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>${esc(total)}</span>`;
+export function netWorthKeys(wrapper = 'ASK', total = 'Total', things = false): string {
+  return accounts(wrapper, things).map(([n], i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('') + `<span><i style="background:var(--ink);height:3px"></i>${esc(total)}</span>`;
 }
 
 /** Index of the first point on or after a date: the month end that first shows an event. */
@@ -170,7 +174,7 @@ export function renderNetWorth(chart: ECharts, res: RunResult, ms: Milestones, v
     xAxis: monthAgeAxis(C, P.map(p => p.age), narrow, years, span),
     yAxis: moneyAxis(C, axisFmt),
     series: [
-      ...accounts(wrapper).map(([n, get], i) => ({
+      ...accounts(wrapper, P.some(p => p.things > 0)).map(([n, get], i) => ({
         name: n, type: 'line' as const, stack: 'nw', symbol: 'none', lineStyle: { width: 1, color: C.bg }, areaStyle: { color: C.s[i], opacity: 0.92 }, itemStyle: { color: C.s[i] },
         emphasis: { disabled: true }, data: P.map(p => Math.max(0, v.disp(p, get(p)))),
         endLabel: narrow || Z.r || cmp.length ? undefined : { show: true, formatter: (q: { value: unknown; seriesName?: string; dataIndex?: number }) => (Number(q.value) < (total[q.dataIndex ?? total.length - 1] ?? maxT) * 0.06 ? '' : q.seriesName ?? ''), color: C.ink, fontSize: 12 },

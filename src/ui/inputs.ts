@@ -8,6 +8,8 @@ import { S, pushHistory, save } from './state';
 import { renderHomes, homeChanged } from './homes';
 import { PARTNER, careerChanged, renderCareer } from './career';
 import { childChanged, renderChildren } from './children';
+import { renderThings, thingChanged } from './things';
+import type { Thing } from '../engine';
 
 /** Spending fields shown under the children list. */
 const KID_KEYS = new Set<string>(['childCost', 'childBenefit']);
@@ -109,7 +111,7 @@ function groupFields(fields: Field[]): string {
 }
 
 export function renderFields(): void {
-  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.children ? '<div class="hread" id="spendSum"></div>' : ''}${groupFields(g.children ? g.fields.filter(f => !KID_KEYS.has(f.key)) : g.fields)}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.partnerCareer ? '<div id="pcareerWrap"><h3 class="sub3">Partner\'s breaks and job changes</h3><div id="pcareer"></div><div class="btns"><button type="button" class="btn" id="addPBreak">+ Add a break</button><button type="button" class="btn" id="addPJob">+ Add a job change</button></div></div>' : ''}${g.children ? `<h3 class="sub3">Children</h3><div id="kids"></div>${groupFields(g.fields.filter(f => KID_KEYS.has(f.key)))}<button type="button" class="btn" id="addKid">+ Add a child</button>` : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}</details>`).join('');
+  byId('fields').innerHTML = GROUPS.map((g, gi) => `<details ${g.open ? 'open' : ''}><summary>${esc(g.title)}</summary>${g.note ? `<p class="note" id="gnote${gi}"></p>` : ''}${g.children ? '<div class="hread" id="spendSum"></div>' : ''}${groupFields(g.children ? g.fields.filter(f => !KID_KEYS.has(f.key)) : g.fields)}${g.career ? '<h3 class="sub3">Breaks, job changes and moves abroad</h3><div id="career"></div><div class="btns"><button type="button" class="btn" id="addBreak">+ Add a break</button><button type="button" class="btn" id="addJob">+ Add a job change</button><button type="button" class="btn" id="addMove">+ Add a move abroad</button></div>' : ''}${g.partnerCareer ? '<div id="pcareerWrap"><h3 class="sub3">Partner\'s breaks and job changes</h3><div id="pcareer"></div><div class="btns"><button type="button" class="btn" id="addPBreak">+ Add a break</button><button type="button" class="btn" id="addPJob">+ Add a job change</button></div></div>' : ''}${g.children ? `<h3 class="sub3">Children</h3><div id="kids"></div>${groupFields(g.fields.filter(f => KID_KEYS.has(f.key)))}<button type="button" class="btn" id="addKid">+ Add a child</button>` : ''}${g.homes ? '<div id="homes"></div><button type="button" class="btn" id="addHome">+ Add a home</button>' : ''}${g.things ? '<h3 class="sub3">Things you own</h3><div id="things"></div><button type="button" class="btn" id="addThing">+ Add a thing you own</button>' : ''}</details>`).join('');
   fillFields();
 }
 
@@ -121,6 +123,7 @@ export function fillFields(): void {
   renderHomes();
   renderCareer();
   renderChildren();
+  renderThings();
   refreshShown();
 }
 
@@ -171,6 +174,8 @@ export function readField(el: HTMLInputElement | HTMLSelectElement): boolean {
   if (c) return careerChanged(+c[1], c[2] as keyof CareerStep, el);
   const pc = /^pc(\d+)_(\w+)$/.exec(el.id);
   if (pc) return careerChanged(+pc[1], pc[2] as keyof CareerStep, el, PARTNER);
+  const t = /^t(\d+)_(\w+)$/.exec(el.id);
+  if (t) return thingChanged(+t[1], t[2] as keyof Thing, el);
   const k = /^k(\d+)$/.exec(el.id);
   if (k) return childChanged(+k[1], el as HTMLInputElement);
   const key = el.id.slice(2), f = FIELD_BY_KEY.get(key);

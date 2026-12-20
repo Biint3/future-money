@@ -16,6 +16,7 @@ export function renderTable(res: RunResult, v: View, mc: McSummary | null): void
     ['Invested', r => fl(r, r.invested - r.withdrawn)], ['Cash', r => m(r, r.cash)], [wrapperShort(I), r => m(r, r.ask)], ['Invest. acct', r => m(r, r.depot)],
     ['Pension', r => m(r, r.pension)], ['Home', r => m(r, r.home)], ['Debt', r => m(r, r.debt)],
   ];
+  if (Y.some(r => r.things)) cols.splice(cols.length - 1, 0, ['Things', r => m(r, r.things)]);
   if (mc && mc.ages.length === Y.length) {
     const b = v.real ? mc.real : mc.nominal;
     cols.push(['Net worth P10', (_, i) => v.money(b.p10[i])], ['P50', (_, i) => v.money(b.p50[i])], ['P90', (_, i) => v.money(b.p90[i])]);

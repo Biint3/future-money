@@ -346,10 +346,10 @@ export const HOME_FIELDS: Field<Home>[] = HOME_SECTIONS.flatMap(s => s.fields);
 
 /** How a thing's value changes, as the person picks it. */
 export const THING_RULES: ReadonlyArray<readonly [Thing['rule'], string]> = [
-  ['fixed', 'Keeps its value (you update it)'],
-  ['declining', 'Loses value: a share a year'],
-  ['straight', 'Loses value evenly until a date'],
-  ['growing', 'Gains value: a share a year'],
+  ['fixed', 'Keeps its value'],
+  ['declining', 'Loses a share a year'],
+  ['straight', 'Loses evenly to a date'],
+  ['growing', 'Gains a share a year'],
 ];
 /** At most this many things. */
 export const MAX_THINGS = 50;
