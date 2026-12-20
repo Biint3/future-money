@@ -128,6 +128,12 @@ describe('Kontoro: things you own', () => {
     expect(a[0].asset).toBeUndefined();
   });
 
+  it('reads sport gear (a bike) as its own type', () => {
+    const r = parseSnapshot({ ...raw2, accounts: [{ id: 'b', name: 'Bike', currency: 'DKK', balance: 8000, kind: 'asset', asset: { type: 'sport', rule: 'declining', perYear: 0.15, floor: 1200 } }] });
+    if ('error' in r) throw new Error(r.error);
+    expect(r.snap.accounts[0].asset?.type).toBe('sport');
+  });
+
   it('guesses: a home to Home value, other things to Things you own, a loan to Loan', () => {
     expect(snap2().accounts.map(guessBucket)).toEqual(['cash', 'things', 'things', 'things', 'home', 'things', 'debt']);
     // archived wins over everything
