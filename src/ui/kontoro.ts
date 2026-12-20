@@ -14,7 +14,7 @@ export const SNAPSHOT_VERSION = 1;
 export interface SnapPoint { date: string; balance: number; dkk?: number }
 
 /** Kontoro's types of things you own. */
-export const ASSET_TYPES = ['home', 'vehicle', 'furniture', 'electronics', 'watch', 'jewellery', 'art', 'collectible', 'other'] as const;
+export const ASSET_TYPES = ['home', 'vehicle', 'furniture', 'electronics', 'sport', 'watch', 'jewellery', 'art', 'collectible', 'other'] as const;
 export type AssetType = typeof ASSET_TYPES[number];
 const RULES: readonly ThingRule[] = ['fixed', 'declining', 'straight', 'growing'];
 

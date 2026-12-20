@@ -27,7 +27,7 @@
             "type": "object",
             "description": "Optional, on an account of kind 'asset': what it is and how Kontoro values it. Amounts in the account's currency, major units; the planner converts them at `dkk / balance` when `dkk` is given, else at its own rates.",
             "properties": {
-              "type": { "type": "string", "description": "home | vehicle | furniture | electronics | watch | jewellery | art | collectible | other. An unknown type reads as 'other'. A home goes to the planner's Home value, anything else to Things you own." },
+              "type": { "type": "string", "description": "home | vehicle | furniture | electronics | sport | watch | jewellery | art | collectible | other. An unknown type reads as 'other'. A home goes to the planner's Home value, anything else to Things you own." },
               "rule": { "type": "string", "description": "How its value changes: fixed | declining | straight | growing. An unknown rule reads as 'fixed'." },
               "perYear": { "type": "number", "minimum": 0, "description": "declining: the share lost a year; growing: the share gained a year (decimal, 0.15 = 15 %)." },
               "floor": { "type": "number", "minimum": 0, "description": "declining: never below this." },
