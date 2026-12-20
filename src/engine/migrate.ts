@@ -62,7 +62,7 @@ function yearsToDates(raw: Raw): Raw {
 
 /** Brings saved inputs of any earlier version to the current shape. Current input passes unchanged. */
 export function migrateInputs(raw: Raw): Raw {
-  return depotShare(take53Choice(yearsToDates(singlePurchaseToHomes(raw))));
+  return withThings(depotShare(take53Choice(yearsToDates(singlePurchaseToHomes(raw)))));
 }
 
 /** The § 53 A payout was briefly a switch (take it out before moving); now a choice. */
@@ -81,4 +81,10 @@ function depotShare(raw: Raw): Raw {
   if (!('depotLager' in raw)) out.depotLager = raw.depotMode === 'realisation' ? 0 : 1;
   delete out.depotMode;
   return out;
+}
+
+/** Saved before things you own were in the plan: none. Only for whole inputs (a scenario's changes have no homes). */
+function withThings(raw: Raw): Raw {
+  if (Array.isArray(raw.things) || !Array.isArray(raw.homes)) return raw;
+  return { ...raw, things: [] };
 }

@@ -2,10 +2,13 @@
 // month by month, when it was saved). Pure: no DOM, unit-tested.
 import { dayFrom, dayOf, isIsoDate, ymd, type Inputs, type RunResult } from '../engine';
 
-/** Real balances on one date, DKK nominal. `home` is the market value of homes owned, `debt` all loans. */
+/**
+ * Real balances on one date, DKK nominal. `home` is the market value of homes owned, `debt` all loans, `things` the
+ * value of things you own (0 in check-ins saved before they were counted).
+ */
 export interface CheckIn {
   id: string; date: string;
-  cash: number; ask: number; depot: number; pension: number; home: number; debt: number;
+  cash: number; ask: number; depot: number; pension: number; home: number; debt: number; things: number;
   note: string;
 }
 
@@ -24,16 +27,17 @@ export const emptyTrack = (): Track => ({ checkins: [], plans: [] });
 /** At most this many saved plans, so the cloud copy stays well under its 256 KiB document limit. */
 export const MAX_PLANS = 10;
 
-export const checkInNetWorth = (c: CheckIn): number => c.cash + c.ask + c.depot + c.pension + c.home - c.debt;
+export const checkInNetWorth = (c: CheckIn): number => c.cash + c.ask + c.depot + c.pension + c.home - c.debt + c.things;
 
-export type Balances = Pick<CheckIn, 'cash' | 'ask' | 'depot' | 'pension' | 'home' | 'debt'>;
+export type Balances = Pick<CheckIn, 'cash' | 'ask' | 'depot' | 'pension' | 'home' | 'debt' | 'things'>;
 
-/** Today's balances from the inputs: the accounts, homes owned today at today's value, and their loans. */
+/** Today's balances from the inputs: the accounts, homes owned today at today's value, their loans, and things you own. */
 export function balancesToday(I: Inputs): Balances {
   const owned = I.homes.filter(h => h.ownedNow), together = I.partner && (!isIsoDate(I.partnerFrom) || I.partnerFrom <= I.startDate);
   return {
     cash: I.cash + (together ? I.partnerSavings : 0), ask: I.ask, depot: I.depot, pension: I.pension + (together ? I.partnerPension : 0),
     home: owned.reduce((s, h) => s + h.price, 0), debt: owned.reduce((s, h) => s + h.mortgageDebt + h.bankDebt, 0),
+    things: (I.things ?? []).reduce((s, t) => s + t.value, 0),
   };
 }
 
@@ -94,7 +98,7 @@ export function sanitizeTrack(raw: unknown, sanitizeInputs: (x: unknown) => Inpu
     const o = c as Record<string, unknown>;
     const keys = ['cash', 'ask', 'depot', 'pension', 'home', 'debt'] as const;
     if (!str(o.id) || !isIsoDate(o.date) || !keys.every(k => num(o[k]))) return [];
-    return [{ id: o.id, date: o.date, cash: o.cash as number, ask: o.ask as number, depot: o.depot as number, pension: o.pension as number, home: o.home as number, debt: o.debt as number, note: str(o.note, 500) ? o.note : '' }];
+    return [{ id: o.id, date: o.date, cash: o.cash as number, ask: o.ask as number, depot: o.depot as number, pension: o.pension as number, home: o.home as number, debt: o.debt as number, things: num(o.things) ? o.things : 0, note: str(o.note, 500) ? o.note : '' }];
   });
   const plans = (Array.isArray(r.plans) ? r.plans : []).flatMap((p): SavedPlan[] => {
     if (!p || typeof p !== 'object') return [];

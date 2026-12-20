@@ -135,6 +135,36 @@ export interface Inputs {
   rent: number;
   /** Homes owned today or bought later, in any number, overlapping allowed. */
   homes: Home[];
+  /**
+   * Things you own besides homes and accounts (a car, furniture, a watch, art): each worth `value` today, following
+   * its own rule. They count in net worth only: never sold or spent, no tax, no market shocks.
+   */
+  things: Thing[];
+}
+
+/**
+ * How a thing's value changes from today's, in nominal DKK (t: years since the start date on the month scale).
+ * fixed: keeps today's value. declining: loses `perYear` of its value a year, never below `floor`. straight: falls
+ * evenly from today's value to `residual` on `until`, then stays. growing: gains `perYear` a year.
+ */
+export type ThingRule = 'fixed' | 'declining' | 'straight' | 'growing';
+
+/** Something you own and keep (Kontoro's "Things you own"). Amounts DKK, rates decimals. */
+export interface Thing {
+  /** Stable id within the list (made by the app, or Kontoro's account id when imported). */
+  id?: string;
+  name: string;
+  /** Its value today. */
+  value: number;
+  rule: ThingRule;
+  /** declining: the share lost a year; growing: the share gained a year. */
+  perYear: number;
+  /** declining: never below this. */
+  floor: number;
+  /** straight: the day it reaches `residual`, ISO. */
+  until: string;
+  /** straight: the value it ends at. */
+  residual: number;
 }
 
 /**
@@ -457,7 +487,10 @@ export interface YearRow {
   /** Cash from selling homes after selling costs and repaying their loans. */
   saleNet: number;
   cash: number; ask: number; depot: number; pension: number;
-  home: number; mortgage: number; bankLoan: number; debt: number; equity: number; netWorth: number; liquid: number;
+  home: number; mortgage: number; bankLoan: number; debt: number; equity: number;
+  /** Things you own (`Inputs.things`) at their value on 31 December; part of net worth, never of liquid money. */
+  things: number;
+  netWorth: number; liquid: number;
   homes: HomeYear[];
 }
 
@@ -467,7 +500,10 @@ export interface Point {
   /** Age in years, with the fraction since the last birthday. */
   age: number;
   deflator: number;
-  cash: number; ask: number; depot: number; pension: number; home: number; debt: number; netWorth: number;
+  cash: number; ask: number; depot: number; pension: number; home: number; debt: number;
+  /** Things you own, at their value that day. */
+  things: number;
+  netWorth: number;
 }
 
 export interface PlanEvent {

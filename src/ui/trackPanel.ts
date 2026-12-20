@@ -16,7 +16,7 @@ let undoTrack: Track | null = null;
 const deleted = (what: string) => { byId('trackMsg').innerHTML = `Deleted ${esc(what)}. <button type="button" class="btn small" data-tr="undodel">Undo</button>`; };
 
 const CK_FIELDS: [keyof CheckIn, string][] = [
-  ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Investment account'], ['pension', 'Pension'], ['home', 'Homes (value)'], ['debt', 'Loans'],
+  ['cash', 'Cash'], ['ask', 'ASK'], ['depot', 'Investment account'], ['pension', 'Pension'], ['home', 'Homes (value)'], ['debt', 'Loans'], ['things', 'Things you own'],
 ];
 
 const NOW_FIELDS: ['cash' | 'ask' | 'depot' | 'pension', string][] = [['cash', 'Cash'], ['ask', 'Tax-advantaged account (ASK)'], ['depot', 'Investment account'], ['pension', 'Pension']];
@@ -28,6 +28,7 @@ function renderNowForm(): void {
   byId('ckNow').innerHTML = `<p class="note">Your balances today, ${fmtDate(S.inp.startDate)}. Saving records a check-in and updates the same fields in the form.</p>
     <div class="ckgrid">${fields.map(([k, n]) => `<label>${n} (${u})<input id="now_${k}" inputmode="decimal" value="${esc(formatInput(S.inp[k], 'money', S.cur, S.inp.eurDkk))}"></label>`).join('')}</div>
     ${b.home ? `<p class="note">Homes: ${esc(fmtMoney(b.home, S.cur, S.inp.eurDkk))} value, ${esc(fmtMoney(b.debt, S.cur, S.inp.eurDkk))} loans, from the home cards under Housing.</p>` : ''}
+    ${b.things ? `<p class="note">Things you own: ${esc(fmtMoney(b.things, S.cur, S.inp.eurDkk))}, from their cards under Savings &amp; investing.</p>` : ''}
     <div class="btns"><button type="button" class="btn" id="ckNowSave">Save today's balances</button></div>`;
 }
 
@@ -80,7 +81,7 @@ export function trackClick(t: HTMLElement, res: RunResult | null, afterInputsCha
     const date = parseDate(byId<HTMLInputElement>('ck_date').value);
     if (!date) { msg('Pick a date for the check-in.'); return false; }
     if (dayOf(date) > dayOf(S.inp.startDate)) { msg('A check-in records real balances, so its date cannot be in the future.'); return false; }
-    const c: CheckIn = { id: newId(), date, cash: 0, ask: 0, depot: 0, pension: 0, home: 0, debt: 0, note: byId<HTMLInputElement>('ck_note').value.trim().slice(0, 200) };
+    const c: CheckIn = { id: newId(), date, cash: 0, ask: 0, depot: 0, pension: 0, home: 0, debt: 0, things: 0, note: byId<HTMLInputElement>('ck_note').value.trim().slice(0, 200) };
     for (const [k, n] of CK_FIELDS) {
       const text = byId<HTMLInputElement>(`ck_${k}`).value.trim();
       const v = text === '' ? 0 : parseNumber(text, 'money');

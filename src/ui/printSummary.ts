@@ -14,7 +14,7 @@ const KEYS = [
   'inflation', 'eqReturn', 'penReturn', 'swr',
 ];
 
-/** Label and value of each key assumption, then homes, work changes, the partner and children. */
+/** Label and value of each key assumption, then homes, things you own, work changes, the partner and children. */
 export function summaryRows(I: Inputs, cur: Currency): [string, string][] {
   const out: [string, string][] = [];
   for (const k of KEYS) {
@@ -29,6 +29,12 @@ export function summaryRows(I: Inputs, cur: Currency): [string, string][] {
   for (const h of I.homes) {
     const when = h.ownedNow ? 'owned today' : `bought ${fmtDate(h.buyDate)}`;
     out.push([h.name, `${money(h.price)}, ${when}${h.sell ? `, sold ${fmtDate(h.sellDate)}` : ''}`]);
+  }
+  for (const t of I.things ?? []) {
+    const pc = (x: number) => `${+(x * 100).toFixed(1)}%`.replace('.', ',');
+    const how = t.rule === 'declining' ? `loses ${pc(t.perYear)} a year${t.floor > 0 ? `, at least ${money(t.floor)}` : ''}`
+      : t.rule === 'growing' ? `gains ${pc(t.perYear)} a year` : t.rule === 'straight' ? `to ${money(t.residual)} by ${fmtDate(t.until)}` : 'keeps its value';
+    out.push([t.name, `${money(t.value)} today, ${how}`]);
   }
   const step = (c: Inputs['career'][number]) => (c.kind === 'break' ? `break ${fmtDate(c.from)} to ${fmtDate(c.to)}` : c.kind === 'move' ? `move ${fmtDate(c.from)}` : `from ${fmtDate(c.from)}`);
   for (const c of I.career) out.push([c.name || 'Work change', step(c)]);

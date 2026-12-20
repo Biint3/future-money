@@ -8,6 +8,7 @@ import { ES_2026 } from './tax/es/rates-2026';
 import { esPensionDetail, folkepensionShare } from './statePension';
 import { careerSegments, partnerWork, residence } from './career';
 import { NO_DEFERRAL, deferOnLeaving, defers, repayOnSale, type ExitDeferral } from './tax/dk/exitDeferral';
+import { thingsAt } from './things';
 
 export function annuity(principal: number, rateY: number, months: number): number {
   if (principal <= 0 || months <= 0) return 0;
@@ -125,6 +126,7 @@ function medianInvestments(inp: Partial<Inputs>, I: Inputs): number[] {
 export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const I: Inputs = { ...DEFAULTS, ...inp };
   I.homes = (I.homes ?? []).map(h => ({ ...HOME_DEFAULTS, ...h }));
+  I.things = I.things ?? [];
   // tax rules by country, built once; T is the country you live in today
   const systems = new Map<TaxSystemId, TaxSystem>();
   const sys = (id: TaxSystemId) => { let t = systems.get(id); if (!t) { t = getTaxSystem(I, id); systems.set(id, t); } return t; };
@@ -252,7 +254,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
   const snapshot = (day: number, deflator: number) => {
     let home = 0, debt = 0;
     for (const s of homes) { home += s.value; debt += s.mort + s.bank; }
-    points.push({ date: isoOf(day), age: ageAt(day), deflator, cash, ask, depot, pension: pen + pen2At(day) + penF, home, debt, netWorth: cash + ask + depot + pen + pen2At(day) + penF + home - debt });
+    const things = thingsAt(I.things, start, day);
+    points.push({ date: isoOf(day), age: ageAt(day), deflator, cash, ask, depot, pension: pen + pen2At(day) + penF, home, debt, things, netWorth: cash + ask + depot + pen + pen2At(day) + penF + home - debt + things });
   };
   if (opts.points) snapshot(start, 1);
   if (retireDay > start && retireDay < end) events.push({ date: isoOf(retireDay), age: I.retireAge, kind: 'retire', name: 'Retire' });
@@ -851,7 +854,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       for (let c = 0; c < 4; c++) if (imputedT[c] > 0 && useVal[i][c] > 0) hy[i].imputedTax += imputedT[c] * useVal[i][c] / homes.reduce((t, _, j) => t + useVal[j][c], 0);
       home += s.value; mort += s.mort; bank += s.bank;
     });
-    const debt = mort + bank, equity = home - debt;
+    const debt = mort + bank, equity = home - debt, things = thingsAt(I.things, start, yearEnd);
     years.push({
       year, age, working: yearStart < retireDay, spendLevel: retiredYear ? guard : 1, country: R.id, months, priceIndex: pi, deflator,
       gross: salaryT + empT + pSalT + pEmpT, salary: salaryT + pSalT, pensionContrib: ownT + empT + pOwnT + pEmpT, penPay: penPayT + pPayT + payFT, pensionAbroad: penF, penPayFree: penFreeT, pension53: pS, pension53Return: nki53,
@@ -859,8 +862,8 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
       incomeTax: act.total, am: act.am, shareTax, askTax, palTax: palTax + (pen2At(yearEnd) > 0 ? palTax2 : 0) + taxF, propTax: propTaxT + saleTaxYear, wealthTax, wealthTaxFull, dkSourceTax,
       housing: housingFixedT + interestPaid + principalPaid + refiCostYear, interestPaid, interestRelief, principalPaid, rentPaid: rentPaidT, rentalIncome: rentalT,
       living: livingT, invested: investedYear, withdrawn: withdrawnYear, purchaseCash, saleNet,
-      cash, ask, depot, pension: pen + pen2At(yearEnd) + penF, home, mortgage: mort, bankLoan: bank, debt, equity,
-      netWorth: cash + ask + depot + pen + pen2At(yearEnd) + penF + equity, liquid: cash + ask + depot, homes: hy,
+      cash, ask, depot, pension: pen + pen2At(yearEnd) + penF, home, mortgage: mort, bankLoan: bank, debt, equity, things,
+      netWorth: cash + ask + depot + pen + pen2At(yearEnd) + penF + equity + things, liquid: cash + ask + depot, homes: hy,
     });
   }
   events.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));

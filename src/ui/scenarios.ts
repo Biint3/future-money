@@ -3,8 +3,8 @@
 // not change that same thing itself. Homes and work changes are matched by id, field by field: a
 // scenario that changes the price of the house still follows the baseline's buying date for it. It may
 // also add items or leave out baseline items. Children are dates: a scenario adds or leaves out planned
-// children. What is true today (the start date, dates of birth, balances, the value and loans of homes
-// owned today, children already born) always comes from the baseline: one today, many futures.
+// children. What is true today (the start date, dates of birth, balances, the things you own, the value and loans
+// of homes owned today, children already born) always comes from the baseline: one today, many futures.
 // Pure: no DOM, unit-tested.
 import { DEFAULTS, ageOn, dayOf, migrateInputs, type CareerStep, type Home, type Inputs } from '../engine';
 import { FIELD_BY_KEY, HOME_FIELD_BY_KEY, freeId, sanitizeCareerStep, sanitizeHome, sanitizeInputs } from './schema';
@@ -46,7 +46,7 @@ const SCALAR_KEYS = (Object.keys(DEFAULTS) as Key[]).filter((k): k is ScalarKey 
 
 /** Inputs that describe today, always the baseline's. The partner's only when the baseline has one (a scenario may add a partner). */
 /** Where you live today too: a scenario moves abroad with a move on a date. */
-const TODAY_KEYS: ScalarKey[] = ['startDate', 'birthDate', 'taxSystem', 'cash', 'ask', 'depot', 'pension', 'alderNow', 'ordinaryNow', 'eurDkk'];
+const TODAY_KEYS: ScalarKey[] = ['startDate', 'birthDate', 'taxSystem', 'cash', 'ask', 'depot', 'pension', 'alderNow', 'ordinaryNow', 'eurDkk', 'things'];
 const PARTNER_TODAY_KEYS: ScalarKey[] = ['partnerBirth', 'partnerPension'];
 export const sharedKeys = (base: Inputs): ScalarKey[] => (base.partner ? [...TODAY_KEYS, ...PARTNER_TODAY_KEYS] : TODAY_KEYS);
 

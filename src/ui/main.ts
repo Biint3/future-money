@@ -9,6 +9,7 @@ import { homeClick, homeToggle, renderHomeReadouts } from './homes';
 import { spendingHtml, spendingYears } from './spending';
 import { careerClick, renderCareerReadouts } from './career';
 import { childClick } from './children';
+import { thingClick } from './things';
 import { initScenarioBar, renderScenarioBar, sayInBar, showPlan } from './scenarioBar';
 import { decorateForm, goToChange, lockedControl, scenarioFormClick } from './scenarioForm';
 import { changeLines, kpiDeltas } from './scenarioText';
@@ -211,8 +212,8 @@ function update(): void {
   const plans = comparedPlans(), evAlt = eventCompare(res);
   const cmp = [...plans.map(p => ({ name: p.name, res: p.res, k: p.k })), ...(evAlt ? [{ ...evAlt, event: true }] : [])];
   renderCmpWith();
-  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp), cmp.length ? `${S.scen.list.length ? activeName() : 'This plan'} (total)` : 'Total') + cmp.map(c => `<span class="dashkey">${'event' in c ? solidSwatch(26, true) : dashSwatch(c.k)}${esc(c.name)}</span>`).join('');
-  byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
+  byId('keys1').innerHTML = netWorthKeys(wrapperShort(S.inp), cmp.length ? `${S.scen.list.length ? activeName() : 'This plan'} (total)` : 'Total', S.inp.things.length > 0) + cmp.map(c => `<span class="dashkey">${'event' in c ? solidSwatch(26, true) : dashSwatch(c.k)}${esc(c.name)}</span>`).join('');
+  byId('c1cap').textContent = `Stacked by where the money sits. Home equity is value minus mortgage and bank loan.${S.inp.things.length ? ' Things you own count at their value, never as money to spend.' : ''}${v.real ? " In today's money: home values and investments grow only by what they earn above inflation." : ''}`;
   renderNetWorth(c1, res, ms, v, wrapperShort(S.inp), cmp, S.scen.list.length ? activeName() : 'This plan');
   setEventGrips(c1, res, dragHandlers);
   byId('keys2').innerHTML = incomeUseKeys(res);
@@ -694,7 +695,7 @@ installDatePicker();
 byId('fields').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement | null;
   if (t && lockedControl(t)) { fillFields(); update(); return; }
-  if (t?.id && /^(f_|h\d+_|c\d+_|pc\d+_|k\d+$)/.test(t.id) && readField(t)) { update(); keepFocusAfter(t); }
+  if (t?.id && /^(f_|h\d+_|c\d+_|pc\d+_|t\d+_|k\d+$)/.test(t.id) && readField(t)) { update(); keepFocusAfter(t); }
 });
 /**
  * Tab out of an input put back to the baseline's: the "Baseline ↺" chip it was moving to is gone, so
@@ -708,7 +709,7 @@ function keepFocusAfter(from: HTMLElement): void {
     (i >= 0 ? all[i + 1] ?? from : from).focus();
   }, 0);
 }
-byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (lockedControl(t) && (t as HTMLInputElement).type === 'checkbox') { e.preventDefault(); return; } if (scenarioFormClick(t)) return; if (homeClick(t) || careerClick(t) || childClick(t)) update(); });
+byId('fields').addEventListener('click', e => { const t = e.target as HTMLElement; if (lockedControl(t) && (t as HTMLInputElement).type === 'checkbox') { e.preventDefault(); return; } if (scenarioFormClick(t)) return; if (homeClick(t) || careerClick(t) || childClick(t) || thingClick(t)) update(); });
 // a slider says what it is set to while it moves; the plan recalculates when it is let go
 byId('fields').addEventListener('input', e => { const t = e.target as HTMLInputElement; if (t.type === 'range' && t.id) sliderText(t.id, +t.value / 100); });
 byId('fields').addEventListener('toggle', e => homeToggle(e.target as HTMLElement), true);
@@ -828,7 +829,7 @@ function buildPrint(): void {
     headline: [...byId('headline').querySelectorAll('.hm')].map(x => x.textContent).join(' · ') || byId('headline').textContent || '',
     subline: byId('subline').textContent ?? '',
     kpis: [...byId('kpis').children].map(k => [k.querySelector('b')?.textContent ?? '', k.querySelector('span')?.textContent ?? '']),
-    chart: chartPicture(), chartTitle: `Net worth by account, ${v.basisLabel}`, legend: netWorthKeys(wrapperShort(S.inp)),
+    chart: chartPicture(), chartTitle: `Net worth by account, ${v.basisLabel}`, legend: netWorthKeys(wrapperShort(S.inp), 'Total', S.inp.things.length > 0),
     events: [...byId('ev1').querySelectorAll('[data-ev]')].map(b => (b.textContent ?? '').replace('›', '').trim()),
     rows: summaryRows(S.inp, S.cur),
     note: "A planning model, not financial advice: it simplifies the tax rules and cannot know everything about your situation. Amounts in " + (S.cur === 'EUR' ? '€' : 'DKK') + ', ' + v.basisLabel + '. Made with plan.kontoro.app.',

@@ -15,8 +15,9 @@ what links them is one file format, the **balances snapshot**, that Kontoro writ
 
 Opened with *Import a file* (a `.json` whose `format` is `kontoro-snapshot`), it shows *Update from Kontoro*:
 
-1. Each account with its balance and where it goes: Cash, ASK, Investment account, Pension, Home value, Loan or Leave
-   out. The first time, a guess from its name, group and kind (`guessBucket`: "ASK" → ASK, "PFA"/"pension" →
+1. Each account with its balance and where it goes: Cash, ASK, Investment account, Pension, Home value, Things you
+   own, Loan or Leave out. The first time, a guess from its name, group and kind (`guessBucket`: kind `asset` → Home
+   value when its `asset.type` is `home`, else Things you own; kind `loan` → Loan; "ASK" → ASK, "PFA"/"pension" →
    Pension, "realkredit"/"loan" → Loan, the Investment group → Investment account, a card → Cash, archived, "owed" and
    "spread" accounts → Leave out); after that, the person's choice, remembered on the device by account id.
    *ASK + investment account* splits one broker account that holds both (Saxo, Nordnet): the person enters today's
@@ -26,7 +27,12 @@ Opened with *Import a file* (a `.json` whose `format` is `kontoro-snapshot`), it
    account in another currency without `dkk` is left out, and said so.
 3. *Update my balances* puts Cash, ASK, Investment account and Pension into the form (the baseline's, shared by every
    scenario; a bucket adding up below zero counts as 0) and records a check-in on `asOf`. Home value and loans
-   only go into check-ins: from Kontoro when an account goes there, else from the home cards.
+   only go into check-ins: from Kontoro when an account goes there, else from the home cards. **Things you own**: each
+   account there becomes one thing in the plan (under Savings & investing), its id Kontoro's account id, its value in
+   DKK and its rule from `asset` (an unknown type reads as other, an unknown rule as fixed), the amounts converted at
+   `dkk / balance` (else the plan's rates). A thing from an earlier file with the id of an account in this one is
+   replaced (or dropped, when that account now goes elsewhere); things made by hand stay. Check-ins take the things'
+   total from Kontoro when an account goes there, else from the plan's things.
 4. With `history`, each earlier date becomes a check-in too (Plan vs. reality), an account counting with its
    latest point on or before that date. A check-in already on one of those dates is replaced. Undo undoes it all.
 
@@ -34,7 +40,10 @@ Opened with *Import a file* (a `.json` whose `format` is `kontoro-snapshot`), it
 
 See the schema. In short: `format`, `version`, `exported`, `asOf` (the day whose end-of-day balances these are),
 and `accounts` (`id`, `name`, `group`, `currency`, `balance` in major units with loans and cards negative,
-`dkk` recommended for every account not in DKK, `kind`, `archived`, optional `history`). History: month ends,
+`dkk` recommended for every account not in DKK, `kind` ('', 'owed', 'spread', 'asset', 'loan'), `archived`, optional
+`history`, and on an `asset` account an optional `asset` object: `type`, `rule` (fixed, declining, straight, growing),
+`perYear`, `floor`, `until`, `residual`, `bought` (example: `tests/fixtures/kontoro-snapshot-assets.json`). Added in
+version 1, as optional fields. History: month ends,
 the same dates for every account, from each account's first activity (an account that did not exist yet has no
 point then). The brief for Kontoro's side is `docs/kontoro-export-brief.md`.
 

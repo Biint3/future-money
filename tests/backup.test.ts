@@ -5,7 +5,7 @@ import { sanitizeInputs } from '../src/ui/schema';
 import { BASE, emptyScenarios, type ScenarioState } from '../src/ui/scenarios';
 import type { CheckIn, SavedPlan, Track } from '../src/ui/tracking';
 
-const ci = (id: string, date: string, cash: number): CheckIn => ({ id, date, cash, ask: 0, depot: 0, pension: 0, home: 0, debt: 0, note: '' });
+const ci = (id: string, date: string, cash: number): CheckIn => ({ id, date, cash, ask: 0, depot: 0, pension: 0, home: 0, debt: 0, things: 0, note: '' });
 const plan = (id: string, savedOn: string): SavedPlan => ({ id, name: id, savedOn, start: savedOn, nw: [1, 2], inputs: { ...DEFAULTS } });
 const san = (x: unknown) => sanitizeInputs(x);
 

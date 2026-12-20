@@ -4,7 +4,7 @@
 import { S, editBaseline, pushHistory, save } from './state';
 import { esc, fmtDate, fmtMoneyExact, formatInput, inputToEngine, parseNumber, unitSymbol } from './format';
 import { balancesToday, newId, upsertCheckIn, type Balances } from './tracking';
-import { BUCKETS, askShare, bucketOf, checkInBalances, formBalances, pastBalances, readMapping, readSplits, toDkk, totals, type Bucket, type Mapping, type Snapshot, type Splits } from './kontoro';
+import { BUCKETS, askShare, bucketOf, checkInBalances, formBalances, pastBalances, readMapping, readSplits, thingsFromSnapshot, toDkk, totals, type Bucket, type Mapping, type Snapshot, type Splits } from './kontoro';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const MAP_KEY = 'nw-proj-kontoro-map';
@@ -45,7 +45,10 @@ function summary(): void {
   const c = checkInBalances(b, snap, map, balancesToday(S.base));
   const src = (from: 'kontoro' | 'cards') => (from === 'kontoro' ? 'from Kontoro' : 'from your home cards');
   const loans = `<p class="note">For the check-in, home value ${esc(money(c.home))} ${src(c.homeFrom)} and loans ${esc(money(c.debt))} ${src(c.debtFrom)}; the home cards themselves stay as they are.</p>`;
-  byId('kontoroSum').innerHTML = `<ul class="ksum">${line}</ul>${neg}${loans}`;
+  // things you own: one card each under Savings & investing, replacing those this file made before
+  const T = thingsFromSnapshot(snap, map, fx(), S.base.things, S.base.startDate), n = T.filter(t => snap!.accounts.some(a => a.id === t.id)).length;
+  const things = n || T.length !== S.base.things.length ? `<li>Things you own: <span class="src">${esc(money(S.base.things.reduce((x, t) => x + t.value, 0)))} →</span> <b>${esc(money(T.reduce((x, t) => x + t.value, 0)))}</b> <span class="src">(${n} from Kontoro, each with how its value changes)</span></li>` : '';
+  byId('kontoroSum').innerHTML = `<ul class="ksum">${line}${things}</ul>${neg}${loans}`;
   const past = pastBalances(snap, map, fx(), splits).length;
   byId('kontoroPastBox').hidden = past === 0;
   byId('kontoroPastN').textContent = `${past} earlier date${past === 1 ? '' : 's'}`;
@@ -101,12 +104,13 @@ export function initKontoro(done: (msg: string) => void): void {
     storeSplits(sp);
     const { b, skipped } = totals(s, mine, fx(), sp), f = formBalances(b);
     pushHistory('the Kontoro update', false, true);
-    editBaseline(base => ({ ...base, cash: f.cash, ask: f.ask, depot: f.depot, pension: f.pension }));
-    // homes and loans: Kontoro's when an account goes there, else the home cards' (today's values, also for past dates)
+    editBaseline(base => ({ ...base, cash: f.cash, ask: f.ask, depot: f.depot, pension: f.pension, things: thingsFromSnapshot(s, mine, fx(), base.things, base.startDate) }));
+    // homes, loans and things: Kontoro's when an account goes there, else the plan's (today's values, also for past dates)
     const cards = balancesToday(S.base);
     const checkIn = (date: string, x: Balances, past: boolean) => {
-      const { homeFrom, debtFrom, ...c } = checkInBalances(x, s, mine, cards);
-      const approx = past && (homeFrom === 'cards' || debtFrom === 'cards') && (c.home || c.debt) ? '; homes at today\'s values' : '';
+      const { homeFrom, debtFrom, thingsFrom, ...c } = checkInBalances(x, s, mine, cards);
+      const homesNow = (homeFrom === 'cards' || debtFrom === 'cards') && (c.home || c.debt), thingsNow = thingsFrom === 'cards' && c.things > 0;
+      const approx = past && (homesNow || thingsNow) ? `; ${homesNow && thingsNow ? 'homes and things' : homesNow ? 'homes' : 'things'} at today's values` : '';
       S.track = upsertCheckIn(S.track, { id: newId(), date, ...c, note: `From Kontoro${approx}` });
     };
     checkIn(s.asOf, b, false);
@@ -114,7 +118,8 @@ export function initKontoro(done: (msg: string) => void): void {
     for (const p of past) checkIn(p.date, p.b, true);
     save();
     const left = skipped.length ? ` Left out (no exchange rate): ${skipped.map(a => a.name).join(', ')}.` : '';
-    done(`Updated your balances from Kontoro (${fmtDate(s.asOf)}) and recorded ${1 + past.length} check-in${past.length ? 's' : ''}; Undo brings yours back.${left}`);
+    const nt = S.base.things.filter(t => s.accounts.some(a => a.id === t.id)).length;
+    done(`Updated your balances${nt ? ` and ${nt} thing${nt === 1 ? '' : 's'} you own` : ''} from Kontoro (${fmtDate(s.asOf)}) and recorded ${1 + past.length} check-in${past.length ? 's' : ''}; Undo brings yours back.${left}`);
     snap = null;
   });
 }

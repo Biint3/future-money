@@ -119,7 +119,7 @@ describe('migrating saved inputs', () => {
   });
   it('drops the home when no purchase was planned and leaves new inputs alone', () => {
     expect((migrateInputs({ buy: false, price: 1 }) as { homes: Home[] }).homes).toEqual([]);
-    const fresh = { birthDate: '1990-05-05', homes: [{ buyDate: '2030-04-01' }] };
+    const fresh = { birthDate: '1990-05-05', homes: [{ buyDate: '2030-04-01' }], things: [] };
     expect(migrateInputs(fresh)).toEqual(fresh);
   });
 });
