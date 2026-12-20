@@ -9,7 +9,7 @@ import {
 import { dayOf } from '../src/engine';
 
 const base = (): Inputs => ({ ...DEFAULTS, homes: [], startDate: '2027-03-15' });
-const ck = (date: string, cash: number, id = date): CheckIn => ({ id, date, cash, ask: 0, depot: 0, pension: 0, home: 0, debt: 0, note: '' });
+const ck = (date: string, cash: number, id = date): CheckIn => ({ id, date, cash, ask: 0, depot: 0, pension: 0, home: 0, debt: 0, things: 0, note: '' });
 const plan = (start: string, nw: number[], id = 'p'): SavedPlan => ({ id, name: id, savedOn: start, inputs: base(), start, nw });
 
 describe('saved plan points', () => {

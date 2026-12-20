@@ -1,0 +1,21 @@
+{
+  "format": "kontoro-snapshot",
+  "version": 1,
+  "exported": "2026-12-06T12:00:00Z",
+  "asOf": "2026-12-06",
+  "accounts": [
+    { "id": "acc_checking", "name": "Checking", "group": "Bank", "currency": "DKK", "balance": 42000 },
+    { "id": "acc_car", "name": "Car", "group": "Things you own", "currency": "EUR", "balance": 18400, "dkk": 137264, "kind": "asset",
+      "history": [{ "date": "2026-11-30", "balance": 18600, "dkk": 138756 }],
+      "asset": { "type": "vehicle", "rule": "declining", "perYear": 0.15, "floor": 2500, "bought": { "date": "2024-03-01", "price": 25000 } } },
+    { "id": "acc_sofa", "name": "Sofa", "group": "Things you own", "currency": "DKK", "balance": 8000, "kind": "asset",
+      "asset": { "type": "furniture", "rule": "straight", "until": "2034-03-01", "residual": 1000 } },
+    { "id": "acc_watch", "name": "Watch", "group": "Things you own", "currency": "USD", "balance": 5000, "kind": "asset",
+      "asset": { "type": "watch", "rule": "fixed" } },
+    { "id": "acc_flat", "name": "Apartment", "group": "Things you own", "currency": "DKK", "balance": 3000000, "kind": "asset",
+      "asset": { "type": "home", "rule": "fixed" } },
+    { "id": "acc_odd", "name": "Mystery box", "group": "Things you own", "currency": "DKK", "balance": 1000, "kind": "asset",
+      "asset": { "type": "spaceship", "rule": "teleport", "perYear": -1 } },
+    { "id": "acc_carloan", "name": "Car financing", "group": "Other", "currency": "DKK", "balance": -50000, "kind": "loan" }
+  ]
+}

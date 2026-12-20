@@ -22,7 +22,23 @@
           "currency": { "type": "string", "maxLength": 10, "description": "ISO 4217 code of the account." },
           "balance": { "type": "number", "description": "End-of-day balance on `asOf`, in the account's currency, major units (1234.56). Loans and cards negative." },
           "dkk": { "type": "number", "description": "The same in DKK at Kontoro's rate of that day. Recommended for every account not in DKK; without it the planner converts EUR, USD and CHF with the plan's rates and leaves other currencies out." },
-          "kind": { "type": "string", "description": "Kontoro's account kind: '' normal, 'owed' (others owe you), 'spread' (spreading a cost). Optional." },
+          "kind": { "type": "string", "description": "Kontoro's account kind: '' normal, 'owed' (others owe you), 'spread' (spreading a cost), 'asset' (a thing you own: see `asset`), 'loan' (a loan, balance negative). Optional; an unknown kind reads as normal." },
+          "asset": {
+            "type": "object",
+            "description": "Optional, on an account of kind 'asset': what it is and how Kontoro values it. Amounts in the account's currency, major units; the planner converts them at `dkk / balance` when `dkk` is given, else at its own rates.",
+            "properties": {
+              "type": { "type": "string", "description": "home | vehicle | furniture | electronics | watch | jewellery | art | collectible | other. An unknown type reads as 'other'. A home goes to the planner's Home value, anything else to Things you own." },
+              "rule": { "type": "string", "description": "How its value changes: fixed | declining | straight | growing. An unknown rule reads as 'fixed'." },
+              "perYear": { "type": "number", "minimum": 0, "description": "declining: the share lost a year; growing: the share gained a year (decimal, 0.15 = 15 %)." },
+              "floor": { "type": "number", "minimum": 0, "description": "declining: never below this." },
+              "until": { "type": "string", "format": "date", "description": "straight: the day it reaches `residual`." },
+              "residual": { "type": "number", "minimum": 0, "description": "straight: the value it ends at." },
+              "bought": {
+                "type": "object", "required": ["date", "price"], "description": "Optional: when it was bought and for how much.",
+                "properties": { "date": { "type": "string", "format": "date" }, "price": { "type": "number", "minimum": 0 } }
+              }
+            }
+          },
           "archived": { "type": "boolean" },
           "history": {
             "type": "array", "maxItems": 1200,
