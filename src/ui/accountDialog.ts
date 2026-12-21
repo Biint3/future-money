@@ -1,8 +1,9 @@
 // The account dialog of plan.kontoro.app: sign up or sign in with an email code, choose between two plans when the
 // account and this browser hold different ones, and, signed in, sign out or delete the account.
-import { codeMessage, deleteAccount, sendCode, signOut, verify, verifyMessage } from './account';
+import { checkKey, codeMessage, deleteAccount, sendCode, signOut, verify, verifyMessage } from './account';
 import type { Cloud } from './cloud';
 import { esc } from './format';
+import { prepareCheck, takeToken } from './humanCheck';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 type View = 'email' | 'code' | 'choose' | 'account' | 'delete';
@@ -16,6 +17,9 @@ function show(v: View): void {
   say('');
   const first = byId('acctDlg').querySelector<HTMLElement>(`[data-v="${v}"] input, [data-v="${v}"] .btn.primary`);
   first?.focus();
+  // (its box sits under both steps, as a new code needs a new check)
+  byId('acctHuman').hidden = v !== 'email' && v !== 'code';
+  if (v === 'email' && checkKey) void prepareCheck(byId('acctHuman'), checkKey, () => say('Tick the box below to show you are a person.'));
 }
 const say = (t: string) => { byId('acctMsg').textContent = t; };
 function busy(b: HTMLButtonElement, on: boolean, label?: string): void {
@@ -44,7 +48,7 @@ export function wireAccount(cloud: Cloud): void {
     email = emailIn.value.trim();
     if (!emailIn.checkValidity() || !email) { say(codeMessage('email')); emailIn.focus(); return; }
     busy(send, true, 'Sending…');
-    const a = await sendCode(email);
+    const a = await sendCode(email, checkKey ? await takeToken() : '');
     busy(send, false, 'Send me a code');
     if (a !== 'sent') { say(codeMessage(a)); return; }
     byId('acctSent').innerHTML = `We sent a 6-digit code to <b>${esc(email)}</b>. It works for 10 minutes. Not there? Look in the spam folder.`;

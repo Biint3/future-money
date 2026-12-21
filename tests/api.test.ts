@@ -2,6 +2,7 @@
 // Durable Object's): codes, sessions, the saved plan, limits and deleting an account.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CODE_TRIES, LIMITS, SESSION_DAYS, handleApi, migrate, sha256, type Ctx, type Mail, type Sql } from '../worker/api';
+import { answerOk, humanCheck } from '../worker/human';
 
 // (Node's built-in SQLite, taken from Node itself: the test runner's bundler doesn't know it, and the typecheck has no Node types)
 const node = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process;
@@ -101,15 +102,58 @@ describe('sign up and sign in with an email code', () => {
     expect((await call('POST', '/api/verify', { email: 'a@example.com', code: b })).status).toBe(200);
   });
 
-  it('limits: 5 codes an hour to one email, 20 from one address; an hour later, again', async () => {
-    for (let i = 0; i < LIMITS.codeEmail[0]; i++) expect((await call('POST', '/api/code', { email: 'a@example.com' })).status).toBe(200);
-    expect((await call('POST', '/api/code', { email: 'a@example.com' })).body).toEqual({ error: 'limit' });
-    // (the refused one counted for nothing)
-    for (let i = 0; i < LIMITS.codeIp[0] - LIMITS.codeEmail[0]; i++) expect((await call('POST', '/api/code', { email: `p${i}@example.com` })).status).toBe(200);
-    expect((await call('POST', '/api/code', { email: 'z@example.com' })).body).toEqual({ error: 'limit' });
-    expect((await call('POST', '/api/code', { email: 'z@example.com' }, { 'cf-connecting-ip': '5.6.7.8' })).status).toBe(200);
+  const ask = (email: string, ip = '1.2.3.4', check?: string) => call('POST', '/api/code', { email, ...(check ? { check } : {}) }, { 'cf-connecting-ip': ip });
+  /** Makes someone a person with an account, without using up any allowance. */
+  const known = (email: string) => c.sql.exec('INSERT INTO users (email, created) VALUES (?, ?)', email, t);
+
+  it('limits: 5 codes an hour to one email, 10 a day; an hour later, again', async () => {
+    for (let i = 0; i < 5; i++) expect((await ask('a@example.com')).status).toBe(200);
+    expect((await ask('a@example.com')).body).toEqual({ error: 'limit' });
     t += 3_600_001;
-    expect((await call('POST', '/api/code', { email: 'a@example.com' })).status).toBe(200);
+    known('a@example.com');
+    for (let i = 0; i < 5; i++) expect((await ask('a@example.com')).status).toBe(200);
+    t += 3_600_001;
+    expect((await ask('a@example.com')).body).toEqual({ error: 'limit' });
+  });
+
+  it('20 codes an hour from one address, whoever they are for', async () => {
+    for (let i = 0; i <= LIMITS.codeIp[0]; i++) known(`p${i}@example.com`);
+    for (let i = 0; i < LIMITS.codeIp[0]; i++) expect((await ask(`p${i}@example.com`)).status).toBe(200);
+    expect((await ask('p20@example.com')).body).toEqual({ error: 'limit' });
+    expect((await ask('p20@example.com', '5.6.7.8')).status).toBe(200);
+  });
+
+  it('new emails: 5 a day from one address, and all of them together never use up the codes of people with an account', async () => {
+    known('a@example.com');
+    for (let i = 0; i < 5; i++) expect((await ask(`p${i}@example.com`)).status).toBe(200);
+    expect((await ask('p5@example.com')).body).toEqual({ error: 'limit' });
+    // a script with many addresses takes the rest of the strangers' day, and no more
+    for (let i = 0; i < 100; i++) await ask(`q${i}@example.com`, `9.9.9.${i}`);
+    expect(sent).toHaveLength(LIMITS.strangersDay[0]);
+    expect((await ask('a@example.com')).status).toBe(200);
+    // the next day, strangers too
+    t += 86_400_001;
+    expect((await ask('p5@example.com')).status).toBe(200);
+  });
+
+  it('both days together stay at 40 emails', () => expect(LIMITS.knownDay[0] + LIMITS.strangersDay[0]).toBe(40));
+
+  it('the human check: the page gets its key; without a passed check, 5 codes a day in all', async () => {
+    c.human = { siteKey: 'site', ok: async token => token === 'good' };
+    expect((await call('GET', '/api/me')).body).toEqual({ mail: true, email: null, check: 'site' });
+    for (let i = 0; i < 5; i++) expect((await ask(`p${i}@example.com`, `9.9.9.${i}`, i % 2 ? 'bad' : undefined)).status).toBe(200);
+    expect((await ask('p5@example.com', '9.9.9.5')).body).toEqual({ error: 'human' });
+    expect((await ask('p5@example.com', '9.9.9.5', 'bad')).body).toEqual({ error: 'human' });
+    expect((await ask('p5@example.com', '9.9.9.5', 'good')).status).toBe(200);
+  });
+
+  it('Cloudflare’s answer counts only when it passed on this site; no secret, no check', () => {
+    expect(answerOk({ success: true, hostname: 'plan.kontoro.app' }, 'plan.kontoro.app')).toBe(true);
+    expect(answerOk({ success: true, hostname: 'evil.example' }, 'plan.kontoro.app')).toBe(false);
+    expect(answerOk({ success: false, hostname: 'plan.kontoro.app' }, 'plan.kontoro.app')).toBe(false);
+    expect(answerOk(null, 'plan.kontoro.app')).toBe(false);
+    expect(humanCheck({ TURNSTILE_SITEKEY: 'k' })).toBe(null);
+    expect(humanCheck({ TURNSTILE_SITEKEY: 'k', TURNSTILE_SECRET: 's' })!.siteKey).toBe('k');
   });
 
   it('the mail could not be sent: says so', async () => {
@@ -188,6 +232,8 @@ describe('the plan in the account', () => {
     jar = kept;
     expect((await call('GET', '/api/plan')).status).toBe(401);
     for (const tb of ['users', 'sessions', 'plans', 'codes']) expect(c.sql.exec(`SELECT * FROM ${tb}`).toArray()).toEqual([]);
+    // nor in the limits' counters
+    expect(c.sql.exec<{ key: string }>('SELECT key FROM hits').toArray().filter(r => r.key.includes('@'))).toEqual([]);
   });
 });
 
@@ -196,6 +242,7 @@ describe('what the page says', async () => {
   it('after asking for a code', () => {
     expect(codeMessage('sent')).toBe('');
     expect(codeMessage('limit')).toMatch(/Too many codes/);
+    expect(codeMessage('human')).toMatch(/person/);
     expect(codeMessage('offline')).toMatch(/connection/);
   });
   it('after a code that did not work', () => {

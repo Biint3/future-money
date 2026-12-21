@@ -14,6 +14,9 @@ export interface Ctx {
   now: () => number;
   /** Sends an email; throws when it could not. null: no way to send email here (sign-up is off). */
   send: ((m: Mail) => Promise<void>) | null;
+  /** The check that a person asks for a code (Cloudflare Turnstile, human.ts): its public key for the page, and
+   * whether a token it gave is good. Missing: no check here. */
+  human?: { siteKey: string; ok: (token: string, ip: string) => Promise<boolean> } | null;
 }
 
 export const CODE_MINUTES = 10;
@@ -24,9 +27,12 @@ export const COOKIE = '__Host-plan';
 export const MAX_PART = 1_000_000;
 const HOUR = 3_600_000, DAY = 86_400_000;
 /** [how many, in how many ms]. Emails go through the same Resend account as Kontoro (100 a day on its free plan):
- * this page keeps to `mailsDay` of them. */
+ * this page keeps to 40 of them. People who have an account draw on `knownDay` and everyone else on `strangersDay`, so
+ * strangers can never use up the codes of the people already in; one address gets `strangerIpDay` for new emails, one
+ * email `codeEmailDay`. Without a passed human check (blocked, or a script): `uncheckedDay` in all, from those same. */
 export const LIMITS = {
-  codeEmail: [5, HOUR], codeIp: [20, HOUR], mailsDay: [40, DAY],
+  codeEmail: [5, HOUR], codeEmailDay: [10, DAY], codeIp: [20, HOUR],
+  knownDay: [25, DAY], strangersDay: [15, DAY], strangerIpDay: [5, DAY], uncheckedDay: [5, DAY],
   verifyEmail: [10, HOUR], verifyIp: [50, HOUR],
 } as const;
 
@@ -54,12 +60,14 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 });
 const cookie = (token: string, maxAge: number) => `${COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 
-/** Under the limit: counts this use and says yes; over it: no (nothing counted). */
-function allow(c: Ctx, key: string, [n, ms]: readonly [number, number]): boolean {
+type Limit = readonly [key: string, max: readonly [number, number]];
+/** Under every limit: counts this use on each key and says yes; over any: no, and nothing is counted. */
+function allow(c: Ctx, limits: Limit[]): boolean {
   const t = c.now();
-  const used = c.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?', key, t - ms).toArray()[0].n;
-  if (used >= n) return false;
-  c.sql.exec('INSERT INTO hits (key, at) VALUES (?, ?)', key, t);
+  for (const [key, [n, ms]] of limits) {
+    if (c.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?', key, t - ms).toArray()[0].n >= n) return false;
+  }
+  for (const key of new Set(limits.map(l => l[0]))) c.sql.exec('INSERT INTO hits (key, at) VALUES (?, ?)', key, t);
   return true;
 }
 
@@ -99,15 +107,22 @@ export async function handleApi(req: Request, c: Ctx): Promise<Response> {
 
   if (path === '/api/me' && method === 'GET') {
     const s = await sessionEmail(req, c);
-    return json({ mail: !!c.send, email: s?.email ?? null });
+    return json({ mail: !!c.send, email: s?.email ?? null, ...(c.human ? { check: c.human.siteKey } : {}) });
   }
 
   if (path === '/api/code' && method === 'POST') {
     if (!c.send) return json({ error: 'off' }, 503);
     const b = await body(req), email = normEmail(b?.email);
     if (!EMAIL_RE.test(email) || email.length > 254) return json({ error: 'email' }, 400);
+    const token = typeof b?.check === 'string' ? b.check.slice(0, 2048) : '';
+    const checked = !c.human || (token !== '' && await c.human.ok(token, ip));
+    // (nothing awaited from here to the counting, so two requests at once can't both take the last one)
     c.sql.exec('DELETE FROM hits WHERE at < ?', c.now() - DAY);
-    if (!allow(c, `code:${email}`, LIMITS.codeEmail) || !allow(c, `code-ip:${ip}`, LIMITS.codeIp) || !allow(c, 'mails', LIMITS.mailsDay)) return json({ error: 'limit' }, 429);
+    const known = c.sql.exec('SELECT 1 FROM users WHERE email = ?', email).toArray().length > 0;
+    const limits: Limit[] = [[`code:${email}`, LIMITS.codeEmail], [`code:${email}`, LIMITS.codeEmailDay], [`code-ip:${ip}`, LIMITS.codeIp]];
+    if (known) limits.push(['mails-known', LIMITS.knownDay]);
+    else limits.push(['mails-strangers', LIMITS.strangersDay], [`stranger-ip:${ip}`, LIMITS.strangerIpDay]);
+    if (!allow(c, checked ? limits : [...limits, ['mails-unchecked', LIMITS.uncheckedDay]])) return json({ error: checked ? 'limit' : 'human' }, 429);
     const code = sixDigits();
     c.sql.exec('INSERT OR REPLACE INTO codes (email, hash, expires, tries) VALUES (?, ?, ?, 0)', email, await sha256(`${email}:${code}`), c.now() + CODE_MINUTES * 60_000);
     try { await c.send({ to: email, ...codeMail(code, url.origin) }); } catch { return json({ error: 'mail' }, 502); }
@@ -117,7 +132,7 @@ export async function handleApi(req: Request, c: Ctx): Promise<Response> {
   if (path === '/api/verify' && method === 'POST') {
     const b = await body(req), email = normEmail(b?.email), code = typeof b?.code === 'string' ? b.code.replace(/\s/g, '') : '';
     if (!EMAIL_RE.test(email) || !/^\d{6}$/.test(code)) return json({ error: 'wrong' }, 400);
-    if (!allow(c, `verify:${email}`, LIMITS.verifyEmail) || !allow(c, `verify-ip:${ip}`, LIMITS.verifyIp)) return json({ error: 'limit' }, 429);
+    if (!allow(c, [[`verify:${email}`, LIMITS.verifyEmail], [`verify-ip:${ip}`, LIMITS.verifyIp]])) return json({ error: 'limit' }, 429);
     const row = c.sql.exec<{ hash: string; expires: number; tries: number }>('SELECT hash, expires, tries FROM codes WHERE email = ?', email).toArray()[0];
     if (!row || row.expires < c.now() || row.tries >= CODE_TRIES) { if (row) c.sql.exec('DELETE FROM codes WHERE email = ?', email); return json({ error: 'expired' }, 400); }
     if (await sha256(`${email}:${code}`) !== row.hash) {
@@ -171,6 +186,8 @@ export async function handleApi(req: Request, c: Ctx): Promise<Response> {
 
   if (path === '/api/account' && method === 'DELETE') {
     for (const t of ['plans', 'sessions', 'codes', 'users']) c.sql.exec(`DELETE FROM ${t} WHERE email = ?`, s.email);
+    // (the limits' counters name the email too)
+    c.sql.exec('DELETE FROM hits WHERE key IN (?, ?)', `code:${s.email}`, `verify:${s.email}`);
     return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) });
   }
 

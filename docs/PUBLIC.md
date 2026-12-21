@@ -73,7 +73,7 @@ is slow. Deploys are by hand: `npm run deploy` (a guard that the checkout has `o
   as before: `npx wrangler login` once (the account that holds kontoro.app), then `npm run deploy`. Cloudflare
   made the DNS record and the certificate on the first deploy.
 - The build writes `dist/_headers` (`scripts/headers.mjs`): a strict content policy (the page's inline scripts by
-  hash, the Monte Carlo worker as `blob:`, the font as `data:`, no connections out), no framing, no referrer.
+  hash, the Monte Carlo worker as `blob:`, the font as `data:`, no connections out but Cloudflare's human check in the account dialog), no framing, no referrer.
   Checked in Chromium with those headers: no violations, the simulations run, the font loads.
 - To use another name, change the `routes` pattern in `wrangler.jsonc`. Link to it from Kontoro's landing page.
 - The GitHub Pages workflow (`.github/workflows/pages.yml`) stays as a fallback; not needed with Cloudflare.
@@ -104,7 +104,8 @@ every other one is served from the files directly):
   the newer). Plus counters for the limits, kept a day. Nothing else: no names, no addresses, no analytics.
 - **Who can read it**: the person, signed in. The owner of the Cloudflare account can technically read the database
   (it is not end-to-end encrypted); the in-app note says the account holds the email and the plan.
-- **Deleting**: *Delete my account* in the account dialog removes the email, sessions and plan at once.
+- **Deleting**: *Delete my account* in the account dialog removes the email, sessions and plan at once, and the email from the
+  limits' counters.
 - **Email**, from `Net worth planner <hello@kontoro.app>` (`MAIL_FROM` in `wrangler.jsonc`), by either of two
   ways (`worker/mail.ts`), tried in this order:
   1. **Cloudflare Email Service**, through the `send_email` binding `EMAIL`, once `MAIL_VIA` is `"cloudflare"` in
@@ -117,8 +118,14 @@ every other one is served from the files directly):
      `npx wrangler secret put RESEND_API_KEY`, or add a repository secret of that name and the deploy stores it).
      Also the fallback when a Cloudflare send fails. Resend's free plan sends 100 emails a day across both apps.
   **With neither, sign-up is off**: `/api/me` says `mail: false`, the page shows no sign-up and saves in the browser as
-  before. Either way the page keeps to 40 codes a day (`LIMITS` in `worker/api.ts`; also 5 an hour to one email, 20 an
-  hour from one address).
+  before. Either way the page keeps to 40 codes a day (`LIMITS` in `worker/api.ts`): 25 for people who
+  have an account and 15 for everyone else, so strangers can't use up the codes of the people already in. Also 5 an
+  hour and 10 a day to one email, 20 an hour from one address, and 5 a day from one address to new emails.
+- **The human check** (Cloudflare Turnstile, `worker/human.ts`, `src/ui/humanCheck.ts`): built, and on once the Worker
+  has both secrets. In the Cloudflare dashboard: Turnstile › Add widget (hostname plan.kontoro.app, mode Managed), then
+  Workers › future-money › Settings › Variables and Secrets, add `TURNSTILE_SITEKEY` and `TURNSTILE_SECRET` as secrets.
+  The page loads it only when the account dialog asks for an email. Without a passed check (blocked, or a script) 5
+  codes a day in all still go out. To switch it off, delete a secret.
 - **Locally**: `npm run build:single`, then `npx wrangler dev` with `DEV_MAIL=1` in `.dev.vars` (gitignored): the
   codes are written to the log instead of sent. With `MAIL_VIA=cloudflare` there instead, wrangler simulates the
   Email Service binding: it logs each email and writes its text and HTML under `.wrangler/tmp/email/`.
@@ -174,7 +181,7 @@ Proposed guards (any one closes the hole, the first two together are best):
 | Error handling | Storage is wrapped in try/catch; cloud errors fall back; worker `onerror` handled; download errors explained. | No global error handler: a script error leaves "Projecting your net worth…". Add a `window.onerror` / `unhandledrejection` message with a link to report it. |
 | Licence | No `LICENSE` file; `package.json` has no `license` and `private: true`. | Public code without a licence is "all rights reserved". Pick one (MIT or Apache-2.0 for permissive, AGPL-3.0 to keep forks open). Bundled ECharts is Apache-2.0 and its notice is stripped by minification: add a credits/licences note (ECharts, Overpass OFL). |
 | Privacy note | Save line explains browser vs. account copy. | Add a short privacy note: what is stored where, nothing sent elsewhere (static site), Claude account copy only visible to the signed-in user (artifact), how to delete (Reset + clear site data / export). |
-| Tax rates currency | Only `tax/dk/rates-2026.ts`; later years indexed by the user's "threshold indexation" input. `docs/RATES.md` checked 2026-12-05 and notes a proposed threshold freeze from 2027. Spain, US, Switzerland are also 2026 rules. | Income year 2027 starts in under four weeks. Add a yearly checklist (new `rates-YYYY.ts`, sources in RATES.md, UI label "Denmark (2027 rules)") and show "rules as of" on the page. |
+| Tax rates currency | Only `tax/dk/rates-2026.ts`; later years indexed by the user's "threshold indexation" input. `docs/RATES.md` checked 2026-12-05 and notes a proposed threshold freeze from 2027. Spain, US, Switzerland are also 2026 rules. | ✅ Denmark's 2027 amounts are in (21 Dec 2026). Before: income year 2027 starts in under four weeks. Add a yearly checklist (new `rates-YYYY.ts`, sources in RATES.md, UI label "Denmark (2027 rules)") and show "rules as of" on the page. |
 | Support / feedback | None on the page. | Link GitHub Issues (or Discussions) from a footer; on claude.ai links open outside the frame. |
 
 ## 4. Plan
@@ -189,7 +196,7 @@ Proposed guards (any one closes the hole, the first two together are best):
 6. Notices ✅ (`THIRD_PARTY_NOTICES.md`, linked from the footer). **LICENSE** still open: the owner's choice (MIT for the widest reuse, or AGPL-3.0 so hosted copies must share their changes) (S).
 7. ✅ Cloudflare: `wrangler.jsonc` + `npm run deploy` for `plan.kontoro.app`, headers from `scripts/headers.mjs`; GitHub Pages workflow as a fallback. **Pages deployment workflow** with tests, typecheck, build, public check; optional custom domain (S–M).
 8. ✅ **Global error message** with a report link; footer with GitHub Issues link and version/date (S).
-9. Banner ✅ (from 1 January 2027 the footer says the 2027 amounts are not in yet); the 2027 rates file waits for what is enacted. **Rates for 2027** or an explicit "2026 rules, indexed" banner from 1 January 2027 (M; depends on what is enacted).
+9. Banner ✅ (the footer names the rules' years); Denmark's 2027 amounts ✅ 21 Dec 2026 (the law as it stands; the November reform once passed, `docs/RATES.md`). Spain, the US and Switzerland still 2026. **Rates for 2027** or an explicit "2026 rules, indexed" banner from 1 January 2027 (M; depends on what is enacted).
 10. If also sharing the artifact: drop the `email`/`profile` scopes, run the two-account and signed-out tests above, then share (S, plus waiting on results).
 
 ### Nice to have
