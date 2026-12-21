@@ -1,6 +1,28 @@
-# Danish rates used (income year 2026)
+# Danish rates used (income years 2026 and 2027)
 
-Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold indexation" input until a new `rates-YYYY.ts` exists. Note: the government has proposed freezing thresholds from 2027; check before adding 2027 values.
+2026 checked 2026-12-05, 2027 checked 2026-12-21. Each year uses its own file (`rates-2026.ts`, `rates-2027.ts`; `rates.ts` picks it); years after the newest file are indexed from it by the user's "threshold indexation" input.
+
+## 2027 amounts (`rates-2027.ts`): the law as it stands
+
+Regulated by 2,9% (PSL § 20). Read through search results on 2026-12-21: the pages could not be opened from this environment. One secondary page gave 54.100 kr as the 2027 personfradrag; the ministry's table says 55.700.
+
+| Constant | 2027 | Source |
+|---|---|---|
+| Personfradrag | 55,700 kr | Tax ministry, "Beløbsgrænser i skattelovgivningen, der reguleres efter personskattelovens § 20, 2026-2027" (svmn.dk, under Tal og metode, Satser) |
+| Mellemskat / topskat / top-topskat limit (after AM) | 659,900 / 800,500 / 2,668,200 kr | same |
+| Capital income base for mellemskat | 56,600 kr (113,200 for a couple) | same |
+| Aktieindkomst at 27% | up to 89,600 kr | same; more than the 2,9%, as an earlier law raises the limit in steps |
+| Ratepension cap | 70,700 kr | same |
+| Jobfradrag | above 242,100 kr, max 3,200 kr | same |
+| Beskæftigelsesfradrag | 12.75%, max 65,200 kr | secondary: statsbudget.dk, akassetips.dk |
+| Aldersopsparing | 10,200 kr; 66,000 kr in the last 7 years | secondary: velliv.dk, "Nye skattegrænser" |
+| Child benefit | 5,478 kr a quarter at 0–2, 4,332 at 3–6, 3,408 at 7–14; 1,136 kr a month at 15–17; cut by 2% of income above 989,100 kr | VEJ nr. 10334 of 25/11/2026, via valutaomregner.dk and myntr.dk |
+| ASK cap under the law as it stands | 179,300 kr | secondary: aktietip.dk. The plan uses the agreed 257,300 kr instead (table below) |
+| Ejendomsværdiskat limit | 9,007,000 kr (2026 and 2027) | vurderingsportalen.dk, "Ejendomsværdiskat" |
+
+**Pending, not used:** the tax reform agreed on 12 November 2026 (svmn.dk, "Aftaletekst skattereform" and "Faktaark: ændringer i satser og beløbsgrænser"). Mellemskat limit 673,900 kr in 2027 and 780,900 kr in 2028, abolished from 2029; top-topskat abolished from 2028; topskat 15% from 2029; share income limit 95,000 kr in 2027. Change `rates-2027.ts` when the bills pass.
+
+## 2026 amounts and the rules for every year
 
 | Constant | Value | Source |
 |---|---|---|
@@ -36,7 +58,7 @@ Checked 2026-12-05. Amounts are indexed each later year by the user's "threshold
 | Folkepension age | Born up to 1962: 67; 1963–66: 68; 1967–70: 69; from 1971: 70 (input `statePensionAge`) | L 149 2024-25 (folkepensionsalder 70 from 2040) |
 | Exit tax on shares (fraflytningsbeskatning) | Moving abroad with shares worth 100,000 kr or more: unrealised gains are taxed as share income as if sold that day. The limit applies per spouse (the app counts the household account). | skat.dk, "Skat af aktier, hvis du flytter fra Danmark"; ABL § 38 (2026) |
 | Deferral of the exit tax (henstand) | On by default (`exitDefer`): the tax becomes a balance (henstandssaldo), interest-free, applied for with form 04.065 and a holdings list by 1 July of the year after the move and filed every year after; security only when moving outside the EU and the Nordic countries (not a cost in the app). Selling the shares you left with repays the tax on their gain at the move, less the tax value of a fall in price since (later gains are not taxed by Denmark); once all are sold, the rest lapses. The app sells its single investment account pro rata (so each sale repays that share of the balance, an approximation of the two-rate share tax); dividends, which also trigger repayments (less tax paid on them), are not separate from returns, so not modelled; moving back does not end the balance. The balance is shown in the move's event, not counted in net worth. | ABL §§ 39, 39 A; Juridisk vejledning C.B.2.14.2.8 (henstand, henstandssaldo, afdrag); skat.dk form 04.065 (May 2026) |
-| Ejendomsværdiskat | 5.1‰ up to 10,018,000 kr, 14‰ above, on 80% of valuation | themis.dk; property-tax summaries of the 2024 reform |
+| Ejendomsværdiskat | 5.1‰ up to 9,007,000 kr, 14‰ above, on 80% of valuation (corrected 2026-12-21: the app had 10,018,000) | vurderingsportalen.dk, "Ejendomsværdiskat" |
 | Grundskyld | municipal promille of land value × 80% (user input) | skat.dk |
 | Tinglysning | deed 1,850 kr + 0.6%; mortgage (pant) 1,825 kr + 1.25% from 1 January 2026 (1.45% before) | skat.dk, "Tinglysningsafgift: ny afgiftssats pr. 1. januar 2026" (https://skat.dk/erhverv/afgifter-paa-varer-og-ydelser-punktafgifter/nyhedsbrev-afgifter/tinglysningsafgift-ny-afgiftssats-pr-1-januar-2026); skm.dk, FFL26 faktaark om tinglysning |
 

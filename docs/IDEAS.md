@@ -45,8 +45,10 @@ source and written into `docs/RATES.md` when the idea is built.
 ## Denmark
 
 - **Finanslov 2027 and later** (S each, once law): the negative capital income limit at 150.000 / 300.000 kr from 2028,
-  the aktieindkomst threshold change, the 2027–2029 ASK caps (pending legislation today, said so in the app).
-  A new `rates-2027.ts` before 1 January 2027.
+  the 2027–2029 ASK caps (pending legislation today, said so in the app).
+- **The tax reform agreed on 12 November 2026** (M, once law): mellemskat only above 673.900 kr in 2027 and 780.900 kr in
+  2028, gone from 2029; top-topskat gone from 2028; topskat 15% from 2029; share income at 27% up to 95.000 kr in 2027.
+  Needs rates by year for the brackets, not only amounts. Sources in `docs/RATES.md`.
 - **Senior employment deduction** (seniorfradrag) for those within a few years of folkepension age (S).
 - **Freezes on property tax increases** from the 2024 reform (the skatterabat on ejendomsværdiskat and grundskyld) (M).
 - **A let home's taxable gain**: the 10.000 kr yearly allowance and improvements (M).

@@ -1,7 +1,7 @@
 /**
  * Danish personal tax constants, income year 2026.
  * Every value has a source in docs/RATES.md. When a new year's amounts are published,
- * copy this file to rates-YYYY.ts and point tax/dk/index.ts at it.
+ * add a rates-YYYY.ts with what changes and list it in rates.ts.
  */
 export const DK_2026 = {
   baseYear: 2026,
@@ -32,7 +32,7 @@ export const DK_2026 = {
   // fraflytningsbeskatning: moving abroad with shares worth at least this, unrealised gains are taxed as sold (ABL § 38)
   exitShareLimit: 100000,
   childBenefit: { y0: 21480, y3: 16992, y7: 13368, y15: 13368, limit: 961100, cut: 0.02 },
-  evsLow: 0.0051, evsHigh: 0.014, evsGr: 10018000, // ejendomsværdiskat (on assessed value)
+  evsLow: 0.0051, evsHigh: 0.014, evsGr: 9007000, // ejendomsværdiskat (on assessed value)
   assessFactor: 0.8,        // tax base = 80% of the public valuation
   tinglysSkoede: [1850, 0.006] as const,
   tinglysPant: [1825, 0.0125] as const, // 1.25% from 1 January 2026 (was 1.45%)

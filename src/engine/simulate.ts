@@ -2,7 +2,7 @@ import type { Home, HomeIncome, HomeYear, IncomeTaxContext, IncomeTaxResult, Inp
 import { ageOn, birthday, dayFrom, dayOf, daysInMonth, isoOf, ymd, yearsBetween } from './dates';
 import { DEFAULTS, HOME_DEFAULTS } from './defaults';
 import { getTaxSystem } from './tax';
-import { DK_2026 } from './tax/dk/rates-2026';
+import { dkRates } from './tax/dk/rates';
 import { dkNonResidentPensionTax } from './tax/dk';
 import { ES_2026 } from './tax/es/rates-2026';
 import { esPensionDetail, folkepensionShare } from './statePension';
@@ -295,6 +295,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
     // a couple from the year you move in together (marital status on 31 December): savings and homes held half each
     const couple = togetherDay < Math.min(end, dayFrom(year + 1, 1, 1)), married = marriedEver && couple;
     const f = Math.pow(1 + I.thresholdIndex, year - T.baseYear);
+    const dkY = dkRates(year, f), DKR = dkY.R, dkF = dkY.f; // Denmark's amounts this year, and their indexation
     const f27 = Math.pow(1 + I.thresholdIndex, Math.max(0, year - 2027));
     const g = yearsBetween(start, yearStart); // years of growth since the start, as of this year's 1 January
     const pi = Math.pow(1 + I.inflation, g);
@@ -430,7 +431,7 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         // paid now or deferred (henstand) and repaid as those shares are sold
         const shares = depot;
         let deferred = 0;
-        if (R.id === 'dk' && to.id !== 'dk') limit = DK_2026.exitShareLimit * f;
+        if (R.id === 'dk' && to.id !== 'dk') limit = DKR.exitShareLimit * f;
         if (R.id === 'dk' && to.id !== 'dk' && depot >= limit) {
           const gain = depot - basisL - basisR - depotLoss; exitGain = gain;
           exitTax = couple ? 2 * R.shareIncomeTax(Math.max(0, gain) / 2, f, undefined, year) : R.shareIncomeTax(Math.max(0, gain), f, undefined, year);
@@ -539,10 +540,10 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
         let alder = 0, toLife = 0, to53 = 0;
         if ((R.id === 'dk' || (homeAbroad && T.id === 'dk')) && own + emp > 0 && s53) to53 = own + emp;
         else if (R.id === 'dk' && own + emp > 0) {
-          const capA = (yearsBetween(a, stateDay) <= 7 ? DK_2026.alderCapLate : DK_2026.alderCap) * f;
+          const capA = (yearsBetween(a, stateDay) <= 7 ? DKR.alderCapLate : DKR.alderCap) * dkF;
           alder = Math.min(own, capA, Math.max(0, I.alderYearly ?? 0) * pi);
           const deductible = own + emp - alder;
-          toLife = I.pensionPayout === 'life' ? deductible : Math.max(0, deductible - DK_2026.rateCap * f);
+          toLife = I.pensionPayout === 'life' ? deductible : Math.max(0, deductible - DKR.rateCap * dkF);
         }
         // public pensions: the folkepension by months lived in Denmark, fixed at pension age; Spain's at its claim
         if (a < stateDay && R.id === 'dk') dkPlan += fm;
@@ -593,13 +594,13 @@ export function run(inp: Partial<Inputs>, opts: RunOptions = {}): RunResult {
           if (k > a || a >= birthday(k, 18)) continue;
           kidCost += I.childCost * 12 * pi;
           if (R.id === 'dk' && I.childBenefit !== 'none') {
-            const cb = DK_2026.childBenefit, age = ageOn(k, a);
-            benefit += (age < 3 ? cb.y0 : age < 7 ? cb.y3 : age < 15 ? cb.y7 : cb.y15) * f;
+            const cb = DKR.childBenefit, age = ageOn(k, a);
+            benefit += (age < 3 ? cb.y0 : age < 7 ? cb.y3 : age < 15 ? cb.y7 : cb.y15) * dkF;
           }
         }
         if (benefit > 0) {
-          const cb = DK_2026.childBenefit;
-          benefit = Math.max(0, benefit - cb.cut * Math.max(0, salary + emp + penPay + statePen - cb.limit * f));
+          const cb = DKR.childBenefit;
+          benefit = Math.max(0, benefit - cb.cut * Math.max(0, salary + emp + penPay + statePen - cb.limit * dkF));
           if (I.childBenefit === 'half') benefit /= 2;
         }
         // the partner's costs: from living together, at the retirement level once they stop working

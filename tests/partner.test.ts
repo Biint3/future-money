@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS, run, type Inputs } from '../src/engine';
 import { DK } from '../src/engine/tax/dk';
-import { DK_2026 as R } from '../src/engine/tax/dk/rates-2026';
+import { DK_2027 as R } from '../src/engine/tax/dk/rates-2027';
 
 const base = (over: Partial<Inputs> = {}): Inputs => ({
   ...DEFAULTS, homes: [], career: [], children: [], startDate: '2027-01-01', birthDate: '1990-01-01', retireAge: 65, endAge: 90,
@@ -24,7 +24,7 @@ describe('partner', () => {
   it("the partner's salary is taxed on its own, by the same rules", () => {
     const I = base({ partner: true, partnerSalary: 400_000 });
     const r = yr(I, 2027), solo = yr(base(), 2027);
-    const own = DK.incomeTax({ salary: 400_000, pensionContrib: 0, pensionPay: 0, statePension: 0, nki: 0, kommune: I.kommune, kirke: I.kirke, f: 1 }).total;
+    const own = DK.incomeTax({ salary: 400_000, pensionContrib: 0, pensionPay: 0, statePension: 0, nki: 0, kommune: I.kommune, kirke: I.kirke, f: 1, year: 2027 }).total;
     expect(r.partnerSalary).toBeCloseTo(400_000, 6);
     expect(r.partnerTax).toBeCloseTo(own, 4);
     expect(r.incomeTax - solo.incomeTax).toBeCloseTo(own, 4);
@@ -52,7 +52,7 @@ describe('partner', () => {
     const I = base({ partner: true, depot: 2_000_000, cash: 1_000_000, ask: 0, invest: 0, sweep: false, eqReturn: 0.1, eqVol: 0, depotLager: 1 });
     const gain = 200_000;
     const single = R.aktiePct1 * R.aktieGr + R.aktiePct2 * (gain - R.aktieGr);
-    const couple = R.aktiePct1 * 2 * R.aktieGr + R.aktiePct2 * (gain - 2 * R.aktieGr); // 42.876 + 17.304 = 60.180
+    const couple = R.aktiePct1 * 2 * R.aktieGr + R.aktiePct2 * (gain - 2 * R.aktieGr); // 48.384 + 8.736 = 57.120
     expect(yr({ ...I, partner: false }, 2027).shareTax).toBeCloseTo(single, 0);
     expect(yr(I, 2027).shareTax).toBeCloseTo(couple, 0);
     expect(yr({ ...I, married: true }, 2027).shareTax).toBeCloseTo(couple, 0);

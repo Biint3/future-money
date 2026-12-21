@@ -17,7 +17,7 @@ const yr = (I: Inputs, y: number) => run(I).years.find(r => r.year === y)!;
 const dkTax = (I: Inputs, k = 1) => {
   const T = getTaxSystem(I, 'dk');
   const sal = S0 * (1 - I.pensionOwn);
-  return T.incomeTax({ salary: sal, pensionContrib: S0 * (I.pensionOwn + I.pensionEmployer), pensionPay: 0, statePension: 0, nki: 0, capGain: 0, rentalIncome: 0, kommune: I.kommune, kirke: I.kirke, f: 1 }).total * k;
+  return T.incomeTax({ salary: sal, pensionContrib: S0 * (I.pensionOwn + I.pensionEmployer), pensionPay: 0, statePension: 0, nki: 0, capGain: 0, rentalIncome: 0, kommune: I.kommune, kirke: I.kirke, f: 1, year: 2029 }).total * k;
 };
 
 describe('residence', () => {
