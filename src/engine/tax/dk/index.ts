@@ -1,16 +1,20 @@
 import type { TaxSystem, IncomeTaxContext, IncomeTaxResult } from '../../types';
-import { DK_2026 as R } from './rates-2026';
+import { DK_2026 } from './rates-2026';
+import { DK_NEWEST, dkRates } from './rates';
+
+/** The rates that are the same every year so far. */
+const R = DK_2026;
 
 export const DK: TaxSystem = {
   id: 'dk',
-  name: 'Denmark (2026 rules)',
-  baseYear: R.baseYear,
+  name: `Denmark (${DK_NEWEST} rules)`,
+  baseYear: R.baseYear, // (what `f` counts from; dkRates turns it into the indexation since the newest file)
 
   wrapper: 'ASK',
   freeAccountMode: 'choice',
 
   incomeTax(c: IncomeTaxContext) {
-    const f = c.f, k = c.kommune + c.kirke;
+    const { R, f } = dkRates(c.year, c.f), k = c.kommune + c.kirke;
     const nki = c.nki + (c.capGain ?? 0); // a home sale gain is capital income
     // Letting surplus is personal income and pays AM-bidrag like salary; a deficit is deductible (skat.dk).
     const rental = c.rentalIncome ?? 0;
@@ -57,8 +61,9 @@ export const DK: TaxSystem = {
     },
   },
 
-  shareIncomeTax(gain, f) {
+  shareIncomeTax(gain, f0, _other, year) {
     if (gain <= 0) return 0;
+    const { R, f } = dkRates(year, f0);
     const g = R.aktieGr * f;
     return R.aktiePct1 * Math.min(gain, g) + R.aktiePct2 * Math.max(0, gain - g);
   },
@@ -71,7 +76,9 @@ export const DK: TaxSystem = {
   },
   pensionReturnTax: gain => Math.max(0, gain) * R.pal,
   pensionDepositFactor: () => 1 - R.am, // AM-bidrag is withheld on employer-scheme contributions
-  propertyTax(value, landValue, grundPromille, f, use = 'home') {
+  propertyTax(value, landValue, grundPromille, f0, use = 'home', year) {
+    // (the 9.007.000 kr limit is the same in 2026 and 2027)
+    const { R, f } = dkRates(year, f0);
     const a = value * R.assessFactor, g = R.evsGr * f;
     // No ejendomsværdiskat while a home is let out (regnskabsmetoden); summer houses pay it like homes.
     const evs = use === 'rental' ? 0 : R.evsLow * Math.min(a, g) + R.evsHigh * Math.max(0, a - g);

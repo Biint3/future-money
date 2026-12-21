@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULTS, run, type IncomeTaxContext, type Inputs } from '../src/engine';
 import { DK } from '../src/engine/tax/dk';
 import { DK_2026 as R } from '../src/engine/tax/dk/rates-2026';
+import { DK_2027 } from '../src/engine/tax/dk/rates-2027';
 import { makeES, esSocialSecurity } from '../src/engine/tax/es';
 import { ES_2026 as E } from '../src/engine/tax/es/rates-2026';
 import { chFederal, chTwoEarner, chWealthTax, makeCH } from '../src/engine/tax/ch';
@@ -37,7 +38,7 @@ describe('Denmark: spouses', () => {
       partner: true, partnerBirth: '1990-01-01', partnerSalary: 0, partnerFrom: '2028-01-01', partnerLiving: 0, partnerYearly: 0, partnerSavings: 0, married: true };
     const y = (x: Inputs, yr: number) => run(x).years.find(r => r.year === yr)!;
     expect(y(I, 2027).incomeTax).toBeCloseTo(y({ ...I, married: false }, 2027).incomeTax, 6);
-    expect(y({ ...I, married: false }, 2028).incomeTax - y(I, 2028).incomeTax).toBeCloseTo(R.personfradrag * (I.kommune + I.kirke + R.bund), 4);
+    expect(y({ ...I, married: false }, 2028).incomeTax - y(I, 2028).incomeTax).toBeCloseTo(DK_2027.personfradrag * (I.kommune + I.kirke + R.bund), 4);
   });
 });
 

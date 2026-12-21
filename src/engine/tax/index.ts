@@ -1,12 +1,15 @@
 import type { Inputs, TaxSystem, TaxSystemId } from '../types';
 import { DK } from './dk';
+import { DK_NEWEST } from './dk/rates';
 import { makeFlat } from './flat';
 import { makeES } from './es';
 import { makeUS } from './us';
 import { makeCH } from './ch';
 
-/** The income year every country's built-in amounts are from; later years are indexed by the plan's rate. */
+/** The first income year with built-in amounts, and the year every country's indexation counts from. */
 export const RULES_YEAR = 2026;
+/** The newest income year with built-in amounts for a country; later years are indexed by the plan's rate. */
+export const rulesYearOf = (id: TaxSystemId): number => (id === 'dk' ? DK_NEWEST : RULES_YEAR);
 
 export const TAX_SYSTEM_NAMES: Record<TaxSystemId, string> = {
   dk: DK.name,

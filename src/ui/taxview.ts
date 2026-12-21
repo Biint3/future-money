@@ -1,6 +1,6 @@
 // The tax view: today's average and marginal rate on salary, and how far salary sits from the Danish
 // brackets. Pure, unit-tested; the chart is charts/taxes.ts.
-import { DK_2026, getTaxSystem, type Inputs } from '../engine';
+import { DK_2026, dkRates, getTaxSystem, type Inputs } from '../engine';
 
 export interface Bracket { name: string; threshold: number; gapSalary: number }
 export interface TaxToday {
@@ -25,8 +25,9 @@ export function taxToday(I: Inputs): TaxToday {
   if (I.taxSystem === 'dk') {
     // personal income after AM-bidrag grows by (1 − own pension) × (1 − AM) per krone of salary
     const per = (1 - I.pensionOwn) * (1 - DK_2026.am);
-    for (const [name, gr] of [['mellemskat', DK_2026.mellemGr], ['topskat', DK_2026.topGr], ['top-topskat', DK_2026.toptopGr]] as const) {
-      const threshold = gr * f;
+    const { R, f: fy } = dkRates(year, f);
+    for (const [name, gr] of [['mellemskat', R.mellemGr], ['topskat', R.topGr], ['top-topskat', R.toptopGr]] as const) {
+      const threshold = gr * fy;
       if (now.pi < threshold) next.push({ name, threshold, gapSalary: (threshold - now.pi) / per });
     }
   }

@@ -298,7 +298,7 @@ body{background:#fff!important;color:#111;padding:0!important;margin:0!important
     <p>Sign up or sign in with your email: we send you a 6-digit code, no password needed. Your plan, scenarios and check-ins are then kept in your account and open on any device you sign in on.</p>
     <label class="acctf">Email<input type="email" id="acctEmail" autocomplete="email" inputmode="email" maxlength="254" required spellcheck="false"></label>
     <div class="btns"><button type="button" class="btn primary" id="acctSend">Send me a code</button><button type="button" class="btn" data-close>Not now</button></div>
-    <p class="note">We keep your email and your plan, nothing else, and use the email only to send sign-in codes. You can delete the account at any time.</p>
+    <p class="note">We keep your email and your plan, nothing else, and use the email only to send sign-in codes. Cloudflare, which hosts this page, checks that a person is asking. You can delete the account at any time.</p>
   </div>
   <div data-v="code" hidden>
     <h2>Enter your code</h2>
@@ -324,6 +324,7 @@ body{background:#fff!important;color:#111;padding:0!important;margin:0!important
     <p>This deletes your account, your email and the plan saved in it, for good. The copy in this browser stays.</p>
     <div class="btns"><button type="button" class="btn danger" id="acctDelYes">Delete my account</button><button type="button" class="btn" id="acctDelNo">Cancel</button></div>
   </div>
+  <div id="acctHuman" hidden></div>
   <p class="note acctmsg" id="acctMsg" role="status" aria-live="polite"></p>
 </dialog>
 <dialog id="promoteDlg" aria-labelledby="promoteTitle" aria-describedby="promoteWhat">

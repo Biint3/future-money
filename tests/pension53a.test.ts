@@ -3,7 +3,7 @@
 // forward), payouts are tax-free. Expected values are computed by hand from those rules (2026 amounts, f = 1).
 import { describe, expect, it } from 'vitest';
 import { CAREER_DEFAULTS, DEFAULTS, getTaxSystem, run, type Inputs } from '../src/engine';
-import { DK_2026 as R } from '../src/engine/tax/dk/rates-2026';
+import { DK_2027 as R } from '../src/engine/tax/dk/rates-2027';
 
 const base = (over: Partial<Inputs> = {}): Inputs => ({
   ...DEFAULTS, homes: [], career: [], startDate: '2027-01-01', birthDate: '1987-01-01', retireAge: 65, endAge: 90,
@@ -35,9 +35,9 @@ describe('§ 53 A pension', () => {
     expect(b.palTax).toBe(0);
     expect(b.pension53Return).toBeCloseTo(ret, 2);
     expect(a.incomeTax).toBe(0);
-    // capital income only: kommune and bundskat above the personfradrag; above 55.000 kr it is in the
-    // mellemskat base, which stays below 641.200 kr
-    expect(b.incomeTax).toBeCloseTo((0.25 + R.bund) * (ret - 54_100), 2);
+    // capital income only: kommune and bundskat above the personfradrag; above 56.600 kr it is in the
+    // mellemskat base, which stays below 659.900 kr
+    expect(b.incomeTax).toBeCloseTo((0.25 + R.bund) * (ret - 55_700), 2);
     // the tax is paid from your money, not from the pension
     expect(b.pension).toBeCloseTo(a.pension + a.palTax, 2);
   });

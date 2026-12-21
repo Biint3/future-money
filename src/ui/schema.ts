@@ -120,8 +120,8 @@ export const GROUPS: FieldGroup[] = [
       : I.abroadPension === 'local'
         ? 'A separate pension from your employer there. In Spain: its returns are not taxed and it is exempt from wealth tax, but it takes at most 10.000 € a year, yours and your employer\'s together (the rest is paid as salary). It pays out over the same payout period, taxed as income where you live.'
         : `Only when your employer at home keeps you on (working remotely, or posted abroad): it keeps paying into your ${homeAdj(I)} pension${I.pensionScheme === '53a' ? ' (what a § 53 A scheme is for)' : ', if your pension company agrees'}. The country you live in taxes your salary; the plan does not check whether it lets you deduct contributions to a foreign scheme.` },
-    { key: 'pensionPayout', label: 'Pension paid out as (Denmark; above 68.700 kr a year goes to livrente either way)', kind: 'sel', show: I => countriesLivedIn(I).has('dk') && ordinaryPart(I), options: [['rate', 'Ratepension (instalments over the payout period)'], ['life', 'Livrente (life annuity, for life)']] },
-    num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 9.900 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
+    { key: 'pensionPayout', label: 'Pension paid out as (Denmark; above 70.700 kr a year goes to livrente either way)', kind: 'sel', show: I => countriesLivedIn(I).has('dk') && ordinaryPart(I), options: [['rate', 'Ratepension (instalments over the payout period)'], ['life', 'Livrente (life annuity, for life)']] },
+    num('alderYearly', 'Of your own contribution, into aldersopsparing (age savings) a year: no deduction, tax-free payout, limit 10.200 kr', 'money', 0, M, I => countriesLivedIn(I).has('dk') && I.pensionScheme !== '53a'),
     { ...num('statePension', I => `State pension${STATE_PENSION[I.taxSystem] ? ` (${STATE_PENSION[I.taxSystem]})` : ''} per month, today's money`, 'money', 0, 100_000),
       help: I => [
         I.taxSystem === 'dk' ? `Enter the full folkepension: in 2026 the grundbeløb (basic amount) is 7.544 kr (about 1.010 €) a month. Add the pensionstillæg (supplement, up to ${I.partner ? '4.467 kr each for a couple' : '8.729 kr'}) only if you expect little other income: the plan does not test it against your income. The plan pays the share your years in Denmark earn.` : '',
@@ -241,7 +241,7 @@ export function countrySummary(id: TaxSystemId, I: Inputs): string {
   }
 }
 /** The ASK caps from 2027 are agreed, not law yet (see docs/RATES.md); said wherever the cap is used. */
-export const ASK_CAP_PENDING = 'From 2027 the plan uses the higher deposit caps agreed in November 2026 (amounts under Rules used). They are not law yet: the bill is expected in February 2027, and until it passes the cap stays at the 2026 level.';
+export const ASK_CAP_PENDING = 'From 2027 the plan uses the higher deposit caps agreed in November 2026 (amounts under Rules used). They are not law yet: the bill is expected in February 2027, and until it passes the 2027 cap is 179.300 kr.';
 /** Whether part of your pension is in an ordinary scheme (all of it, unless the plan uses § 53 A). */
 const ordinaryPart = (I: Inputs) => I.pensionScheme !== '53a' || (I.ordinaryNow ?? 0) > 0;
 const PENSION_53A_HELP = '§ 53 A of the Pension Tax Act (pensionsbeskatningsloven), common for people who expect to retire abroad. Choose it only if your pension is set up this way (your employer and pension company must agree). No deduction on contributions; while you live in Denmark each year\'s return is taxed as capital income (up to about 42%) instead of PAL-skat; payouts are tax-free. A partner\'s pension stays ordinary.';
@@ -437,7 +437,7 @@ export function crossChecks(I: Inputs): Issue[] {
   if (born > today) out.push({ level: 'error', keys: ['birthDate'], msg: 'The date of birth is after today.' });
   else if (I.endAge <= ageOn(born, today)) out.push({ level: 'error', keys: ['endAge', 'birthDate'], msg: `"Plan to age" must be later than your age today (${ageOn(born, today)}).` });
   if (I.partner && dayOf(I.partnerBirth) > dayOf(I.startDate)) out.push({ level: 'error', keys: ['partnerBirth'], msg: "The partner's date of birth is after today." });
-  if ((I.alderYearly ?? 0) > 9_900 && countriesLivedIn(I).has('dk')) out.push({ level: 'warn', keys: ['alderYearly'], msg: 'Above the 9.900 kr yearly limit for aldersopsparing (64.200 kr in the last 7 years before folkepension): only the limit is counted, the rest stays ratepension.' });
+  if ((I.alderYearly ?? 0) > 10_200 && countriesLivedIn(I).has('dk')) out.push({ level: 'warn', keys: ['alderYearly'], msg: 'Above the 10.200 kr yearly limit for aldersopsparing (66.000 kr in the last 7 years before folkepension): only the limit is counted, the rest stays ratepension.' });
   if ((I.alderNow ?? 0) > I.pension) out.push({ level: 'error', keys: ['alderNow'], msg: 'The aldersopsparing part cannot be more than the pension savings.' });
   if (I.pensionScheme === '53a' && (I.ordinaryNow ?? 0) > I.pension) out.push({ level: 'error', keys: ['ordinaryNow'], msg: 'The ordinary part can\'t be more than your pension savings.' });
   else if (I.pensionScheme === '53a' && (I.alderNow ?? 0) > (I.ordinaryNow ?? 0)) out.push({ level: 'warn', keys: ['alderNow', 'ordinaryNow'], msg: 'Aldersopsparing is part of the ordinary scheme: only up to the ordinary part counts as aldersopsparing.' });

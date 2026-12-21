@@ -2,7 +2,8 @@
 // with an email code, and the plan kept in the account. Only on a site that has the accounts; anywhere else (the
 // Claude artifact, a file, the dev server) `probe` says null and the app saves as before. Messages pure (tested).
 
-export interface Me { mail: boolean; email: string | null }
+/** `check`: the public key of the human check, when the server has it on. */
+export interface Me { mail: boolean; email: string | null; check: string | null }
 export interface AccountPlan { state: Record<string, unknown> | null; track: Record<string, unknown> | null; savedAt: number | null }
 export type PutResult = { ok: true } | { ok: false; newer: number } | { ok: false; signedOut: true };
 
@@ -20,22 +21,27 @@ async function call(method: string, path: string, body?: unknown, ms = TIMEOUT):
   } finally { clearTimeout(t); }
 }
 
+/** The human check's key from the last `probe`. */
+export let checkKey: string | null = null;
+
 /** Whether this site has accounts, and who is signed in; null when it has none (or can't be reached). */
 export async function probe(): Promise<Me | null> {
   if (!/^https?:$/.test(location.protocol)) return null;
   try {
     const r = await call('GET', '/api/me', undefined, 5000);
-    return r.status === 200 && typeof r.data.mail === 'boolean' ? { mail: r.data.mail, email: typeof r.data.email === 'string' ? r.data.email : null } : null;
+    if (r.status !== 200 || typeof r.data.mail !== 'boolean') return null;
+    checkKey = typeof r.data.check === 'string' ? r.data.check : null;
+    return { mail: r.data.mail, email: typeof r.data.email === 'string' ? r.data.email : null, check: checkKey };
   } catch { return null; }
 }
 
-export type CodeAnswer = 'sent' | 'email' | 'limit' | 'mail' | 'off' | 'offline';
-export async function sendCode(email: string): Promise<CodeAnswer> {
+export type CodeAnswer = 'sent' | 'email' | 'limit' | 'human' | 'mail' | 'off' | 'offline';
+export async function sendCode(email: string, check = ''): Promise<CodeAnswer> {
   try {
-    const r = await call('POST', '/api/code', { email });
+    const r = await call('POST', '/api/code', check ? { email, check } : { email }, 20_000);
     if (r.status === 200) return 'sent';
     const e = r.data.error;
-    return e === 'email' || e === 'limit' || e === 'mail' || e === 'off' ? e : 'mail';
+    return e === 'email' || e === 'limit' || e === 'human' || e === 'mail' || e === 'off' ? e : 'mail';
   } catch { return 'offline'; }
 }
 
@@ -80,6 +86,7 @@ export function codeMessage(a: CodeAnswer): string {
     sent: '',
     email: 'That doesn\'t look like an email address.',
     limit: 'Too many codes asked for just now. Wait a while, or use the last code you got.',
+    human: 'We could not check that you are a person. Turn off anything that blocks challenges.cloudflare.com for this page, or try another browser, and send again.',
     mail: 'The email could not be sent just now. Try again in a minute.',
     off: 'Signing up is not available right now.',
     offline: 'Could not reach the server. Check your connection and try again.',

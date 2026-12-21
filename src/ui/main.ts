@@ -171,7 +171,7 @@ function renderMc(): void {
 
 /** The footer's rules line: which year's amounts, and the pending ASK caps when Denmark is in the plan. */
 function renderFootNote(): void {
-  byId('rulesAsOf').textContent = rulesAsOf(+S.inp.startDate.slice(0, 4), E.RULES_YEAR).text;
+  byId('rulesAsOf').textContent = rulesAsOf(+S.inp.startDate.slice(0, 4), E.rulesYearOf(S.inp.taxSystem)).text;
   byId('checkWith').textContent = countriesLivedIn(S.inp).has('dk') ? 'skat.dk' : 'your tax authority';
 }
 byId('buildInfo').textContent = `Version ${fmtDate(__BUILD__.date)}${__BUILD__.commit ? ` (${__BUILD__.commit})` : ''}`;

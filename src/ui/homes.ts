@@ -67,7 +67,7 @@ function imputedNote(h: Home): string {
 
 /** How the buying costs are worked out, by the home's country. */
 const BUY_NOTE: Record<Home['country'], string> = {
-  dk: 'Tinglysningsafgift (registration fee) is calculated: 1.850 kr + 0,6% of the price, and 1.825 kr + 1,45% of the loans.',
+  dk: 'Tinglysningsafgift (registration fee) is calculated: 1.850 kr + 0,6% of the price, and 1.825 kr + 1,25% of the loans.',
   es: 'ITP (transfer tax) by region: Madrid 6%, Catalonia 10–13% by price, other regions 8%; plus about 1% for notary, registry and gestoría (paperwork agency). A new-build pays IVA (VAT) 10% plus AJD (stamp duty) instead: enter the difference under Other buying costs.',
   us: 'Closing costs of about 3% of the price, lender fees included (a rule of thumb; it varies by state).',
   ch: 'No transfer tax in Zürich (since 2005); notary and land registry 0,1% of the price each, plus 0,2% of the mortgage for the mortgage note (Schuldbrief).',

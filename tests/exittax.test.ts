@@ -2,7 +2,7 @@
 // worth 100.000 kr or more, unrealised gains are taxed as share income as if sold on the day you leave.
 import { describe, expect, it } from 'vitest';
 import { CAREER_DEFAULTS, DEFAULTS, run, type Inputs } from '../src/engine';
-import { DK_2026 as R } from '../src/engine/tax/dk/rates-2026';
+import { DK_2027 as R } from '../src/engine/tax/dk/rates-2027';
 
 const base = (depot: number, over: Partial<Inputs> = {}): Inputs => ({
   ...DEFAULTS, homes: [], children: [], startDate: '2027-01-01', birthDate: '1990-01-01', retireAge: 65, endAge: 80,
@@ -42,7 +42,7 @@ describe('an investment account taxed partly yearly, partly when sold', () => {
     const y = run(two(0.6)).years[0];
     expect(y.shareTax).toBeCloseTo(R.aktiePct1 * 60_000, 4);
     expect(run(two(0)).years[0].shareTax).toBe(0);
-    expect(run(two(1)).years[0].shareTax).toBeCloseTo(R.aktiePct1 * 79_400 + R.aktiePct2 * (100_000 - 79_400), 4);
+    expect(run(two(1)).years[0].shareTax).toBeCloseTo(R.aktiePct1 * 89_600 + R.aktiePct2 * (100_000 - 89_600), 4);
   });
   it('the exit tax falls on what the part taxed when sold has gained; the yearly part was taxed up to 1 January', () => {
     // 1 January 2028: 1.100.000 kr. Half a year on, the yearly part (60%) has gained 60% × 1.100.000 × (√1,1 − 1)

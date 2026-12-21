@@ -1,7 +1,7 @@
 // Moving away from Denmark: which Danish rules follow you abroad. Checks computed by hand (docs/RATES.md).
 import { describe, expect, it } from 'vitest';
 import { CAREER_DEFAULTS, DEFAULTS, run, type Inputs } from '../src/engine';
-import { DK_2026 as R } from '../src/engine/tax/dk/rates-2026';
+import { DK_2027 as R } from '../src/engine/tax/dk/rates-2027';
 
 const move = (from: string, country: 'es' | 'us' | 'ch' | 'flat' = 'es') => ({ ...CAREER_DEFAULTS, id: 'm', kind: 'move' as const, name: 'Move', from, to: from, country });
 const base = (over: Partial<Inputs> = {}): Inputs => ({
@@ -29,13 +29,13 @@ describe('a Danish pension abroad', () => {
 
   it('in Spain, Denmark taxes a ratepension too (no treaty) and Spain credits that tax up to its own average rate', () => {
     // 3 M kr ordinary, no return, paid over 10 years from 67 (1 January 2054): 300.000 kr a year. Denmark, limited
-    // liability: 25% in place of kommuneskat and 12,01% bundskat above the 54.100 kr personfradrag = 91.007,59 kr.
+    // liability: 25% in place of kommuneskat and 12,01% bundskat above the 55.700 kr personfradrag = 90.415,43 kr.
     // Spain's tax on it is lower than that, so its credit wipes Spain's tax on the pension out entirely.
     const I = base({ pension: 3_000_000, penReturn: 0, career: [move('2030-01-01')] });
     const r = year(I, 2056);
     expect(r.country).toBe('es');
     expect(r.penPay).toBeCloseTo(300_000, 2);
-    const dk = (300_000 - 54_100) * (0.25 + R.bund);
+    const dk = (300_000 - 55_700) * (0.25 + R.bund);
     expect(r.dkSourceTax).toBeCloseTo(dk, 2);
     expect(r.incomeTax).toBeCloseTo(dk, 2);
   });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { run, annuity, migrateInputs, EXAMPLE_DEFAULTS, HOME_DEFAULTS, DK_2026 as R, type Home, type Inputs } from '../src/engine';
+import { run, annuity, migrateInputs, EXAMPLE_DEFAULTS, HOME_DEFAULTS, DK_2027 as R, type Home, type Inputs } from '../src/engine';
 
 // A quiet baseline: retired, no income, no spending, no investing, no inflation or cash interest,
 // so every change in cash comes from housing and the taxes on it.
@@ -16,7 +16,7 @@ const H = (over: Partial<Home>): Home => ({
   maintenance: 0, grundPromille: 0, otherClosing: 0, mortgageDebt: 0, bankDebt: 0, sellCostPct: 0, ...over,
 });
 const go = (homes: Home[], over: Partial<Inputs> = {}) => run({ ...BASE, ...over, homes });
-const evs = (value: number) => R.evsLow * R.assessFactor * value; // below the 10,018,000 kr threshold
+const evs = (value: number) => R.evsLow * R.assessFactor * value; // below the 9,007,000 kr threshold
 
 describe('selling a home', () => {
   it('turns its value minus selling costs into cash on 1 January of the sale year', () => {
@@ -34,7 +34,7 @@ describe('selling a home', () => {
     const r = go([H({ use: 'rental', basis: 1_500_000, sell: true, sellDate: '2028-01-01', sellCostPct: 0.02 })]).years;
     expect(r[0].propTax).toBe(0); // no ejendomsværdiskat on a home let all year
     // gain 1,960,000 − 1,500,000 = 460,000 kr capital income, no personal income:
-    // kommune 23.39% and bundskat 12.01% on 460,000 − 54,100 personfradrag; below the mellemskat threshold
+    // kommune 23.39% and bundskat 12.01% on 460,000 − 55,700 personfradrag; below the mellemskat threshold
     const tax = (0.2339 + R.bund) * (460_000 - R.personfradrag);
     expect(r[1].incomeTax).toBeCloseTo(tax, 4);
     expect(r[1].cash).toBeCloseTo(1_000_000 + 1_960_000 - tax, 4);

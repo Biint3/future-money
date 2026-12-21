@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { run, ageOn, birthday, dayOf, isoOf, yearsBetween, EXAMPLE_DEFAULTS, HOME_DEFAULTS, DK_2026 as R, type Home, type Inputs } from '../src/engine';
+import { run, ageOn, birthday, dayOf, isoOf, yearsBetween, EXAMPLE_DEFAULTS, HOME_DEFAULTS, DK_2027 as R, type Home, type Inputs } from '../src/engine';
 
 // Quiet baseline: retired, no income or spending, no inflation, no cash interest. One plan year (2027).
 const BASE: Inputs = {

@@ -1,7 +1,8 @@
 // After a build: writes dist/_headers, the security headers a static host that reads that file serves with the
 // page (Cloudflare Workers / Pages, Netlify). The content policy allows only this page's own inline scripts, by
 // their hash (worked out here, so an edit can't silently break the page), the Monte Carlo worker (a blob: URL,
-// src/ui/mc.ts), the service worker of the offline copy (sw.js) and the bundled font (data:). Connections only to the page's own site (the accounts under /api/, worker/), none out.
+// src/ui/mc.ts), the service worker of the offline copy (sw.js) and the bundled font (data:). Connections only to the page's own site (the
+// accounts under /api/, worker/); the one thing from elsewhere is Cloudflare's check in the account dialog.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -13,7 +14,9 @@ const inline = [...page.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/scrip
 const hashes = inline.map(code => `'sha256-${createHash('sha256').update(code.replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`);
 const csp = [
   "default-src 'none'",
-  `script-src ${hashes.join(' ')}`,
+  // (and Cloudflare Turnstile, the check before a sign-in code: src/ui/humanCheck.ts, loaded only by the account dialog)
+  `script-src ${hashes.join(' ')} https://challenges.cloudflare.com`,
+  'frame-src https://challenges.cloudflare.com',
   // the Monte Carlo worker (blob:) and the offline copy's service worker (public/sw.js)
   "worker-src blob: 'self'",
   "style-src 'unsafe-inline'",
